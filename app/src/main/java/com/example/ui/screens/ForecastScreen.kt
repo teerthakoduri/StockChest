@@ -1,0 +1,591 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.ai.AiForecastSummary
+import com.example.data.ai.DemandForecast
+import com.example.data.ai.ForecastRisk
+import com.example.ui.ForecastUiState
+import com.example.ui.InventoryUiState
+import com.example.ui.components.DemandTrajectoryChart
+import com.example.ui.components.PulsingTelemetryDot
+import com.example.ui.components.UserIdentityBanner
+import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.ObsidianSurfaceElevated
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PurpleBright
+import com.example.ui.theme.StatusCritical
+import com.example.ui.theme.StatusHealthy
+import com.example.ui.theme.StatusWarning
+
+@Composable
+fun ForecastScreen(
+  uiState: InventoryUiState,
+  onRunForecast: () -> Unit,
+  onApplyForecast: (DemandForecast) -> Unit,
+  onRunAutoReorderSweep: () -> Unit,
+  onApproveAllPending: () -> Unit,
+  onAskAi: (String) -> Unit,
+  onOpenProfile: () -> Unit,
+  onSignOut: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var questionInput by remember { mutableStateOf("") }
+  val quickPrompts = remember {
+    listOf(
+      "What should I reorder first?",
+      "Which hubs need balancing?",
+      "How to close 14d flow gaps?",
+      "What is expiring soon?",
+      "Summarize warehouse stock",
+    )
+  }
+
+  Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize().widthIn(max = 700.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      item {
+        UserIdentityBanner(
+          userId = uiState.userId,
+          userName = uiState.userName,
+          userEmail = uiState.userEmail,
+          onOpenProfile = onOpenProfile,
+          onSignOut = onSignOut,
+        )
+      }
+
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(20.dp),
+          color = ObsidianSurface,
+          border = BorderStroke(1.dp, PurpleBright.copy(alpha = 0.45f)),
+        ) {
+          Box(modifier = Modifier.fillMaxWidth().height(148.dp)) {
+            Image(
+              painter = painterResource(id = R.drawable.img_inventory_hero),
+              contentDescription = "Automated warehouse analytics banner",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize().alpha(0.55f),
+            )
+            Box(
+              modifier =
+                Modifier.fillMaxSize()
+                  .background(
+                    Brush.verticalGradient(listOf(ObsidianVoid.copy(alpha = 0.28f), ObsidianVoid.copy(alpha = 0.94f)))
+                  )
+                  .padding(16.dp),
+              contentAlignment = Alignment.BottomStart,
+            ) {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                  PulsingTelemetryDot(color = NeonCyan, size = 7.dp)
+                  Text(
+                    text = "GEMINI NEURAL FORECAST ENGINE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NeonCyan,
+                    fontWeight = FontWeight.Bold,
+                  )
+                }
+                Text(
+                  text = "AI Command Center",
+                  style = MaterialTheme.typography.headlineSmall,
+                  color = Color.White,
+                )
+                val readyText =
+                  "${uiState.wellStockedCount}/${uiState.items.size} SKUs healthy · ${uiState.pendingOrderCount} PO(s) pending"
+                Text(
+                  text = readyText,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = Color(0xFFCBD5E1),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+          }
+        }
+      }
+
+      // Mobile-clean 2-row action controls (never squeezes 3 buttons onto 360dp width)
+      item {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Button(
+            onClick = onRunForecast,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = ObsidianVoid),
+            modifier = Modifier.fillMaxWidth().testTag("run_forecast_button"),
+          ) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Run Live Gemini Forecast", maxLines = 1, fontWeight = FontWeight.Bold)
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            FilledTonalButton(
+              onClick = onRunAutoReorderSweep,
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.weight(1f).testTag("auto_reorder_sweep_button"),
+            ) {
+              Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("Auto-Order", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (uiState.pendingOrderCount > 0) {
+              FilledTonalButton(
+                onClick = onApproveAllPending,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).testTag("ai_approve_all_button"),
+              ) {
+                Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Approve (${uiState.pendingOrderCount})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+            }
+          }
+        }
+      }
+
+      item {
+        AskAiCard(
+          uiState = uiState,
+          questionInput = questionInput,
+          quickPrompts = quickPrompts,
+          onQuestionChange = { questionInput = it },
+          onSubmit = { q ->
+            onAskAi(q)
+            if (q == questionInput) questionInput = ""
+          },
+        )
+      }
+
+      when (val state = uiState.forecastState) {
+        ForecastUiState.Idle -> {
+          item {
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = MaterialTheme.shapes.medium,
+              color = MaterialTheme.colorScheme.surface,
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            ) {
+              Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Text(
+                  text = "Live Demand Forecasting",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(
+                  text =
+                    if (uiState.items.isEmpty()) {
+                      "Add or scan your first SKU on the Stock tab, then run Gemini demand predictions."
+                    } else {
+                      "Tap Run Live Gemini Forecast above to analyze all ${uiState.items.size} SKU(s)."
+                    },
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+          }
+        }
+        ForecastUiState.Loading -> {
+          item {
+            Box(
+              modifier = Modifier.fillMaxWidth().padding(24.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              CircularProgressIndicator(color = NeonCyan)
+            }
+          }
+        }
+        is ForecastUiState.Error -> {
+          item {
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = MaterialTheme.shapes.medium,
+              color = StatusCritical.copy(alpha = 0.12f),
+              border = BorderStroke(1.dp, StatusCritical.copy(alpha = 0.4f)),
+            ) {
+              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = state.message,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = Color(0xFFFFB4C0),
+                )
+                OutlinedButton(onClick = onRunForecast) {
+                  Text("Retry Gemini AI")
+                }
+              }
+            }
+          }
+        }
+        is ForecastUiState.Ready -> {
+          val summary = state.summary
+          item {
+            Text(
+              text = summary.headline,
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+          }
+          if (summary.forecasts.isNotEmpty()) {
+            item { DemandTrajectoryChart(series = summary.projected7DaySeries) }
+            item { IntelligenceInsightsRow(summary = summary) }
+            items(summary.forecasts, key = { it.itemId }) { forecast ->
+              ForecastItemCard(
+                forecast = forecast,
+                onApply = { onApplyForecast(forecast) },
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AskAiCard(
+  uiState: InventoryUiState,
+  questionInput: String,
+  quickPrompts: List<String>,
+  onQuestionChange: (String) -> Unit,
+  onSubmit: (String) -> Unit,
+) {
+  Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.30f)),
+  ) {
+    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Text("Ask Gemini AI Assistant", style = MaterialTheme.typography.titleMedium)
+      uiState.chatMessages.takeLast(4).forEach { msg ->
+        val isUser = msg.sender == "You"
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color =
+            if (isUser) NeonCyan.copy(alpha = 0.16f)
+            else ObsidianSurfaceElevated,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = "${msg.sender}: ${msg.text}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(10.dp),
+          )
+        }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedTextField(
+          value = questionInput,
+          onValueChange = onQuestionChange,
+          placeholder = { Text("Ask about reorders, hubs, expiry...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+          singleLine = true,
+          modifier = Modifier.weight(1f).testTag("ask_ai_input"),
+        )
+        Button(
+          onClick = { onSubmit(questionInput) },
+          enabled = questionInput.isNotBlank() && !uiState.isAiAnswering,
+          modifier = Modifier.testTag("ask_ai_submit"),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.Send,
+            contentDescription = "Ask AI",
+            modifier = Modifier.size(18.dp),
+          )
+        }
+      }
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(quickPrompts) { prompt ->
+          SuggestionChip(
+            onClick = { onSubmit(prompt) },
+            label = { Text(prompt, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun IntelligenceInsightsRow(summary: AiForecastSummary) {
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = MaterialTheme.shapes.medium,
+      color = MaterialTheme.colorScheme.surface,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+    ) {
+      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            Icons.Filled.Schedule,
+            contentDescription = null,
+            tint = StatusWarning,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(Modifier.width(6.dp))
+          Text("Expiry & Waste Risk", style = MaterialTheme.typography.titleSmall)
+        }
+        if (summary.expiryRisks.isEmpty()) {
+          Text(
+            "No perishable batches projected to expire unsold in 30 days.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        } else {
+          summary.expiryRisks.take(4).forEach { risk ->
+            Text(
+              text =
+                "${risk.itemName}: ~${risk.unsoldUnitsAtRisk}u at risk (exp ${risk.daysUntilExpiry}d)",
+              style = MaterialTheme.typography.bodySmall,
+              color = StatusWarning,
+            )
+          }
+        }
+      }
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Surface(
+        modifier = Modifier.weight(1f),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+      ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+          Text("ABC Value Split", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+          Spacer(Modifier.height(4.dp))
+          Text(
+            text = "${summary.abcCounts.aCount} / ${summary.abcCounts.bCount} / ${summary.abcCounts.cCount}",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = NeonCyan,
+          )
+          Text(
+            text = "A=70% · B=20% · C=10%",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+          )
+        }
+      }
+      Surface(
+        modifier = Modifier.weight(1f),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+      ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+              Icons.Filled.WarningAmber,
+              contentDescription = null,
+              tint = if (summary.anomalies.isEmpty()) StatusHealthy else StatusCritical,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("Anomalies", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+          }
+          Spacer(Modifier.height(4.dp))
+          if (summary.anomalies.isEmpty()) {
+            Text(
+              "No large loss flags (10+ u).",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            val first = summary.anomalies.first()
+            Text(
+              text = "${first.type} (${first.delta}u) · ${first.itemName}",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.SemiBold,
+              color = StatusCritical,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ForecastItemCard(
+  forecast: DemandForecast,
+  onApply: () -> Unit,
+) {
+  val riskColor =
+    when (forecast.risk) {
+      ForecastRisk.CRITICAL -> StatusCritical
+      ForecastRisk.WARNING -> StatusWarning
+      ForecastRisk.HEALTHY -> StatusHealthy
+    }
+  val riskLabel =
+    when (forecast.risk) {
+      ForecastRisk.CRITICAL -> "Stockout Risk"
+      ForecastRisk.WARNING -> "Reorder Soon"
+      ForecastRisk.HEALTHY -> "Covered"
+    }
+
+  Card(
+    modifier = Modifier.fillMaxWidth().testTag("forecast_card_${forecast.sku}"),
+    shape = MaterialTheme.shapes.medium,
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    border = BorderStroke(1.dp, riskColor.copy(alpha = 0.35f)),
+  ) {
+    Column(modifier = Modifier.padding(14.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = "${forecast.sku} · Gemini (${forecast.confidencePercent}%)",
+            style = MaterialTheme.typography.labelSmall,
+            color = NeonCyan,
+            maxLines = 1,
+          )
+          Text(
+            text = forecast.itemName,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        Surface(
+          shape = RoundedCornerShape(999.dp),
+          color = riskColor.copy(alpha = 0.16f),
+        ) {
+          Text(
+            text = riskLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = riskColor,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            maxLines = 1,
+          )
+        }
+      }
+
+      Spacer(Modifier.height(10.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        MetricColumn("7d", "${forecast.predicted7DayDemand}u")
+        MetricColumn("30d", "${forecast.predicted30DayDemand}u")
+        MetricColumn("Runway", "${forecast.daysUntilStockout}d")
+        MetricColumn("Rec PO", "${forecast.recommendedOrderQty}u")
+      }
+      Spacer(Modifier.height(8.dp))
+      Text(
+        text = forecast.rationale,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(Modifier.height(10.dp))
+      OutlinedButton(
+        onClick = onApply,
+        modifier = Modifier.fillMaxWidth().testTag("apply_forecast_${forecast.sku}"),
+      ) {
+        Text(
+          "Set Reorder @ ${forecast.recommendedReorderPoint} & Queue PO",
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun MetricColumn(label: String, value: String) {
+  Column {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.titleSmall,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+  }
+}

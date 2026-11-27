@@ -1,0 +1,6 @@
+{
+  "name": "StockPulse AI",
+  "description": "Real-time inventory tracking with AI demand forecasting and automated reordering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,902 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.data.local.InventoryItem
+import com.example.data.local.MovementType
+import com.example.data.local.ReorderOrder
+import com.example.data.local.StockMovement
+import com.example.data.local.WarehouseLocation
+import com.example.ui.theme.CobaltPrimary
+import com.example.ui.theme.StatusCritical
+import com.example.ui.theme.StatusHealthy
+import com.example.ui.theme.StatusWarning
+import com.example.util.IndiaFormat
+import java.util.Locale
+
+@Composable
+fun AddEditItemDialog(
+  existing: InventoryItem?,
+  prefilledSku: String = "",
+  warehouses: List<WarehouseLocation> = emptyList(),
+  initialWarehouse: String = "",
+  onOpenScanner: () -> Unit,
+  onDismiss: () -> Unit,
+  onSave: (InventoryItem, String) -> Unit,
+  onDelete: ((InventoryItem) -> Unit)? = null,
+) {
+  var sku by remember(existing) { mutableStateOf(existing?.sku ?: prefilledSku) }
+  var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+  var category by remember(existing) { mutableStateOf(existing?.category ?: "General") }
+  var supplier by remember(existing) { mutableStateOf(existing?.supplier ?: "") }
+  var selectedWarehouse by remember(existing, initialWarehouse, warehouses) {
+    mutableStateOf(
+      existing?.warehouseQuantities?.keys?.firstOrNull()
+        ?: initialWarehouse.takeIf { it.isNotBlank() }
+        ?: warehouses.firstOrNull()?.name
+        ?: "Mumbai Hub"
+    )
+  }
+  var binLocation by remember(existing) {
+    mutableStateOf(
+      existing?.let { it.binForWarehouse(selectedWarehouse).ifBlank { it.binLocation } } ?: ""
+    )
+  }
+  var quantityText by remember(existing) { mutableStateOf(existing?.quantity?.toString() ?: "25") }
+  var reorderPointText by remember(existing) {
+    mutableStateOf(existing?.reorderPoint?.toString() ?: "10")
+  }
+  var reorderQtyText by remember(existing) {
+    mutableStateOf(existing?.reorderQuantity?.toString() ?: "25")
+  }
+  var dailyRateText by remember(existing) {
+    mutableStateOf(existing?.dailyUsageRate?.toString() ?: "2.0")
+  }
+  var leadTimeText by remember(existing) {
+    mutableStateOf(existing?.leadTimeDays?.toString() ?: "3")
+  }
+  var unitCostText by remember(existing) {
+    mutableStateOf(existing?.unitCost?.toString() ?: "250.00")
+  }
+  var sellingPriceText by remember(existing) {
+    mutableStateOf(existing?.sellingPrice?.toString() ?: "399.00")
+  }
+  var hsnCode by remember(existing) {
+    mutableStateOf(existing?.hsnCode ?: "")
+  }
+  var gstRatePercent by remember(existing) {
+    mutableStateOf(existing?.gstRatePercent ?: 18)
+  }
+  var reserveText by remember(existing) {
+    mutableStateOf(existing?.reserveQuantity?.toString() ?: "0")
+  }
+  var batchCode by remember(existing) { mutableStateOf(existing?.batchCode ?: "") }
+  var expiryDaysText by remember(existing) {
+    mutableStateOf(existing?.daysUntilExpiry()?.coerceAtLeast(0)?.toString() ?: "")
+  }
+  var autoReorder by remember(existing) {
+    mutableStateOf(existing?.autoReorderEnabled ?: true)
+  }
+
+  LaunchedEffect(prefilledSku) {
+    if (prefilledSku.isNotBlank()) {
+      sku = prefilledSku
+    }
+  }
+
+  val activeWarehouseObj =
+    remember(warehouses, selectedWarehouse) {
+      warehouses.firstOrNull { it.name.equals(selectedWarehouse.trim(), ignoreCase = true) }
+    }
+  val suggestedBins = remember(activeWarehouseObj) { activeWarehouseObj?.parsedBins().orEmpty() }
+
+  val isFormValid = sku.isNotBlank() && name.isNotBlank() && supplier.isNotBlank()
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Text(
+        text = if (existing == null) "Add Inventory SKU" else "Edit ${existing.sku}",
+        style = MaterialTheme.typography.titleLarge,
+      )
+    },
+    text = {
+      Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedTextField(
+            value = sku,
+            onValueChange = { sku = it },
+            label = { Text("SKU / Barcode") },
+            singleLine = true,
+            modifier = Modifier.weight(1f).testTag("input_sku"),
+          )
+          FilledTonalIconButton(
+            onClick = onOpenScanner,
+            modifier = Modifier.testTag("scan_sku_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.QrCodeScanner,
+              contentDescription = "Scan barcode or QR code",
+            )
+          }
+        }
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it },
+          label = { Text("Item Name") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("input_name"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = category,
+            onValueChange = { category = it },
+            label = { Text("Category") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+          OutlinedTextField(
+            value = supplier,
+            onValueChange = { supplier = it },
+            label = { Text("Supplier") },
+            singleLine = true,
+            modifier = Modifier.weight(1f).testTag("input_supplier"),
+          )
+        }
+        if (warehouses.isNotEmpty()) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(warehouses, key = { it.id }) { wh ->
+              FilterChip(
+                selected = selectedWarehouse.equals(wh.name, ignoreCase = true),
+                onClick = {
+                  selectedWarehouse = wh.name
+                  val knownBin = existing?.binForWarehouse(wh.name).orEmpty()
+                  if (knownBin.isNotBlank()) binLocation = knownBin
+                },
+                label = { Text(if (wh.code.isNotBlank()) "${wh.name} (${wh.code})" else wh.name) },
+              )
+            }
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = selectedWarehouse,
+            onValueChange = { selectedWarehouse = it },
+            label = { Text("Warehouse") },
+            singleLine = true,
+            modifier = Modifier.weight(1.2f).testTag("input_warehouse"),
+          )
+          OutlinedTextField(
+            value = binLocation,
+            onValueChange = { binLocation = it },
+            label = { Text("Bin / Rack") },
+            placeholder = { Text("A1") },
+            singleLine = true,
+            modifier = Modifier.weight(0.8f).testTag("input_bin"),
+          )
+        }
+        if (suggestedBins.isNotEmpty()) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(suggestedBins) { bin ->
+              FilterChip(
+                selected = binLocation.equals(bin, ignoreCase = true),
+                onClick = { binLocation = bin },
+                label = { Text("Bin $bin") },
+              )
+            }
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = quantityText,
+            onValueChange = { quantityText = it.filter(Char::isDigit) },
+            label = { Text("Stock Qty") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f).testTag("input_quantity"),
+          )
+          OutlinedTextField(
+            value = reorderPointText,
+            onValueChange = { reorderPointText = it.filter(Char::isDigit) },
+            label = { Text("Reorder At") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = reorderQtyText,
+            onValueChange = { reorderQtyText = it.filter(Char::isDigit) },
+            label = { Text("Order Qty") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+          OutlinedTextField(
+            value = leadTimeText,
+            onValueChange = { leadTimeText = it.filter(Char::isDigit) },
+            label = { Text("Lead Days") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = unitCostText,
+            onValueChange = { unitCostText = it },
+            label = { Text("Unit Cost (₹)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+          OutlinedTextField(
+            value = sellingPriceText,
+            onValueChange = { sellingPriceText = it },
+            label = { Text("MRP / Price (₹)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        OutlinedTextField(
+          value = hsnCode,
+          onValueChange = { hsnCode = it },
+          label = { Text("HSN Code (opt.)") },
+          placeholder = { Text("e.g. 8471") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("input_hsn"),
+        )
+        Text(
+          text = "GST Slab ($gstRatePercent%)",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          items(IndiaFormat.GST_SLABS) { slab ->
+            FilterChip(
+              selected = gstRatePercent == slab,
+              onClick = { gstRatePercent = slab },
+              label = { Text("$slab%") },
+              modifier = Modifier.testTag("gst_slab_$slab"),
+            )
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = dailyRateText,
+            onValueChange = { dailyRateText = it },
+            label = { Text("Daily Sales") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+          OutlinedTextField(
+            value = reserveText,
+            onValueChange = { reserveText = it.filter(Char::isDigit) },
+            label = { Text("Reserve Qty") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = batchCode,
+            onValueChange = { batchCode = it },
+            label = { Text("Batch (opt.)") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+          OutlinedTextField(
+            value = expiryDaysText,
+            onValueChange = { expiryDaysText = it.filter(Char::isDigit) },
+            label = { Text("Expires (days)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Automated Reordering", style = MaterialTheme.typography.titleSmall)
+            Text(
+              "Auto-create PO when stock reaches reorder point",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(checked = autoReorder, onCheckedChange = { autoReorder = it })
+        }
+        if (existing != null && onDelete != null) {
+          TextButton(
+            onClick = { onDelete(existing) },
+            colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
+          ) {
+            Text("Delete SKU")
+          }
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          val cost = unitCostText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 1.0
+          val price = sellingPriceText.toDoubleOrNull()?.coerceAtLeast(cost) ?: (cost * 1.35)
+          val expDays = expiryDaysText.toIntOrNull()
+          val expiryMillis = expDays?.let { System.currentTimeMillis() + it * 86_400_000L }
+          onSave(
+            InventoryItem(
+              docId = existing?.docId ?: "",
+              sku = sku.trim().uppercase(Locale.US),
+              name = name.trim(),
+              category = category.trim().ifBlank { "General" },
+              supplier = supplier.trim(),
+              quantity = quantityText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+              reorderPoint = reorderPointText.toIntOrNull()?.coerceAtLeast(1) ?: 10,
+              reorderQuantity = reorderQtyText.toIntOrNull()?.coerceAtLeast(1) ?: 25,
+              dailyUsageRate = dailyRateText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 1.0,
+              leadTimeDays = leadTimeText.toIntOrNull()?.coerceAtLeast(1) ?: 3,
+              unitCost = cost,
+              sellingPrice = price,
+              reserveQuantity = reserveText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+              batchCode = batchCode.trim(),
+              expiryDateMillis = expiryMillis,
+              binLocation = binLocation.trim().uppercase(Locale.US),
+              warehouseQuantities = existing?.warehouseQuantities ?: emptyMap(),
+              warehouseBins = existing?.warehouseBins ?: emptyMap(),
+              autoReorderEnabled = autoReorder,
+              hsnCode = hsnCode.trim().uppercase(Locale.US),
+              gstRatePercent = gstRatePercent,
+            ),
+            selectedWarehouse.trim(),
+          )
+        },
+        enabled = isFormValid,
+        modifier = Modifier.testTag("save_item_button"),
+      ) {
+        Text("Save")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancel") }
+    },
+  )
+}
+
+@Composable
+fun AdjustStockDialog(
+  item: InventoryItem,
+  onDismiss: () -> Unit,
+  onConfirmTransaction: (MovementType, Int, String, String) -> Unit,
+  onReleaseReserve: () -> Unit,
+  onHoldReserve: () -> Unit,
+  onEditItem: () -> Unit,
+  onManualReorder: () -> Unit,
+) {
+  var selectedType by remember { mutableStateOf(MovementType.SALE) }
+  var amountText by remember { mutableStateOf("5") }
+  var reason by remember { mutableStateOf("Retail / warehouse dispatch") }
+  val warehouseKeys = remember(item) { item.warehouseQuantities.keys.toList() }
+  var selectedWarehouse by remember(item) {
+    mutableStateOf(warehouseKeys.firstOrNull().orEmpty())
+  }
+
+  val types = remember {
+    listOf(
+      MovementType.SALE,
+      MovementType.RECEIVE,
+      MovementType.RETURN,
+      MovementType.DAMAGED,
+      MovementType.LOST,
+      MovementType.DISCREPANCY,
+    )
+  }
+
+  val amount = amountText.toIntOrNull()?.coerceAtLeast(0) ?: 0
+  val projected =
+    when (selectedType) {
+      MovementType.SALE,
+      MovementType.DAMAGED,
+      MovementType.LOST,
+      MovementType.RESERVE -> item.quantity - amount
+      MovementType.RECEIVE,
+      MovementType.RETURN -> item.quantity + amount
+      MovementType.DISCREPANCY -> amount
+      MovementType.TRANSFER -> item.quantity
+    }
+  val isValid =
+    (selectedType == MovementType.DISCREPANCY || amount > 0) && projected >= 0
+  val willTriggerAuto = item.autoReorderEnabled && projected in 0..item.reorderPoint
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Column {
+        Text(item.name, style = MaterialTheme.typography.titleLarge)
+        val binText =
+          item.binForWarehouse(selectedWarehouse).takeIf { it.isNotBlank() }?.let { " · Bin $it" } ?: ""
+        Text(
+          "${item.sku} · Floor: ${item.quantity} · Reserve: ${item.reserveQuantity}$binText",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    text = {
+      Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        if (warehouseKeys.isNotEmpty()) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(warehouseKeys) { wh ->
+              val qty = item.warehouseQuantities[wh] ?: 0
+              val bin = item.binForWarehouse(wh)
+              val label = if (bin.isNotBlank()) "$wh ($bin): $qty" else "$wh: $qty"
+              FilterChip(
+                selected = selectedWarehouse == wh,
+                onClick = { selectedWarehouse = wh },
+                label = { Text(label) },
+              )
+            }
+          }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          items(types) { type ->
+            FilterChip(
+              selected = selectedType == type,
+              onClick = {
+                selectedType = type
+                reason =
+                  when (type) {
+                    MovementType.SALE -> "Retail / warehouse dispatch"
+                    MovementType.RECEIVE -> "Supplier delivery intake"
+                    MovementType.RETURN -> "Customer return"
+                    MovementType.DAMAGED -> "Damaged during handling"
+                    MovementType.LOST -> "Missing during bin check"
+                    MovementType.DISCREPANCY -> "Physical stocktake count"
+                    MovementType.RESERVE -> "Safety reserve hold"
+                    MovementType.TRANSFER -> "Inter-warehouse transfer"
+                  }
+                if (type == MovementType.DISCREPANCY) amountText = item.quantity.toString()
+              },
+              label = { Text(type.label) },
+              modifier = Modifier.testTag("tx_type_${type.name}"),
+            )
+          }
+        }
+        OutlinedTextField(
+          value = amountText,
+          onValueChange = { amountText = it.filter(Char::isDigit) },
+          label = {
+            Text(
+              if (selectedType == MovementType.DISCREPANCY) "Counted Physical Units"
+              else "Units"
+            )
+          },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("adjust_units_input"),
+        )
+        OutlinedTextField(
+          value = reason,
+          onValueChange = { reason = it },
+          label = { Text("Reason") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+          text =
+            when {
+              projected < 0 -> "Blocked: exceeds available stock (${item.quantity})"
+              willTriggerAuto -> "New Stock: $projected units (triggers auto-reorder)"
+              else -> "New Stock: $projected units"
+            },
+          style = MaterialTheme.typography.labelLarge,
+          color =
+            when {
+              projected < 0 || willTriggerAuto -> StatusCritical
+              else -> MaterialTheme.colorScheme.primary
+            },
+        )
+        if (item.reserveQuantity > 0 || item.quantity >= 10) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (item.reserveQuantity > 0) {
+              OutlinedButton(
+                onClick = onReleaseReserve,
+                modifier = Modifier.weight(1f).testTag("dialog_release_reserve"),
+              ) {
+                Text("Release ${item.reserveQuantity} Rsv")
+              }
+            }
+            if (item.quantity >= 10) {
+              OutlinedButton(
+                onClick = onHoldReserve,
+                modifier = Modifier.weight(1f).testTag("dialog_hold_reserve"),
+              ) {
+                Text("Hold 10 Rsv")
+              }
+            }
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(onClick = onEditItem, modifier = Modifier.weight(1f)) {
+            Text("Edit SKU")
+          }
+          OutlinedButton(onClick = onManualReorder, modifier = Modifier.weight(1f)) {
+            Text("Order +${item.reorderQuantity}")
+          }
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onConfirmTransaction(selectedType, amount, reason, selectedWarehouse) },
+        enabled = isValid,
+        modifier = Modifier.testTag("confirm_adjust_button"),
+      ) {
+        Text("Apply")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Close") }
+    },
+  )
+}
+
+@Composable
+fun StockMovementLogDialog(
+  movements: List<StockMovement>,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Real-Time Stock Movements") },
+    text = {
+      if (movements.isEmpty()) {
+        Text(
+          "No stock movements recorded yet.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          items(movements, key = { it.id }) { movement ->
+            Column {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Surface(
+                      shape = RoundedCornerShape(4.dp),
+                      color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                      Text(
+                        text = movement.type,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                      )
+                    }
+                    Text(
+                      text = "${movement.sku} · ${movement.itemName}",
+                      style = MaterialTheme.typography.titleSmall,
+                      maxLines = 1,
+                    )
+                  }
+                  val whSuffix =
+                    if (movement.warehouseName.isNotBlank()) " · ${movement.warehouseName}" else ""
+                  Text(
+                    text = "${movement.reason}$whSuffix · by ${movement.actor} · ${IndiaFormat.formatDateTime(movement.timestampMillis)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                val sign = if (movement.delta >= 0) "+${movement.delta}" else "${movement.delta}"
+                Column(horizontalAlignment = Alignment.End) {
+                  Text(
+                    text = sign,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (movement.delta >= 0) StatusHealthy else StatusCritical,
+                  )
+                  Text(
+                    text = "Bal: ${movement.resultingQuantity}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+              Spacer(Modifier.height(6.dp))
+              HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            }
+          }
+        }
+      }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+  )
+}
+
+@Composable
+fun UserProfileDialog(
+  userId: String,
+  userName: String,
+  userEmail: String,
+  onCopyUid: () -> Unit,
+  onSignOut: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = CobaltPrimary)
+        Text("Account & User ID")
+      }
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = userName.ifBlank { "Signed-in User" },
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+        )
+        if (userEmail.isNotBlank()) {
+          Text(
+            text = userEmail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(10.dp),
+          color = CobaltPrimary.copy(alpha = 0.08f),
+        ) {
+          Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+              text = "Authenticated User ID (UID)",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+              text = userId,
+              style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+              fontWeight = FontWeight.SemiBold,
+              color = CobaltPrimary,
+            )
+          }
+        }
+        OutlinedButton(
+          onClick = onCopyUid,
+          modifier = Modifier.fillMaxWidth().testTag("copy_uid_button"),
+        ) {
+          Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Copy User ID")
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = onSignOut,
+        colors = ButtonDefaults.buttonColors(containerColor = StatusCritical),
+        modifier = Modifier.testTag("profile_sign_out_button"),
+      ) {
+        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Sign Out")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Close") }
+    },
+  )
+}
+
+@Composable
+fun AddWarehouseDialog(
+  onAdd: (name: String, code: String, binsCsv: String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var name by remember { mutableStateOf("") }
+  var code by remember { mutableStateOf("") }
+  var binsCsv by remember { mutableStateOf("A1, A2, B1") }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Add Warehouse & Bins") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = "Quick Indian Hub Presets",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          items(IndiaFormat.INDIAN_HUB_PRESETS, key = { it.code }) { preset ->
+            FilterChip(
+              selected = code.equals(preset.code, ignoreCase = true),
+              onClick = {
+                name = preset.name
+                code = preset.code
+                binsCsv = preset.binsCsv
+              },
+              label = { Text(preset.shortLabel) },
+            )
+          }
+        }
+        OutlinedTextField(
+          value = name,
+          onValueChange = { name = it },
+          label = { Text("Warehouse Name") },
+          placeholder = { Text("Mumbai Bhiwandi Hub") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("dialog_wh_name"),
+        )
+        OutlinedTextField(
+          value = code,
+          onValueChange = { code = it },
+          label = { Text("Short Code (opt.)") },
+          placeholder = { Text("MUM-01") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("dialog_wh_code"),
+        )
+        OutlinedTextField(
+          value = binsCsv,
+          onValueChange = { binsCsv = it },
+          label = { Text("Bin / Rack Zones (comma-separated)") },
+          placeholder = { Text("A1, A2, B1, C1") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("dialog_wh_bins"),
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          onAdd(name.trim(), code.trim(), binsCsv.trim())
+          onDismiss()
+        },
+        enabled = name.isNotBlank(),
+        modifier = Modifier.testTag("confirm_add_warehouse"),
+      ) {
+        Text("Create")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancel") }
+    },
+  )
+}
+
+@Composable
+fun SendPoEmailDialog(
+  order: ReorderOrder,
+  onSend: (String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var recipientEmail by remember(order.id) {
+    val slug = order.supplier.lowercase().replace(Regex("[^a-z0-9]"), "")
+    mutableStateOf("orders@$slug.in")
+  }
+  val poCode = order.docId.take(6).uppercase(Locale.US).ifBlank { "NEW" }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Dispatch Purchase Order #$poCode") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          "${order.orderQuantity} x ${order.itemName} (${order.sku}) · ${IndiaFormat.formatInr(order.estimatedCost)}",
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+          "Supplier: ${order.supplier}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (order.requiresEWayBill) {
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = StatusWarning.copy(alpha = 0.16f),
+          ) {
+            Text(
+              text = "GST e-Way Bill Required (value >= ₹50,000)",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = StatusWarning,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+          }
+        }
+        OutlinedTextField(
+          value = recipientEmail,
+          onValueChange = { recipientEmail = it },
+          label = { Text("Supplier Email") },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("po_email_input"),
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onSend(recipientEmail.trim()) },
+        enabled = recipientEmail.contains("@"),
+        modifier = Modifier.testTag("confirm_send_po_email"),
+      ) {
+        Text("Open Email & Mark Sent")
+      }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
+}
