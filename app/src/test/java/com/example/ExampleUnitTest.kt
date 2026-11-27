@@ -3,6 +3,8 @@ package com.example
 import com.example.data.ai.ForecastRisk
 import com.example.data.ai.GeminiAiForecastRepository
 import com.example.data.ai.InventoryAnalyticsCalculator
+import com.example.data.ai.MissingUserGeminiKeyException
+import com.example.data.local.AppPreferencesStore
 import com.example.data.local.DeliveryVehicle
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
@@ -12,6 +14,8 @@ import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
 import com.example.data.repository.StockMath
 import com.example.util.IndiaFormat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -258,5 +262,77 @@ class ExampleUnitTest {
     val aboveThresholdPo = ReorderOrder(estimatedCost = 50_000.0)
     assertFalse(belowThresholdPo.requiresEWayBill)
     assertTrue(aboveThresholdPo.requiresEWayBill)
+  }
+
+  @Test
+  fun byokGemini_requiresUserKey_andExtractsRestPayloadAndOfflineMath() = runTest {
+    assertEquals("AIza••••9xQ2", AppPreferencesStore.maskApiKey("AIzaSyDemoKeyValue12349xQ2"))
+    assertEquals("••••23", AppPreferencesStore.maskApiKey("short23"))
+
+    val sampleItem =
+      InventoryItem(
+        docId = "doc-byok",
+        sku = "IND-01",
+        name = "Thermal Paper Roll",
+        quantity = 6,
+        reorderPoint = 15,
+        reorderQuantity = 30,
+        dailyUsageRate = 3.0,
+        leadTimeDays = 2,
+        unitCost = 100.0,
+        sellingPrice = 150.0,
+      )
+
+    val repoWithoutKey = GeminiAiForecastRepository(apiKeyProvider = { null })
+    var caughtForecastMissingKey = false
+    try {
+      repoWithoutKey.analyzeDemand(listOf(sampleItem), emptyList())
+    } catch (_: MissingUserGeminiKeyException) {
+      caughtForecastMissingKey = true
+    }
+    assertTrue(caughtForecastMissingKey)
+
+    var caughtChatMissingKey = false
+    try {
+      repoWithoutKey.answerQuestionStream(
+        question = "What needs reorder?",
+        items = listOf(sampleItem),
+        orders = emptyList(),
+        movements = emptyList(),
+      ).first()
+    } catch (_: MissingUserGeminiKeyException) {
+      caughtChatMissingKey = true
+    }
+    assertTrue(caughtChatMissingKey)
+
+    val restJson =
+      """
+      {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                { "text": "Reorder IND-01 immediately." }
+              ]
+            }
+          }
+        ]
+      }
+      """.trimIndent()
+    assertEquals("Reorder IND-01 immediately.", repoWithoutKey.extractTextFromRestResponse(restJson))
+    assertTrue(repoWithoutKey.buildStructuredForecastRequestJson("test prompt").contains("responseSchema"))
+    assertTrue(repoWithoutKey.formatHttpError(401, "{}").contains("401"))
+
+    val offline = InventoryAnalyticsCalculator.computeOfflineSummary(listOf(sampleItem), emptyList())
+    assertTrue(offline.isOfflineDeterministic)
+    assertEquals(1, offline.forecasts.size)
+    assertEquals(ForecastRisk.CRITICAL, offline.forecasts.single().risk)
+
+    assertEquals(
+      "AIzaSyDemoClipboardKey1234567890",
+      GeminiAiForecastRepository.extractKeyCandidate("  Key: AIzaSyDemoClipboardKey1234567890 \n"),
+    )
+    assertEquals(null, GeminiAiForecastRepository.extractKeyCandidate("just normal text"))
+    assertTrue(repoWithoutKey.verifyUserApiKey("short").isFailure)
   }
 }

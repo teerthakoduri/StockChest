@@ -16,8 +16,8 @@ android {
     applicationId = "com.example.stockpulse"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "3.1"
+    versionCode = 6
+    versionName = "3.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -108,7 +108,7 @@ dependencies {
   // implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
+  // implementation(libs.firebase.ai) // Disabled: Gemini AI uses optional on-device user-supplied BYOK keys
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)

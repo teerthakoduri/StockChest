@@ -2,10 +2,14 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.InventoryItem
@@ -15,6 +19,7 @@ import com.example.ui.components.HtmlVisualShowcaseRow
 import com.example.ui.components.StockPulseSplashScreen
 import com.example.ui.components.WelcomeHeroBanner
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.TermsConsentScreen
 import com.example.ui.screens.WarehousesHubScreen
 import com.example.ui.theme.StockPulseTheme
 import org.junit.Assert.assertEquals
@@ -82,10 +87,35 @@ class ExampleRobolectricTest {
   fun `auth screen renders google sign in button`() {
     composeTestRule.setContent {
       StockPulseTheme {
-        AuthScreen(isLoading = false, errorMessage = null, onSignInClick = {})
+        AuthScreen(
+          isLoading = false,
+          errorMessage = null,
+          onSignInClick = {},
+          onOpenTerms = {},
+        )
       }
     }
     composeTestRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("auth_view_terms_button").assertIsDisplayed()
+  }
+
+  @Test
+  fun `terms consent screen requires both checkboxes before enabling accept`() {
+    var accepted = false
+    composeTestRule.setContent {
+      StockPulseTheme {
+        TermsConsentScreen(
+          onAccept = { accepted = true },
+          onDecline = {},
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag("accept_terms_button").assertIsNotEnabled()
+    composeTestRule.onNodeWithTag("consent_checkbox_terms").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("accept_terms_button").assertIsNotEnabled()
+    composeTestRule.onNodeWithTag("consent_checkbox_permissions").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("accept_terms_button").assertIsEnabled().performClick()
+    assertTrue(accepted)
   }
 
   @Test

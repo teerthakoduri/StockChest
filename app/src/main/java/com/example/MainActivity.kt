@@ -74,6 +74,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auth.AuthUiState
 import com.example.auth.AuthViewModel
 import com.example.data.ai.GeminiAiForecastRepository
+import com.example.data.local.AppPreferencesStore
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
@@ -87,12 +88,15 @@ import com.example.ui.screens.AddWarehouseDialog
 import com.example.ui.screens.AdjustStockDialog
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ForecastScreen
+import com.example.ui.screens.GeminiKeySetupDialog
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.OperationsHubScreen
 import com.example.ui.screens.OrdersOpsSection
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SendPoEmailDialog
 import com.example.ui.screens.StockMovementLogDialog
+import com.example.ui.screens.TermsConsentScreen
+import com.example.ui.screens.TermsViewerDialog
 import com.example.ui.screens.UserProfileDialog
 import com.example.ui.screens.WarehousesHubScreen
 import com.example.ui.theme.NeonCyan
@@ -141,68 +145,101 @@ fun StockPulseRoot(
   authViewModel: AuthViewModel = viewModel(),
 ) {
   val context = LocalContext.current
+  val appContext = context.applicationContext
+  val preferencesStore = remember(appContext) { AppPreferencesStore(appContext) }
+  val termsAccepted by preferencesStore.termsAccepted.collectAsStateWithLifecycle()
   val authState by authViewModel.authState.collectAsStateWithLifecycle()
   val isSigningIn by authViewModel.isSigningIn.collectAsStateWithLifecycle()
   var splashMinElapsed by remember { mutableStateOf(false) }
+  var showAuthTermsDialog by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
-    authViewModel.attemptAutoSignInIfNeeded(context)
     delay(1250)
     splashMinElapsed = true
   }
 
-  val showSplash = !splashMinElapsed || authState is AuthUiState.Loading
+  LaunchedEffect(termsAccepted) {
+    if (termsAccepted) {
+      authViewModel.attemptAutoSignInIfNeeded(context)
+    }
+  }
+
+  val showSplash = !splashMinElapsed || (termsAccepted && authState is AuthUiState.Loading)
 
   Crossfade(
-    targetState = if (showSplash) null else authState,
+    targetState =
+      when {
+        showSplash -> "SPLASH"
+        !termsAccepted -> "TERMS"
+        authState is AuthUiState.SignedOut -> "AUTH"
+        authState is AuthUiState.SignedIn -> "APP"
+        else -> "SPLASH"
+      },
     animationSpec = tween(420),
     label = "root_splash_transition",
-  ) { resolvedState ->
-    when (resolvedState) {
-      null, AuthUiState.Loading -> {
+  ) { screenKey ->
+    when (screenKey) {
+      "SPLASH" -> {
         StockPulseSplashScreen(
           statusLabel =
-            if (authState is AuthUiState.Loading) "SYNCHRONIZING CREDENTIALS"
+            if (termsAccepted && authState is AuthUiState.Loading) "SYNCHRONIZING CREDENTIALS"
             else "BOOTING TELEMETRY ENGINE",
         )
       }
-      is AuthUiState.SignedOut -> {
-        AuthScreen(
-          isLoading = isSigningIn,
-          errorMessage = resolvedState.errorMessage,
-          onSignInClick = { authViewModel.signInWithGoogle(context) },
+      "TERMS" -> {
+        TermsConsentScreen(
+          onAccept = { preferencesStore.acceptTerms() },
+          onDecline = { (context as? ComponentActivity)?.finish() },
         )
       }
-      is AuthUiState.SignedIn -> {
-        key(resolvedState.uid) {
-          val appContext = context.applicationContext
-          val firestore = remember(appContext) {
-            FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
-          }
-          val actor = resolvedState.displayName.substringBefore(" ").ifBlank { "Owner" }
-          val repository = remember(firestore, resolvedState.uid, actor) {
-            InventoryRepository(firestore, resolvedState.uid, actor)
-          }
-          val aiRepo = remember { GeminiAiForecastRepository() }
-          val invViewModel: InventoryViewModel =
-            viewModel(
-              key = resolvedState.uid,
-              factory =
-                InventoryViewModel.Factory(
-                  uid = resolvedState.uid,
-                  userName = resolvedState.displayName,
-                  userEmail = resolvedState.email,
-                  repository = repository,
-                  aiForecastRepository = aiRepo,
-                ),
+      "AUTH" -> {
+        val signedOut = authState as? AuthUiState.SignedOut
+        AuthScreen(
+          isLoading = isSigningIn,
+          errorMessage = signedOut?.errorMessage,
+          onSignInClick = { authViewModel.signInWithGoogle(context) },
+          onOpenTerms = { showAuthTermsDialog = true },
+        )
+      }
+      "APP" -> {
+        val signedIn = authState as? AuthUiState.SignedIn
+        if (signedIn != null) {
+          key(signedIn.uid) {
+            val firestore = remember(appContext) {
+              FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+            }
+            val actor = signedIn.displayName.substringBefore(" ").ifBlank { "Owner" }
+            val repository = remember(firestore, signedIn.uid, actor) {
+              InventoryRepository(firestore, signedIn.uid, actor)
+            }
+            val aiRepo = remember(preferencesStore) {
+              GeminiAiForecastRepository(apiKeyProvider = preferencesStore)
+            }
+            val invViewModel: InventoryViewModel =
+              viewModel(
+                key = signedIn.uid,
+                factory =
+                  InventoryViewModel.Factory(
+                    uid = signedIn.uid,
+                    userName = signedIn.displayName,
+                    userEmail = signedIn.email,
+                    repository = repository,
+                    aiForecastRepository = aiRepo,
+                    preferencesStore = preferencesStore,
+                  ),
+              )
+            StockPulseApp(
+              viewModel = invViewModel,
+              onSignOut = { authViewModel.signOut(context) },
             )
-          StockPulseApp(
-            viewModel = invViewModel,
-            onSignOut = { authViewModel.signOut(context) },
-          )
+          }
         }
       }
     }
+  }
+
+  if (showAuthTermsDialog) {
+    TermsViewerDialog(onDismiss = { showAuthTermsDialog = false })
   }
 }
 
@@ -214,6 +251,7 @@ fun StockPulseApp(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val keyVerificationState by viewModel.keyVerificationState.collectAsStateWithLifecycle()
   val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -226,6 +264,8 @@ fun StockPulseApp(
   var showMovementLog by remember { mutableStateOf(false) }
   var showUserProfile by remember { mutableStateOf(false) }
   var showAddWarehouse by remember { mutableStateOf(false) }
+  var showGeminiKeySetup by remember { mutableStateOf(false) }
+  var showTermsViewer by remember { mutableStateOf(false) }
   var activeScanner by remember { mutableStateOf<ScannerTarget?>(null) }
   var emailOrder by remember { mutableStateOf<ReorderOrder?>(null) }
 
@@ -447,6 +487,8 @@ fun StockPulseApp(
                 ForecastScreen(
                   uiState = uiState,
                   onRunForecast = viewModel::runDemandAnalysis,
+                  onRunOfflineAnalytics = viewModel::runOfflineAnalytics,
+                  onOpenGeminiKeySetup = { showGeminiKeySetup = true },
                   onApplyForecast = viewModel::applyForecastAndReorder,
                   onRunAutoReorderSweep = viewModel::runAutoReorderSweep,
                   onApproveAllPending = viewModel::approveAllPending,
@@ -590,6 +632,16 @@ fun StockPulseApp(
       userId = uiState.userId,
       userName = uiState.userName,
       userEmail = uiState.userEmail,
+      hasGeminiKey = uiState.hasUserGeminiKey,
+      maskedGeminiKey = uiState.maskedGeminiKey,
+      onOpenGeminiKeySetup = {
+        showUserProfile = false
+        showGeminiKeySetup = true
+      },
+      onOpenTerms = {
+        showUserProfile = false
+        showTermsViewer = true
+      },
       onCopyUid = {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("StockPulse User ID", uiState.userId))
@@ -601,6 +653,24 @@ fun StockPulseApp(
       },
       onDismiss = { showUserProfile = false },
     )
+  }
+
+  if (showGeminiKeySetup) {
+    GeminiKeySetupDialog(
+      hasExistingKey = uiState.hasUserGeminiKey,
+      maskedExistingKey = uiState.maskedGeminiKey,
+      verificationState = keyVerificationState,
+      onVerifyAndSaveKey = viewModel::verifyAndSaveUserGeminiKey,
+      onSaveKeyWithoutTest = viewModel::saveUserGeminiKey,
+      onClearKey = viewModel::clearUserGeminiKey,
+      onSkipAi = viewModel::skipAiSetup,
+      onResetVerification = viewModel::resetKeyVerificationState,
+      onDismiss = { showGeminiKeySetup = false },
+    )
+  }
+
+  if (showTermsViewer) {
+    TermsViewerDialog(onDismiss = { showTermsViewer = false })
   }
 
   if (showAddWarehouse) {

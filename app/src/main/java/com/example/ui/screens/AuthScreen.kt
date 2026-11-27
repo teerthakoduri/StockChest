@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +81,7 @@ fun AuthScreen(
   isLoading: Boolean,
   errorMessage: String?,
   onSignInClick: () -> Unit,
+  onOpenTerms: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var showFeatures by remember { mutableStateOf(false) }
@@ -182,8 +184,8 @@ fun AuthScreen(
             FeatureRow(
               icon = Icons.Filled.AutoAwesome,
               accent = PurpleBright,
-              title = "Live Gemini AI Forecasting",
-              subtitle = "Demand projections and stockout alerts on your real catalog.",
+              title = "Optional Gemini AI (Your Own Tokens)",
+              subtitle = "Add your own free AI Studio key or run full inventory & GST tools without AI.",
             )
             FeatureRow(
               icon = Icons.Filled.CloudDone,
@@ -252,6 +254,17 @@ fun AuthScreen(
             fontWeight = FontWeight.ExtraBold,
           )
         }
+      }
+
+      TextButton(
+        onClick = onOpenTerms,
+        modifier = Modifier.align(Alignment.CenterHorizontally).testTag("auth_view_terms_button"),
+      ) {
+        Text(
+          text = "View Vibe-Coded Terms, Privacy & MIT License",
+          style = MaterialTheme.typography.labelMedium,
+          color = NeonCyan,
+        )
       }
     }
   }

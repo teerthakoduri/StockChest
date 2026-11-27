@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
@@ -79,6 +80,8 @@ import com.example.ui.theme.StatusWarning
 fun ForecastScreen(
   uiState: InventoryUiState,
   onRunForecast: () -> Unit,
+  onRunOfflineAnalytics: () -> Unit,
+  onOpenGeminiKeySetup: () -> Unit,
   onApplyForecast: (DemandForecast) -> Unit,
   onRunAutoReorderSweep: () -> Unit,
   onApproveAllPending: () -> Unit,
@@ -167,23 +170,98 @@ fun ForecastScreen(
         }
       }
 
+      // BYOK Token Ownership Card
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(14.dp),
+          color = ObsidianSurface,
+          border =
+            BorderStroke(
+              1.dp,
+              if (uiState.hasUserGeminiKey) StatusHealthy.copy(alpha = 0.45f)
+              else NeonCyan.copy(alpha = 0.30f),
+            ),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Key,
+              contentDescription = null,
+              tint = if (uiState.hasUserGeminiKey) StatusHealthy else NeonCyan,
+              modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text =
+                  if (uiState.hasUserGeminiKey) {
+                    "Your Gemini Key Active (${uiState.maskedGeminiKey.orEmpty()})"
+                  } else {
+                    "AI Optional · Bring Your Own Gemini Key"
+                  },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text =
+                  if (uiState.hasUserGeminiKey) {
+                    "Chat box & forecasts use your own Gemini tokens (device-only)."
+                  } else {
+                    "Add a free AI Studio key or use on-device math with 0 tokens."
+                  },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            OutlinedButton(
+              onClick = onOpenGeminiKeySetup,
+              modifier = Modifier.testTag("manage_gemini_key_button"),
+            ) {
+              Text(if (uiState.hasUserGeminiKey) "Manage" else "Add Key", maxLines = 1)
+            }
+          }
+        }
+      }
+
       // Mobile-clean 2-row action controls (never squeezes 3 buttons onto 360dp width)
       item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
-            onClick = onRunForecast,
+            onClick = {
+              if (uiState.hasUserGeminiKey) onRunForecast() else onOpenGeminiKeySetup()
+            },
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = ObsidianVoid),
             modifier = Modifier.fillMaxWidth().testTag("run_forecast_button"),
           ) {
             Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Run Live Gemini Forecast", maxLines = 1, fontWeight = FontWeight.Bold)
+            Text(
+              text =
+                if (uiState.hasUserGeminiKey) "Run Live Gemini Forecast"
+                else "Add Key for Live Gemini Forecast",
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              fontWeight = FontWeight.Bold,
+            )
           }
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
+            FilledTonalButton(
+              onClick = onRunOfflineAnalytics,
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.weight(1f).testTag("offline_analytics_button"),
+            ) {
+              Text("On-Device Math", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             FilledTonalButton(
               onClick = onRunAutoReorderSweep,
               shape = RoundedCornerShape(12.dp),
@@ -214,9 +292,14 @@ fun ForecastScreen(
           questionInput = questionInput,
           quickPrompts = quickPrompts,
           onQuestionChange = { questionInput = it },
+          onOpenGeminiKeySetup = onOpenGeminiKeySetup,
           onSubmit = { q ->
-            onAskAi(q)
-            if (q == questionInput) questionInput = ""
+            if (!uiState.hasUserGeminiKey) {
+              onOpenGeminiKeySetup()
+            } else {
+              onAskAi(q)
+              if (q == questionInput) questionInput = ""
+            }
           },
         )
       }
@@ -235,20 +318,65 @@ fun ForecastScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 Text(
-                  text = "Live Demand Forecasting",
+                  text = "Demand & Runway Analytics",
                   style = MaterialTheme.typography.titleSmall,
                   fontWeight = FontWeight.Bold,
                 )
                 Text(
                   text =
-                    if (uiState.items.isEmpty()) {
-                      "Add or scan your first SKU on the Stock tab, then run Gemini demand predictions."
-                    } else {
-                      "Tap Run Live Gemini Forecast above to analyze all ${uiState.items.size} SKU(s)."
+                    when {
+                      uiState.items.isEmpty() ->
+                        "Add or scan your first SKU on the Stock tab to analyze inventory."
+                      uiState.hasUserGeminiKey ->
+                        "Tap Run Live Gemini Forecast above (uses your own tokens) or run On-Device Math (0 tokens)."
+                      else ->
+                        "No Gemini key required: tap On-Device Math above for instant ABC split, expiry & 14-day flow gaps, or add your own Gemini key."
                     },
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+              }
+            }
+          }
+        }
+        ForecastUiState.NeedsApiKey -> {
+          item {
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = MaterialTheme.shapes.medium,
+              color = ObsidianSurface,
+              border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.4f)),
+            ) {
+              Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = "Your Own Gemini API Key Required for Cloud AI",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = NeonCyan,
+                )
+                Text(
+                  text =
+                    "StockPulse AI never burns developer tokens. Add your own free Google AI Studio key (stored locally on this phone), or run On-Device Math below with zero tokens.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Button(
+                    onClick = onOpenGeminiKeySetup,
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Text("Add Gemini Key", maxLines = 1)
+                  }
+                  OutlinedButton(
+                    onClick = onRunOfflineAnalytics,
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Text("Use On-Device Math", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  }
+                }
               }
             }
           }
@@ -277,8 +405,13 @@ fun ForecastScreen(
                   style = MaterialTheme.typography.bodyMedium,
                   color = Color(0xFFFFB4C0),
                 )
-                OutlinedButton(onClick = onRunForecast) {
-                  Text("Retry Gemini AI")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  OutlinedButton(onClick = onRunForecast) {
+                    Text("Retry Gemini AI")
+                  }
+                  OutlinedButton(onClick = onOpenGeminiKeySetup) {
+                    Text("Update Key")
+                  }
                 }
               }
             }
@@ -315,6 +448,7 @@ private fun AskAiCard(
   questionInput: String,
   quickPrompts: List<String>,
   onQuestionChange: (String) -> Unit,
+  onOpenGeminiKeySetup: () -> Unit,
   onSubmit: (String) -> Unit,
 ) {
   Surface(
@@ -324,7 +458,24 @@ private fun AskAiCard(
     border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.30f)),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text("Ask Gemini AI Assistant", style = MaterialTheme.typography.titleMedium)
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Ask Gemini AI Assistant", style = MaterialTheme.typography.titleMedium)
+        Text(
+          text = "Chat box uses your own Gemini API tokens stored on this device.",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      if (!uiState.hasUserGeminiKey) {
+        OutlinedButton(
+          onClick = onOpenGeminiKeySetup,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Connect Your Gemini Key to Enable Chat", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+      }
       uiState.chatMessages.takeLast(4).forEach { msg ->
         val isUser = msg.sender == "You"
         Surface(

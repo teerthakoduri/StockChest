@@ -7,6 +7,8 @@ import com.example.data.ai.AiForecastRepository
 import com.example.data.ai.AiForecastSummary
 import com.example.data.ai.DemandForecast
 import com.example.data.ai.InventoryAnalyticsCalculator
+import com.example.data.ai.MissingUserGeminiKeyException
+import com.example.data.local.AppPreferencesStore
 import com.example.data.local.BackupSupplier
 import com.example.data.local.DeliveryVehicle
 import com.example.data.local.InventoryItem
@@ -54,8 +56,16 @@ data class AiChatMessage(
 sealed interface ForecastUiState {
   data object Idle : ForecastUiState
   data object Loading : ForecastUiState
+  data object NeedsApiKey : ForecastUiState
   data class Ready(val summary: AiForecastSummary) : ForecastUiState
   data class Error(val message: String) : ForecastUiState
+}
+
+sealed interface ApiKeyVerificationState {
+  data object Idle : ApiKeyVerificationState
+  data object Checking : ApiKeyVerificationState
+  data class Verified(val message: String) : ApiKeyVerificationState
+  data class Failed(val message: String) : ApiKeyVerificationState
 }
 
 private data class CoreSnapshot(
@@ -84,6 +94,9 @@ private data class AiSnapshot(
   val forecast: ForecastUiState,
   val chat: List<AiChatMessage>,
   val answering: Boolean,
+  val hasUserGeminiKey: Boolean,
+  val maskedGeminiKey: String?,
+  val aiSetupSkipped: Boolean,
 )
 
 data class InventoryUiState(
@@ -117,6 +130,9 @@ data class InventoryUiState(
   val forecastState: ForecastUiState = ForecastUiState.Idle,
   val chatMessages: List<AiChatMessage> = emptyList(),
   val isAiAnswering: Boolean = false,
+  val hasUserGeminiKey: Boolean = false,
+  val maskedGeminiKey: String? = null,
+  val aiSetupSkipped: Boolean = false,
 )
 
 class InventoryViewModel(
@@ -125,6 +141,7 @@ class InventoryViewModel(
   private val userEmail: String,
   private val repository: InventoryRepository,
   private val aiForecastRepository: AiForecastRepository,
+  private val preferencesStore: AppPreferencesStore? = null,
 ) : ViewModel() {
 
   private val searchQuery = MutableStateFlow("")
@@ -135,9 +152,16 @@ class InventoryViewModel(
   private val forecastState = MutableStateFlow<ForecastUiState>(ForecastUiState.Idle)
   private val chatMessages = MutableStateFlow<List<AiChatMessage>>(emptyList())
   private val isAiAnswering = MutableStateFlow(false)
+  private val fallbackHasKey = MutableStateFlow(false)
+  private val fallbackMaskedKey = MutableStateFlow<String?>(null)
+  private val fallbackAiSkipped = MutableStateFlow(false)
 
   private val _snackbarMessage = MutableStateFlow<String?>(null)
   val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+  private val _keyVerificationState =
+    MutableStateFlow<ApiKeyVerificationState>(ApiKeyVerificationState.Idle)
+  val keyVerificationState: StateFlow<ApiKeyVerificationState> = _keyVerificationState.asStateFlow()
 
   private val coreFlow =
     combine(
@@ -174,9 +198,20 @@ class InventoryViewModel(
       )
     }
 
+  private val keyMetaFlow =
+    combine(
+      preferencesStore?.hasUserGeminiKey ?: fallbackHasKey,
+      preferencesStore?.maskedKeyPreview ?: fallbackMaskedKey,
+      preferencesStore?.aiSetupSkipped ?: fallbackAiSkipped,
+    ) { hasKey, masked, skipped -> Triple(hasKey, masked, skipped) }
+
   private val aiFlow =
-    combine(forecastState, chatMessages, isAiAnswering) { forecast, chat, answering ->
-      AiSnapshot(forecast, chat, answering)
+    combine(forecastState, chatMessages, isAiAnswering, keyMetaFlow) {
+        forecast,
+        chat,
+        answering,
+        (hasKey, masked, skipped) ->
+      AiSnapshot(forecast, chat, answering, hasKey, masked, skipped)
     }
 
   val uiState: StateFlow<InventoryUiState> =
@@ -267,6 +302,9 @@ class InventoryViewModel(
           forecastState = ai.forecast,
           chatMessages = ai.chat,
           isAiAnswering = ai.answering,
+          hasUserGeminiKey = ai.hasUserGeminiKey,
+          maskedGeminiKey = ai.maskedGeminiKey,
+          aiSetupSkipped = ai.aiSetupSkipped,
         )
       }
       .stateIn(
@@ -311,6 +349,68 @@ class InventoryViewModel(
     _snackbarMessage.value = message
   }
 
+  fun resetKeyVerificationState() {
+    _keyVerificationState.value = ApiKeyVerificationState.Idle
+  }
+
+  fun verifyAndSaveUserGeminiKey(rawKey: String) {
+    val clean = rawKey.trim()
+    if (clean.length < 10) {
+      _keyVerificationState.value =
+        ApiKeyVerificationState.Failed("Paste a complete Gemini API key (usually starts with AIza).")
+      return
+    }
+    if (_keyVerificationState.value is ApiKeyVerificationState.Checking) return
+    viewModelScope.launch {
+      _keyVerificationState.value = ApiKeyVerificationState.Checking
+      val result = aiForecastRepository.verifyUserApiKey(clean)
+      result
+        .onSuccess { okMessage ->
+          val store = preferencesStore
+          if (store == null || store.saveUserGeminiKey(clean)) {
+            if (forecastState.value is ForecastUiState.NeedsApiKey) {
+              forecastState.value = ForecastUiState.Idle
+            }
+            _keyVerificationState.value = ApiKeyVerificationState.Verified(okMessage)
+            _snackbarMessage.value = "Gemini API key verified & saved locally."
+          } else {
+            _keyVerificationState.value =
+              ApiKeyVerificationState.Failed("Key verified, but could not save to device keystore.")
+          }
+        }
+        .onFailure { err ->
+          _keyVerificationState.value =
+            ApiKeyVerificationState.Failed(err.localizedMessage ?: "Key verification failed.")
+        }
+    }
+  }
+
+  fun saveUserGeminiKey(rawKey: String) {
+    val store = preferencesStore ?: return
+    if (store.saveUserGeminiKey(rawKey)) {
+      if (forecastState.value is ForecastUiState.NeedsApiKey) {
+        forecastState.value = ForecastUiState.Idle
+      }
+      _keyVerificationState.value = ApiKeyVerificationState.Verified("Saved locally on this device.")
+      _snackbarMessage.value = "Gemini API key saved locally on this device."
+    } else {
+      _keyVerificationState.value =
+        ApiKeyVerificationState.Failed("Could not save Gemini API key. Check key format.")
+      _snackbarMessage.value = "Could not save Gemini API key. Check key format."
+    }
+  }
+
+  fun clearUserGeminiKey() {
+    preferencesStore?.clearUserGeminiKey()
+    _keyVerificationState.value = ApiKeyVerificationState.Idle
+    _snackbarMessage.value = "Removed Gemini API key from this device."
+  }
+
+  fun skipAiSetup() {
+    preferencesStore?.markAiSkipped(true)
+    _snackbarMessage.value = "AI skipped — all inventory, GST & warehouse tools remain active."
+  }
+
   fun askAi(question: String) {
     val clean = question.trim()
     if (clean.isEmpty() || isAiAnswering.value) return
@@ -338,6 +438,13 @@ class InventoryViewModel(
           }
       } catch (e: CancellationException) {
         throw e
+      } catch (_: MissingUserGeminiKeyException) {
+        chatMessages.value =
+          baseHistory +
+            AiChatMessage(
+              "Gemini AI",
+              "No Gemini API key saved on this device. Tap 'Add Key' above to use your own Google AI Studio tokens, or skip AI and use on-device analytics.",
+            )
       } catch (e: Exception) {
         chatMessages.value =
           baseHistory +
@@ -525,10 +632,23 @@ class InventoryViewModel(
         forecastState.value = ForecastUiState.Ready(summary)
       } catch (e: CancellationException) {
         throw e
+      } catch (_: MissingUserGeminiKeyException) {
+        forecastState.value = ForecastUiState.NeedsApiKey
       } catch (e: Exception) {
         forecastState.value =
           ForecastUiState.Error(e.localizedMessage ?: "Live Gemini AI forecast failed.")
       }
+    }
+  }
+
+  fun runOfflineAnalytics() {
+    viewModelScope.launch {
+      val currentItems = repository.items.first()
+      val recentMovements = repository.movements.first()
+      val fleet = repository.vehicles.first()
+      val summary =
+        InventoryAnalyticsCalculator.computeOfflineSummary(currentItems, recentMovements, fleet)
+      forecastState.value = ForecastUiState.Ready(summary)
     }
   }
 
@@ -642,10 +762,18 @@ class InventoryViewModel(
     private val userEmail: String,
     private val repository: InventoryRepository,
     private val aiForecastRepository: AiForecastRepository,
+    private val preferencesStore: AppPreferencesStore? = null,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-      return InventoryViewModel(uid, userName, userEmail, repository, aiForecastRepository) as T
+      return InventoryViewModel(
+        uid = uid,
+        userName = userName,
+        userEmail = userEmail,
+        repository = repository,
+        aiForecastRepository = aiForecastRepository,
+        preferencesStore = preferencesStore,
+      ) as T
     }
   }
 }

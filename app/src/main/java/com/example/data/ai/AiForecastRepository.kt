@@ -7,23 +7,26 @@ import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
 import com.example.data.local.StockHealth
 import com.example.data.local.StockMovement
+import com.example.data.local.UserGeminiKeyProvider
 import com.example.data.local.WarehouseLocation
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.generationConfig
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 enum class ForecastRisk {
@@ -93,9 +96,18 @@ data class AiForecastSummary(
   val anomalies: List<StockAnomaly>,
   val projected7DaySeries: List<Int>,
   val flowProjections: List<FlowGapProjection> = emptyList(),
+  val isOfflineDeterministic: Boolean = false,
 )
 
+class MissingUserGeminiKeyException(
+  message: String =
+    "No personal Gemini API key configured. Add your own key in AI Setup or continue using StockPulse without AI."
+) : IllegalStateException(message)
+
 interface AiForecastRepository {
+  suspend fun verifyUserApiKey(rawKey: String): Result<String> =
+    Result.success("Key saved locally.")
+
   suspend fun analyzeDemand(
     items: List<InventoryItem>,
     recentMovements: List<StockMovement>,
@@ -242,9 +254,88 @@ object InventoryAnalyticsCalculator {
       )
     }
   }
+
+  /**
+   * Pure on-device warehouse health projection requiring zero Gemini API tokens.
+   */
+  fun computeOfflineSummary(
+    items: List<InventoryItem>,
+    recentMovements: List<StockMovement>,
+    vehicles: List<DeliveryVehicle> = emptyList(),
+  ): AiForecastSummary {
+    if (items.isEmpty()) {
+      return AiForecastSummary(
+        headline = "Add or scan your first SKU to inspect on-device stock runway.",
+        wellStockedCount = 0,
+        totalItemCount = 0,
+        forecasts = emptyList(),
+        expiryRisks = emptyList(),
+        abcCounts = AbcCounts(),
+        anomalies = emptyList(),
+        projected7DaySeries = List(7) { 0 },
+        flowProjections = emptyList(),
+        isOfflineDeterministic = true,
+      )
+    }
+
+    val expiryRisks = computeExpiryRisks(items, recentMovements)
+    val abcCounts = computeAbcCounts(items)
+    val anomalies = detectAnomalies(recentMovements)
+    val flowProjections = compute14DayFlow(items, vehicles)
+
+    val baselineForecasts =
+      items.map { item ->
+        val risk =
+          when (item.health) {
+            StockHealth.CRITICAL -> ForecastRisk.CRITICAL
+            StockHealth.LOW -> ForecastRisk.WARNING
+            StockHealth.HEALTHY -> ForecastRisk.HEALTHY
+          }
+        val recPoint = max(item.reorderPoint, ceil(item.dailyUsageRate * item.leadTimeDays).toInt())
+        val recOrder = max(item.reorderQuantity, ceil(item.dailyUsageRate * (item.leadTimeDays + 7)).toInt())
+        DemandForecast(
+          itemId = item.id,
+          itemName = item.name,
+          sku = item.sku,
+          currentQuantity = item.quantity,
+          predicted7DayDemand = ceil(item.dailyUsageRate * 7).toInt(),
+          predicted30DayDemand = ceil(item.dailyUsageRate * 30).toInt(),
+          daysUntilStockout = item.daysOfCover,
+          recommendedReorderPoint = recPoint,
+          recommendedOrderQty = recOrder,
+          risk = risk,
+          confidencePercent = 100,
+          rationale = "On-device velocity math (${item.dailyUsageRate}/day, ${item.leadTimeDays}d lead · 0 tokens used).",
+        )
+      }.sortedBy { it.daysUntilStockout }
+
+    val dailyTotal = items.sumOf { it.dailyUsageRate }.roundToInt().coerceAtLeast(1)
+    val criticalCount = baselineForecasts.count { it.risk == ForecastRisk.CRITICAL }
+    val headline =
+      if (criticalCount > 0) {
+        "On-device analysis: $criticalCount critical SKU(s) need attention (0 AI tokens used)."
+      } else {
+        "On-device analysis: ${items.count { it.health == StockHealth.HEALTHY }}/${items.size} SKUs healthy (0 AI tokens used)."
+      }
+
+    return AiForecastSummary(
+      headline = headline,
+      wellStockedCount = items.count { it.health == StockHealth.HEALTHY },
+      totalItemCount = items.size,
+      forecasts = baselineForecasts,
+      expiryRisks = expiryRisks,
+      abcCounts = abcCounts,
+      anomalies = anomalies,
+      projected7DaySeries = List(7) { dailyTotal },
+      flowProjections = flowProjections,
+      isOfflineDeterministic = true,
+    )
+  }
 }
 
 private const val TAG = "GeminiAiForecastRepo"
+private const val GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+const val DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 @JsonClass(generateAdapter = true)
 internal data class GeminiForecastItemPayload(
@@ -266,58 +357,89 @@ internal data class GeminiForecastPayload(
   val forecasts: List<GeminiForecastItemPayload>? = null,
 )
 
-class GeminiAiForecastRepository : AiForecastRepository {
+@JsonClass(generateAdapter = true)
+internal data class GeminiRestPart(
+  val text: String? = null,
+)
 
-  private val forecastJsonAdapter by lazy {
-    Moshi.Builder().build().adapter(GeminiForecastPayload::class.java)
+@JsonClass(generateAdapter = true)
+internal data class GeminiRestContent(
+  val parts: List<GeminiRestPart>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+internal data class GeminiRestCandidate(
+  val content: GeminiRestContent? = null,
+)
+
+@JsonClass(generateAdapter = true)
+internal data class GeminiRestErrorDetail(
+  val code: Int? = null,
+  val message: String? = null,
+  val status: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+internal data class GeminiRestResponse(
+  val candidates: List<GeminiRestCandidate>? = null,
+  val error: GeminiRestErrorDetail? = null,
+)
+
+class GeminiAiForecastRepository(
+  private val apiKeyProvider: UserGeminiKeyProvider = UserGeminiKeyProvider { null },
+  private val modelName: String = DEFAULT_GEMINI_MODEL,
+) : AiForecastRepository {
+
+  private val moshi = Moshi.Builder().build()
+  private val forecastJsonAdapter by lazy { moshi.adapter(GeminiForecastPayload::class.java) }
+  private val restResponseAdapter by lazy { moshi.adapter(GeminiRestResponse::class.java) }
+  private val mapAdapter by lazy { moshi.adapter(Map::class.java) }
+
+  private fun requireUserApiKey(): String {
+    val key = apiKeyProvider.getApiKey()?.trim()
+    if (key.isNullOrBlank()) {
+      throw MissingUserGeminiKeyException()
+    }
+    return key
   }
 
-  private val forecastSchema =
-    Schema.obj(
-      properties =
-        mapOf(
-          "headline" to Schema.string("Concise 1-sentence executive summary of warehouse health and top priority"),
-          "projected7DaySeries" to
-            Schema.array(
-              items = Schema.integer("Predicted total daily outbound units for each of the next 7 days"),
-              description = "Exactly 7 integers representing total aggregate units demanded on Days 1..7",
-            ),
-          "forecasts" to
-            Schema.array(
-              items =
-                Schema.obj(
-                  properties =
-                    mapOf(
-                      "sku" to Schema.string("Exact SKU string from input"),
-                      "predicted7DayDemand" to Schema.integer("Predicted units sold/used over next 7 days"),
-                      "predicted30DayDemand" to Schema.integer("Predicted units sold/used over next 30 days"),
-                      "daysUntilStockout" to Schema.integer("Estimated days until stock reaches 0"),
-                      "recommendedReorderPoint" to Schema.integer("Suggested reorder threshold >= 1"),
-                      "recommendedOrderQty" to Schema.integer("Suggested PO quantity >= 1"),
-                      "risk" to Schema.enumeration(listOf("CRITICAL", "WARNING", "HEALTHY")),
-                      "confidencePercent" to Schema.integer("Confidence score from 50 to 99"),
-                      "rationale" to Schema.string("Specific 1-2 sentence explanation citing SKU metrics"),
-                    )
-                ),
-              description = "Demand forecast entry for each SKU",
-            ),
+  override suspend fun verifyUserApiKey(rawKey: String): Result<String> {
+    val clean = rawKey.trim()
+    if (clean.length < 10) {
+      return Result.failure(IllegalArgumentException("Enter a valid Gemini API key."))
+    }
+    return withContext(Dispatchers.IO) {
+      val endpoint = URL(GEMINI_API_BASE)
+      val conn =
+        (endpoint.openConnection() as HttpURLConnection).apply {
+          requestMethod = "GET"
+          connectTimeout = 15_000
+          readTimeout = 15_000
+          setRequestProperty("x-goog-api-key", clean)
+        }
+      try {
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code in 200..299 && body.contains("models")) {
+          Result.success("Key verified & ready.")
+        } else if (code in 200..299) {
+          Result.success("Key accepted by Google Gemini API.")
+        } else {
+          Result.failure(IllegalStateException(formatHttpError(code, body)))
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Result.failure(
+          IllegalStateException(
+            "Network check failed (${e.localizedMessage ?: "no internet"}). Check connection or use Save Without Testing."
+          )
         )
-    )
-
-  private val structuredForecastModel by lazy {
-    Firebase.ai(backend = GenerativeBackend.googleAI())
-      .generativeModel(
-        modelName = "gemini-3.8-flash",
-        generationConfig =
-          generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = forecastSchema
-          },
-      )
-  }
-
-  private val chatModel by lazy {
-    Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel("gemini-3.8-flash")
+      } finally {
+        conn.disconnect()
+      }
+    }
   }
 
   override suspend fun analyzeDemand(
@@ -339,6 +461,7 @@ class GeminiAiForecastRepository : AiForecastRepository {
       )
     }
 
+    val userApiKey = requireUserApiKey()
     val expiryRisks = InventoryAnalyticsCalculator.computeExpiryRisks(items, recentMovements)
     val abcCounts = InventoryAnalyticsCalculator.computeAbcCounts(items)
     val anomalies = InventoryAnalyticsCalculator.detectAnomalies(recentMovements)
@@ -371,19 +494,25 @@ class GeminiAiForecastRepository : AiForecastRepository {
       $movementsSnapshot
       """.trimIndent()
 
+    val requestJson = buildStructuredForecastRequestJson(prompt)
     val jsonString =
       try {
-        val response = withTimeout(60_000L) { structuredForecastModel.generateContent(prompt) }
-        response.text ?: throw IllegalStateException("Gemini returned an empty forecast response.")
+        withTimeout(60_000L) {
+          withContext(Dispatchers.IO) {
+            executeGenerateContent(userApiKey, requestJson)
+          }
+        }
       } catch (e: TimeoutCancellationException) {
         Log.e(TAG, "Gemini forecast timed out", e)
         throw IllegalStateException("Gemini AI timed out after 60s. Tap Refresh AI to retry.", e)
       } catch (e: CancellationException) {
         throw e
+      } catch (e: MissingUserGeminiKeyException) {
+        throw e
       } catch (e: Exception) {
         Log.e(TAG, "Gemini forecast failed", e)
         throw IllegalStateException(
-          e.localizedMessage ?: "Unable to connect to Gemini AI via Firebase.",
+          e.localizedMessage ?: "Unable to connect to Gemini API with your key.",
           e,
         )
       }
@@ -405,85 +534,270 @@ class GeminiAiForecastRepository : AiForecastRepository {
     movements: List<StockMovement>,
     warehouses: List<WarehouseLocation>,
     vehicles: List<DeliveryVehicle>,
-  ): Flow<String> = flow {
-    if (items.isEmpty()) {
-      emit("Your warehouse is currently empty. Add or scan your first product on the Stock tab, then ask me anything about your inventory.")
-      return@flow
-    }
-
-    val inventoryContext =
-      items.joinToString("\n") { item ->
-        val exp = item.daysUntilExpiry()?.let { "expIn=${it}d" } ?: "noExp"
-        val wh =
-          item.warehouseQuantities.entries.joinToString("; ") { (w, q) ->
-            "$w(${item.binForWarehouse(w).ifBlank { "-" }}):$q"
-          }
-        "- ${item.sku} | ${item.name} | HSN=${item.hsnCode.ifBlank { "-" }} GST=${item.gstRatePercent}% | qty=${item.quantity} | rsv=${item.reserveQuantity} | min=${item.reorderPoint} | rate=${item.dailyUsageRate}/d | lead=${item.leadTimeDays}d | cost=₹${item.unitCost} | mrp=₹${item.sellingPrice} | $exp | wh=[$wh]"
+  ): Flow<String> =
+    flow {
+      if (items.isEmpty()) {
+        emit(
+          "Your warehouse is currently empty. Add or scan your first product on the Stock tab, then ask me anything about your inventory."
+        )
+        return@flow
       }
-    val ordersContext =
-      orders.take(20).joinToString("\n") { o ->
-        val eWay = if (o.requiresEWayBill) " | eWayBillReq" else ""
-        "- PO ${o.sku} qty=${o.orderQuantity} supplier=${o.supplier} status=${o.status} est=₹${o.estimatedCost}$eWay"
-      }.ifBlank { "No open or past purchase orders." }
-    val warehousesContext =
-      warehouses.joinToString("; ") { "${it.name} (bins: ${it.binsCsv.ifBlank { "unassigned" }})" }
-        .ifBlank { "No dedicated warehouse locations added yet." }
-    val vehiclesContext =
-      vehicles.take(15).joinToString("\n") { v ->
-        "- Day+${v.dayOffset} ${v.formattedTime()} ${v.plate} (${v.supplier}) Dock ${v.dock}: ${v.cargoSummary}"
-      }.ifBlank { "No delivery vehicles scheduled." }
-    val movementsContext =
-      movements.take(15).joinToString("\n") { m ->
-        "- ${m.sku} ${m.type} ${m.delta} -> bal ${m.resultingQuantity} (${m.reason})"
-      }.ifBlank { "No stock movements logged." }
 
-    val prompt =
-      """
-      You are StockPulse AI, an Indian warehouse & GST logistics operations assistant.
-      Use INR (₹) with Indian comma formatting (Lakhs/Crores where helpful), reference GST/HSN or ₹50,000 e-Way Bill compliance when relevant, and answer concisely using ONLY the real data below. Cite exact SKU codes, quantities, bins, and dates.
+      val userApiKey = requireUserApiKey()
 
-      Warehouses: $warehousesContext
-      Inventory SKUs:
-      $inventoryContext
+      val inventoryContext =
+        items.joinToString("\n") { item ->
+          val exp = item.daysUntilExpiry()?.let { "expIn=${it}d" } ?: "noExp"
+          val wh =
+            item.warehouseQuantities.entries.joinToString("; ") { (w, q) ->
+              "$w(${item.binForWarehouse(w).ifBlank { "-" }}):$q"
+            }
+          "- ${item.sku} | ${item.name} | HSN=${item.hsnCode.ifBlank { "-" }} GST=${item.gstRatePercent}% | qty=${item.quantity} | rsv=${item.reserveQuantity} | min=${item.reorderPoint} | rate=${item.dailyUsageRate}/d | lead=${item.leadTimeDays}d | cost=₹${item.unitCost} | mrp=₹${item.sellingPrice} | $exp | wh=[$wh]"
+        }
+      val ordersContext =
+        orders.take(20).joinToString("\n") { o ->
+          val eWay = if (o.requiresEWayBill) " | eWayBillReq" else ""
+          "- PO ${o.sku} qty=${o.orderQuantity} supplier=${o.supplier} status=${o.status} est=₹${o.estimatedCost}$eWay"
+        }.ifBlank { "No open or past purchase orders." }
+      val warehousesContext =
+        warehouses.joinToString("; ") { "${it.name} (bins: ${it.binsCsv.ifBlank { "unassigned" }})" }
+          .ifBlank { "No dedicated warehouse locations added yet." }
+      val vehiclesContext =
+        vehicles.take(15).joinToString("\n") { v ->
+          "- Day+${v.dayOffset} ${v.formattedTime()} ${v.plate} (${v.supplier}) Dock ${v.dock}: ${v.cargoSummary}"
+        }.ifBlank { "No delivery vehicles scheduled." }
+      val movementsContext =
+        movements.take(15).joinToString("\n") { m ->
+          "- ${m.sku} ${m.type} ${m.delta} -> bal ${m.resultingQuantity} (${m.reason})"
+        }.ifBlank { "No stock movements logged." }
 
-      Purchase Orders:
-      $ordersContext
+      val prompt =
+        """
+        You are StockPulse AI, an Indian warehouse & GST logistics operations assistant.
+        Use INR (₹) with Indian comma formatting (Lakhs/Crores where helpful), reference GST/HSN or ₹50,000 e-Way Bill compliance when relevant, and answer concisely using ONLY the real data below. Cite exact SKU codes, quantities, bins, and dates.
 
-      Inbound Vehicles:
-      $vehiclesContext
+        Warehouses: $warehousesContext
+        Inventory SKUs:
+        $inventoryContext
 
-      Recent Movements:
-      $movementsContext
+        Purchase Orders:
+        $ordersContext
 
-      User Question: $question
-      """.trimIndent()
+        Inbound Vehicles:
+        $vehiclesContext
 
-    val accumulated = StringBuilder()
+        Recent Movements:
+        $movementsContext
+
+        User Question: $question
+        """.trimIndent()
+
+      val requestJson = buildChatRequestJson(prompt)
+      val accumulated = StringBuilder()
+      try {
+        withTimeout(60_000L) {
+          streamGenerateContent(userApiKey, requestJson) { chunkText ->
+            if (chunkText.isNotEmpty()) {
+              accumulated.append(chunkText)
+              emit(accumulated.toString())
+            }
+          }
+        }
+        if (accumulated.isBlank()) {
+          throw IllegalStateException("Gemini AI returned an empty answer.")
+        }
+      } catch (e: TimeoutCancellationException) {
+        Log.e(TAG, "Gemini chat stream timed out", e)
+        throw IllegalStateException("Gemini AI timed out after 60s. Please try again.", e)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: MissingUserGeminiKeyException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e(TAG, "Gemini chat stream failed", e)
+        throw IllegalStateException(
+          e.localizedMessage ?: "Failed to reach Gemini API using your key.",
+          e,
+        )
+      }
+    }.flowOn(Dispatchers.IO)
+
+  private fun executeGenerateContent(apiKey: String, requestJson: String): String {
+    val endpoint = URL("$GEMINI_API_BASE/$modelName:generateContent")
+    val conn = (endpoint.openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      connectTimeout = 20_000
+      readTimeout = 55_000
+      doOutput = true
+      setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+      setRequestProperty("x-goog-api-key", apiKey)
+    }
+    return try {
+      conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
+      val code = conn.responseCode
+      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+      val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+      if (code !in 200..299) {
+        throw IllegalStateException(formatHttpError(code, body))
+      }
+      extractTextFromRestResponse(body)
+        ?: throw IllegalStateException("Gemini returned an empty forecast response.")
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  private suspend fun streamGenerateContent(
+    apiKey: String,
+    requestJson: String,
+    onChunk: suspend (String) -> Unit,
+  ) {
+    val endpoint = URL("$GEMINI_API_BASE/$modelName:streamGenerateContent?alt=sse")
+    val conn = (endpoint.openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      connectTimeout = 20_000
+      readTimeout = 55_000
+      doOutput = true
+      setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+      setRequestProperty("Accept", "text/event-stream")
+      setRequestProperty("x-goog-api-key", apiKey)
+    }
     try {
-      withTimeout(60_000L) {
-        chatModel.generateContentStream(prompt).collect { chunk ->
-          val part = chunk.text.orEmpty()
-          if (part.isNotEmpty()) {
-            accumulated.append(part)
-            emit(accumulated.toString())
+      conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
+      val code = conn.responseCode
+      if (code !in 200..299) {
+        val errBody = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        throw IllegalStateException(formatHttpError(code, errBody))
+      }
+      BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+        var line: String?
+        while (reader.readLine().also { line = it } != null) {
+          val trimmed = line?.trim().orEmpty()
+          if (trimmed.startsWith("data:")) {
+            val payload = trimmed.removePrefix("data:").trim()
+            if (payload.isNotEmpty() && payload != "[DONE]") {
+              val chunkText = extractTextFromRestResponse(payload)
+              if (!chunkText.isNullOrEmpty()) {
+                onChunk(chunkText)
+              }
+            }
           }
         }
       }
-      if (accumulated.isBlank()) {
-        throw IllegalStateException("Gemini AI returned an empty answer.")
-      }
-    } catch (e: TimeoutCancellationException) {
-      Log.e(TAG, "Gemini chat stream timed out", e)
-      throw IllegalStateException("Gemini AI timed out after 60s. Please try again.", e)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      Log.e(TAG, "Gemini chat stream failed", e)
-      throw IllegalStateException(
-        e.localizedMessage ?: "Failed to reach Gemini AI. Check connection and App Check.",
-        e,
-      )
+    } finally {
+      conn.disconnect()
     }
+  }
+
+  internal fun extractTextFromRestResponse(rawJson: String): String? {
+    val parsed = runCatching { restResponseAdapter.fromJson(rawJson) }.getOrNull() ?: return null
+    val parts = parsed.candidates?.firstOrNull()?.content?.parts.orEmpty()
+    val joined = parts.mapNotNull { it.text }.joinToString("")
+    return joined.takeIf { it.isNotEmpty() }
+  }
+
+  internal fun formatHttpError(code: Int, rawBody: String): String {
+    val serverMessage =
+      runCatching { restResponseAdapter.fromJson(rawBody)?.error?.message }.getOrNull()
+    return when (code) {
+      400, 401, 403 ->
+        "Your Gemini API key was rejected (HTTP $code). Check your key in AI Setup. ${serverMessage.orEmpty()}".trim()
+      429 ->
+        "Your Gemini key reached its quota or rate limit (HTTP 429). Wait a moment or check Google AI Studio billing."
+      404 ->
+        "Gemini model '$modelName' was unavailable (HTTP 404). ${serverMessage.orEmpty()}".trim()
+      else ->
+        serverMessage?.takeIf { it.isNotBlank() } ?: "Gemini API request failed (HTTP $code)."
+    }
+  }
+
+  internal fun buildChatRequestJson(prompt: String): String {
+    val body =
+      mapOf(
+        "contents" to
+          listOf(
+            mapOf(
+              "parts" to listOf(mapOf("text" to prompt))
+            )
+          )
+      )
+    return mapAdapter.toJson(body)
+  }
+
+  internal fun buildStructuredForecastRequestJson(prompt: String): String {
+    val schema =
+      mapOf(
+        "type" to "OBJECT",
+        "properties" to
+          mapOf(
+            "headline" to
+              mapOf(
+                "type" to "STRING",
+                "description" to "Concise 1-sentence executive summary of warehouse health and top priority",
+              ),
+            "projected7DaySeries" to
+              mapOf(
+                "type" to "ARRAY",
+                "description" to "Exactly 7 integers representing total aggregate units demanded on Days 1..7",
+                "items" to
+                  mapOf(
+                    "type" to "INTEGER",
+                    "description" to "Predicted total daily outbound units for each of the next 7 days",
+                  ),
+              ),
+            "forecasts" to
+              mapOf(
+                "type" to "ARRAY",
+                "description" to "Demand forecast entry for each SKU",
+                "items" to
+                  mapOf(
+                    "type" to "OBJECT",
+                    "properties" to
+                      mapOf(
+                        "sku" to mapOf("type" to "STRING", "description" to "Exact SKU string from input"),
+                        "predicted7DayDemand" to
+                          mapOf("type" to "INTEGER", "description" to "Predicted units sold/used over next 7 days"),
+                        "predicted30DayDemand" to
+                          mapOf("type" to "INTEGER", "description" to "Predicted units sold/used over next 30 days"),
+                        "daysUntilStockout" to
+                          mapOf("type" to "INTEGER", "description" to "Estimated days until stock reaches 0"),
+                        "recommendedReorderPoint" to
+                          mapOf("type" to "INTEGER", "description" to "Suggested reorder threshold >= 1"),
+                        "recommendedOrderQty" to
+                          mapOf("type" to "INTEGER", "description" to "Suggested PO quantity >= 1"),
+                        "risk" to
+                          mapOf(
+                            "type" to "STRING",
+                            "enum" to listOf("CRITICAL", "WARNING", "HEALTHY"),
+                          ),
+                        "confidencePercent" to
+                          mapOf("type" to "INTEGER", "description" to "Confidence score from 50 to 99"),
+                        "rationale" to
+                          mapOf(
+                            "type" to "STRING",
+                            "description" to "Specific 1-2 sentence explanation citing SKU metrics",
+                          ),
+                      ),
+                  ),
+              ),
+          ),
+      )
+
+    val body =
+      mapOf(
+        "contents" to
+          listOf(
+            mapOf(
+              "parts" to listOf(mapOf("text" to prompt))
+            )
+          ),
+        "generationConfig" to
+          mapOf(
+            "responseMimeType" to "application/json",
+            "responseSchema" to schema,
+          ),
+      )
+    return mapAdapter.toJson(body)
   }
 
   internal fun parseStructuredForecastJson(
@@ -533,7 +847,6 @@ class GeminiAiForecastRepository : AiForecastRepository {
         )
     }
 
-    // Ensure every real item appears even if Gemini omitted a trailing SKU
     val mergedForecasts =
       items.map { item ->
         parsedMap[item.id] ?: DemandForecast(
@@ -568,5 +881,13 @@ class GeminiAiForecastRepository : AiForecastRepository {
       projected7DaySeries = series,
       flowProjections = flowProjections,
     )
+  }
+
+  companion object {
+    fun extractKeyCandidate(clipboardText: String?): String? {
+      val trimmed = clipboardText?.trim()?.takeIf { it.isNotBlank() } ?: return null
+      val token = Regex("""AIza[0-9A-Za-z_\-]{20,}""").find(trimmed)?.value
+      return token
+    }
   }
 }

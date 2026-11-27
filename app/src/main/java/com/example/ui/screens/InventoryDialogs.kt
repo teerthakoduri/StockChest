@@ -21,7 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -690,6 +692,10 @@ fun UserProfileDialog(
   userId: String,
   userName: String,
   userEmail: String,
+  hasGeminiKey: Boolean,
+  maskedGeminiKey: String?,
+  onOpenGeminiKeySetup: () -> Unit,
+  onOpenTerms: () -> Unit,
   onCopyUid: () -> Unit,
   onSignOut: () -> Unit,
   onDismiss: () -> Unit,
@@ -699,7 +705,7 @@ fun UserProfileDialog(
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = CobaltPrimary)
-        Text("Account & User ID")
+        Text("Account & Settings")
       }
     },
     text = {
@@ -742,6 +748,25 @@ fun UserProfileDialog(
           Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
           Text("Copy User ID")
+        }
+        OutlinedButton(
+          onClick = onOpenGeminiKeySetup,
+          modifier = Modifier.fillMaxWidth().testTag("profile_gemini_key_button"),
+        ) {
+          Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text(
+            if (hasGeminiKey) "Gemini Key: ${maskedGeminiKey.orEmpty()}"
+            else "Setup Own Gemini API Key (Optional)"
+          )
+        }
+        OutlinedButton(
+          onClick = onOpenTerms,
+          modifier = Modifier.fillMaxWidth().testTag("profile_terms_button"),
+        ) {
+          Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Terms, Privacy & Open Source")
         }
       }
     },
