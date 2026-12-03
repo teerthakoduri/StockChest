@@ -58,7 +58,7 @@ data class TransactionOutcome(
 
 @JsonClass(generateAdapter = true)
 data class StockPulseBackup(
-  val app: String = "StockPulse AI",
+  val app: String = "StockChest",
   val version: Int = 4,
   val createdAtMillis: Long = System.currentTimeMillis(),
   val items: List<InventoryItem> = emptyList(),
@@ -1038,7 +1038,7 @@ class InventoryRepository(
   suspend fun restoreBackupJson(json: String): TransactionOutcome {
     val parsed =
       runCatching { backupAdapter.fromJson(json) }.getOrNull()
-        ?: return TransactionOutcome(false, "Invalid StockPulse JSON backup file.")
+        ?: return TransactionOutcome(false, "Invalid StockChest JSON backup file.")
     return try {
       // Clear existing collections before importing
       clearCollection(itemsCol())
@@ -1138,7 +1138,7 @@ class InventoryRepository(
     val gstCredit = allItems.sumOf { it.totalGstCreditValue }
     val eWayOrders = allOrders.count { it.requiresEWayBill && (it.statusEnum == ReorderStatus.PENDING || it.statusEnum == ReorderStatus.APPROVED || it.statusEnum == ReorderStatus.SENT) }
     return buildString {
-      appendLine("StockPulse AI — Executive Inventory Summary (India / INR)")
+      appendLine("StockChest — Executive Inventory Summary (India / INR)")
       appendLine("User ID: $uid")
       appendLine("Generated: ${IndiaFormat.formatTimestampFull(now)}")
       appendLine()

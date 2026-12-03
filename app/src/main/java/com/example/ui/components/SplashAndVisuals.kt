@@ -163,7 +163,7 @@ fun StockPulseSplashScreen(
 
         Image(
           painter = painterResource(id = R.drawable.img_futuristic_splash_core),
-          contentDescription = "StockPulse AI Core Logo",
+          contentDescription = "StockChest Core Logo",
           contentScale = ContentScale.Crop,
           modifier =
             Modifier
@@ -178,7 +178,7 @@ fun StockPulseSplashScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text(
-          text = "STOCKPULSE AI",
+          text = "STOCKCHEST",
           style = MaterialTheme.typography.displaySmall.copy(letterSpacing = 2.sp),
           fontWeight = FontWeight.ExtraBold,
           color = Color.White,
@@ -372,7 +372,7 @@ fun WelcomeHeroBanner(
           Text(
             text =
               if (skuCount == 0) {
-                "Welcome to StockPulse AI. Add warehouses, scan barcodes, and orchestrate live stock."
+                "Welcome to StockChest. Add warehouses, scan barcodes, and orchestrate live stock."
               } else {
                 "Commanding $totalUnits active units across $warehouseCount warehouse hub(s) in real time."
               },

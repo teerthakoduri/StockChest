@@ -133,7 +133,7 @@ fun AuthScreen(
         }
         Image(
           painter = painterResource(id = R.drawable.img_futuristic_splash_core),
-          contentDescription = "StockPulse AI Futuristic Emblem",
+          contentDescription = "StockChest Futuristic Emblem",
           contentScale = ContentScale.Crop,
           modifier = Modifier.size(92.dp).clip(CircleShape),
         )

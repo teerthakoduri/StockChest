@@ -432,7 +432,7 @@ fun ForecastScreen(
                 )
                 Text(
                   text =
-                    "StockPulse AI never burns developer tokens. Add your own free Google AI Studio key (stored locally on this phone), or run Built-in Math below with zero tokens.",
+                    "StockChest never burns developer tokens. Add your own free Google AI Studio key (stored locally on this phone), or run Built-in Math below with zero tokens.",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

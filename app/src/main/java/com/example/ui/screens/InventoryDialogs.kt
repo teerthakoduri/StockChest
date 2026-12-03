@@ -871,7 +871,7 @@ fun DeleteAccountConfirmDialog(
     text = {
       Text(
         text =
-          "This permanently deletes all your SKUs, warehouses, purchase orders, stock movements, and profile from Cloud Firestore, erases your saved local Gemini API key, and deletes your StockPulse login account. This cannot be undone.",
+          "This permanently deletes all your SKUs, warehouses, purchase orders, stock movements, and profile from Cloud Firestore, erases your saved local Gemini API key, and deletes your StockChest login account. This cannot be undone.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

@@ -347,7 +347,7 @@ fun StockPulseApp(
           runCatching {
             context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
           }.onSuccess {
-            viewModel.showMessage("Saved StockPulse JSON backup")
+            viewModel.showMessage("Saved StockChest JSON backup")
           }.onFailure {
             viewModel.showMessage("Backup failed: ${it.localizedMessage}")
           }
@@ -573,18 +573,18 @@ fun StockPulseApp(
                       reason,
                     )
                   },
-                  onExportBackupJson = { exportBackupJsonLauncher.launch("stockpulse-backup.json") },
+                  onExportBackupJson = { exportBackupJsonLauncher.launch("stockchest-backup.json") },
                   onImportBackupJson = {
                     importBackupJsonLauncher.launch(arrayOf("application/json", "*/*"))
                   },
-                  onExportInventoryCsv = { exportInventoryCsvLauncher.launch("stockpulse-inventory.csv") },
-                  onExportMovementsCsv = { exportMovementsCsvLauncher.launch("stockpulse-movements.csv") },
+                  onExportInventoryCsv = { exportInventoryCsvLauncher.launch("stockchest-inventory.csv") },
+                  onExportMovementsCsv = { exportMovementsCsvLauncher.launch("stockchest-movements.csv") },
                   onCopyInventoryCsv = {
                     scope.launch {
                       val csv = viewModel.buildInventoryCsv()
                       val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                      clipboard?.setPrimaryClip(ClipData.newPlainText("StockPulse Inventory CSV", csv))
+                      clipboard?.setPrimaryClip(ClipData.newPlainText("StockChest Inventory CSV", csv))
                       viewModel.showMessage("Inventory CSV copied to clipboard")
                     }
                   },
@@ -593,7 +593,7 @@ fun StockPulseApp(
                       val report = viewModel.buildExecutiveSummaryReport()
                       val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "StockPulse AI — Executive Inventory Summary")
+                        putExtra(Intent.EXTRA_SUBJECT, "StockChest — Executive Inventory Summary")
                         putExtra(Intent.EXTRA_TEXT, report)
                       }
                       try {
@@ -697,7 +697,7 @@ fun StockPulseApp(
       },
       onCopyUid = {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("StockPulse User ID", uiState.userId))
+        clipboard?.setPrimaryClip(ClipData.newPlainText("StockChest User ID", uiState.userId))
         viewModel.showMessage("User ID copied to clipboard")
       },
       onSignOut = {
@@ -804,7 +804,7 @@ fun StockPulseApp(
             appendLine("- Notes: ${order.rationale}")
             appendLine()
             appendLine("Regards,")
-            appendLine(uiState.userName.ifBlank { "StockPulse India Operations" })
+            appendLine(uiState.userName.ifBlank { "StockChest India Operations" })
           }
         val intent =
           Intent(Intent.ACTION_SENDTO).apply {

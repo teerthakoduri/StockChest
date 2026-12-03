@@ -350,7 +350,7 @@ class ExampleUnitTest {
     assertTrue(repo.buildChatRequestJson("Check GST stock").contains("safetySettings"))
     assertTrue(repo.buildStructuredForecastRequestJson("Check forecast").contains("BLOCK_LOW_AND_ABOVE"))
     assertTrue(TermsLegalCopy.sections.any { (_, body) -> body.contains("Teertha Koduri") })
-    assertTrue(TermsLegalCopy.GITHUB_REPO_URL == "https://github.com/teerthakoduri/StockPulse_Ai")
+    assertTrue(TermsLegalCopy.GITHUB_REPO_URL == "https://github.com/teerthakoduri/StockChest")
     assertEquals(AiForecastMode.BUILTIN_MATH, AiForecastMode.fromKey("builtin_math"))
     assertEquals(AiForecastMode.GEMINI_BYOK, AiForecastMode.fromKey("gemini_byok"))
     assertEquals(AiForecastMode.BOTH_OPTIONAL, AiForecastMode.fromKey("unknown"))

@@ -39,9 +39,9 @@ class ExampleRobolectricTest {
   val composeTestRule = createComposeRule()
 
   @Test
-  fun `app_name matches StockPulse AI`() {
+  fun `app_name matches StockChest`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    assertEquals("StockPulse AI", context.getString(R.string.app_name))
+    assertEquals("StockChest", context.getString(R.string.app_name))
   }
 
   @Test

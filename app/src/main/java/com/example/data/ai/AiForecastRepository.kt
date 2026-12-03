@@ -101,7 +101,7 @@ data class AiForecastSummary(
 
 class MissingUserGeminiKeyException(
   message: String =
-    "No personal Gemini API key configured. Add your own key in AI Setup or continue using StockPulse without AI."
+    "No personal Gemini API key configured. Add your own key in AI Setup or continue using StockChest without AI."
 ) : IllegalStateException(message)
 
 object AiSafetyGuard {
@@ -511,7 +511,7 @@ class GeminiAiForecastRepository(
 
     val prompt =
       """
-      You are the inventory demand forecasting engine for StockPulse AI operating in India.
+      You are the inventory demand forecasting engine for StockChest operating in India.
       All currency values are in Indian Rupees (INR ₹); account for Indian regional supply lead times, seasonal cycles (monsoon, festive peak), GST/HSN stocking, and ₹50,000 GST e-Way Bill thresholds when suggesting reorders.
       Analyze these real warehouse SKUs and recent stock movements. Return one forecast entry for EVERY SKU listed below (matching the exact SKU string).
 
@@ -601,7 +601,7 @@ class GeminiAiForecastRepository(
 
       val prompt =
         """
-        You are StockPulse AI, an Indian warehouse & GST logistics operations assistant.
+        You are StockChest AI, an Indian warehouse & GST logistics operations assistant.
         Use INR (₹) with Indian comma formatting (Lakhs/Crores where helpful), reference GST/HSN or ₹50,000 e-Way Bill compliance when relevant, and answer concisely using ONLY the real data below. Cite exact SKU codes, quantities, bins, and dates.
 
         Warehouses: $warehousesContext

@@ -1,6 +1,6 @@
-# Contributing to StockPulse AI
+# Contributing to StockChest
 
-Thanks for checking out **StockPulse AI**! Contributions, bug fixes, and localization improvements are welcome under the [MIT License](LICENSE). See the [README](README.md) for project overview and [Privacy Policy](PRIVACY.md) for data-safety standards.
+Thanks for checking out **StockChest**! Contributions, bug fixes, and localization improvements are welcome under the [MIT License](LICENSE). See the [README](README.md) for project overview and [Privacy Policy](PRIVACY.md) for data-safety standards.
 
 ## Local Development Setup
 1. Open the project in Android Studio (JDK 17, Gradle 9.3.1, `compileSdk = 36`, `minSdk = 24`).

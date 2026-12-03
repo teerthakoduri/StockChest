@@ -1,8 +1,8 @@
-# Privacy Policy & Data Safety Summary — StockPulse AI
+# Privacy Policy & Data Safety Summary — StockChest
 
-_Last updated: December 3, 2026_ · _Creator: Teertha Koduri ([GitHub Repository](https://github.com/teerthakoduri/StockPulse_Ai))_
+_Last updated: December 3, 2026_ · _Creator: Teertha Koduri ([GitHub Repository](https://github.com/teerthakoduri/StockChest))_
 
-This document describes how **StockPulse AI** (Android app and optional GitHub Pages companion website) collects, stores, uses, and deletes data so users and reviewers can verify runtime behavior against the source code.
+This document describes how **StockChest** (Android app and optional GitHub Pages companion website) collects, stores, uses, and deletes data so users and reviewers can verify runtime behavior against the source code.
 
 ## 1. Data Collected & Purpose
 - **Google Account Identity (`uid`, `displayName`, `email`)**: Used solely via Firebase Authentication & Jetpack Credential Manager (or Firebase Google Popup Sign-In on Web) to sign you in and isolate your workspace at `users/{uid}`.

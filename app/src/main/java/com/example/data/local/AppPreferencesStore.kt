@@ -32,12 +32,12 @@ object TermsLegalCopy {
   const val CURRENT_TERMS_VERSION = 1
   const val GEMINI_AI_STUDIO_URL = "https://aistudio.google.com/apikey"
   const val GITHUB_REPO_URL =
-    "https://github.com/teerthakoduri/StockPulse_Ai"
+    "https://github.com/teerthakoduri/StockChest"
 
   val sections: List<Pair<String, String>> =
     listOf(
       "1. Vibe-Coded & Zero-Liability Disclaimer" to
-        "StockPulse AI is an experimental, vibe-coded open-source application created by Teertha Koduri ($GITHUB_REPO_URL) and provided strictly \"AS IS\" without any warranty of any kind. The creator (Teertha Koduri) takes zero responsibility or liability if the app fails, breaks, crashes, loses inventory data, or causes any financial or operational loss. By using this app, you agree not to pursue any legal claims or proceedings against Teertha Koduri.",
+        "StockChest is an experimental, vibe-coded open-source application created by Teertha Koduri ($GITHUB_REPO_URL) and provided strictly \"AS IS\" without any warranty of any kind. The creator (Teertha Koduri) takes zero responsibility or liability if the app fails, breaks, crashes, loses inventory data, or causes any financial or operational loss. By using this app, you agree not to pursue any legal claims or proceedings against Teertha Koduri.",
       "2. Open-Source Authority to Rebuild (MIT)" to
         "Everyone who downloads this app or its source code has complete authority under the MIT License (Copyright (c) 2026 Teertha Koduri) to inspect, modify, customize, fork, and rebuild it freely for personal or business use, at their own discretion and risk.",
       "3. Your Own Gemini AI Tokens (Chat Box & Forecasts)" to

@@ -126,7 +126,7 @@ fun TermsConsentScreen(
       ) {
         Image(
           painter = painterResource(id = R.drawable.img_futuristic_splash_core),
-          contentDescription = "StockPulse AI Emblem",
+          contentDescription = "StockChest Emblem",
           contentScale = ContentScale.Crop,
           modifier = Modifier.size(52.dp).clip(CircleShape),
         )
