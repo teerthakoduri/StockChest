@@ -146,16 +146,16 @@ fun ForecastScreen(
             ) {
               Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                  PulsingTelemetryDot(color = NeonCyan, size = 7.dp)
+                  PulsingTelemetryDot(color = Color(0xFF93C5FD), size = 7.dp)
                   Text(
-                    text = "DEMAND FORECAST ENGINE",
+                    text = "STOCK FORECASTS",
                     style = MaterialTheme.typography.labelSmall,
-                    color = NeonCyan,
+                    color = Color(0xFF93C5FD),
                     fontWeight = FontWeight.Bold,
                   )
                 }
                 Text(
-                  text = "AI Command Center",
+                  text = "Forecast & Assistant",
                   style = MaterialTheme.typography.headlineSmall,
                   color = Color.White,
                 )
@@ -164,7 +164,7 @@ fun ForecastScreen(
                 Text(
                   text = readyText,
                   style = MaterialTheme.typography.bodySmall,
-                  color = Color(0xFFB2C7BF),
+                  color = Color(0xFFCBD5E1),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )

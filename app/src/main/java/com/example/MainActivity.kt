@@ -200,8 +200,8 @@ fun StockPulseRoot(
       "SPLASH" -> {
         StockPulseSplashScreen(
           statusLabel =
-            if (termsAccepted && authState is AuthUiState.Loading) "SYNCHRONIZING CREDENTIALS"
-            else "BOOTING TELEMETRY ENGINE",
+            if (termsAccepted && authState is AuthUiState.Loading) "Signing in..."
+            else "Loading inventory...",
         )
       }
       "TERMS" -> {

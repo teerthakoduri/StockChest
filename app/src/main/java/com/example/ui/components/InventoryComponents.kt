@@ -232,16 +232,16 @@ fun GradientKpiGrid(
         label = "Stock Value",
         value = IndiaFormat.formatInrCompact(animValue.toDouble()),
         subtitle = "$totalItemCount active SKUs",
-        gradient = listOf(Color(0xFF0E3B30), CobaltPrimary),
-        accent = NeonCyan,
+        gradient = emptyList(),
+        accent = MaterialTheme.colorScheme.primary,
         modifier = Modifier.weight(1f),
       )
       GradientKpiCard(
         label = "Low / Out Alerts",
         value = animLow.toString(),
         subtitle = "Need reorder check",
-        gradient = listOf(Color(0xFF4A1E0E), OrangeSecondary),
-        accent = OrangeBright,
+        gradient = emptyList(),
+        accent = StatusWarning,
         modifier = Modifier.weight(1f),
       )
     }
@@ -250,16 +250,16 @@ fun GradientKpiGrid(
         label = "Well Stocked",
         value = "$animHealthy / $totalItemCount",
         subtitle = "Above reorder level",
-        gradient = listOf(Color(0xFF3E2908), PurpleTertiary),
-        accent = PurpleBright,
+        gradient = emptyList(),
+        accent = StatusHealthy,
         modifier = Modifier.weight(1f),
       )
       GradientKpiCard(
         label = "Open Orders",
         value = animOpen.toString(),
         subtitle = "Pending / Sent POs",
-        gradient = listOf(Color(0xFF0D382B), CyanAccent),
-        accent = Color(0xFF6EE7B7),
+        gradient = emptyList(),
+        accent = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.weight(1f),
       )
     }
@@ -271,71 +271,48 @@ private fun GradientKpiCard(
   label: String,
   value: String,
   subtitle: String,
-  gradient: List<Color>,
+  @Suppress("UNUSED_PARAMETER") gradient: List<Color>,
   accent: Color,
   modifier: Modifier = Modifier,
 ) {
-  var visible by remember { mutableStateOf(false) }
-  LaunchedEffect(Unit) { visible = true }
-
-  AnimatedVisibility(
-    visible = visible,
-    enter =
-      fadeIn(tween(240)) +
-        slideInVertically(
-          animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-        ) { it / 6 },
-    modifier = modifier,
+  Surface(
+    modifier = modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
   ) {
-    Surface(
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(18.dp),
-      color = ObsidianSurface,
-      border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .background(Brush.linearGradient(gradient))
-            .padding(14.dp)
+    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Box(
-          modifier =
-            Modifier
-              .size(64.dp)
-              .align(Alignment.TopEnd)
-              .offset(x = 20.dp, y = (-20).dp)
-              .clip(CircleShape)
-              .background(accent.copy(alpha = 0.18f))
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(accent))
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
-        Column {
-          Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = 0.9f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Spacer(Modifier.height(4.dp))
-          Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Spacer(Modifier.height(2.dp))
-          Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = accent.copy(alpha = 0.95f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
       }
+      Spacer(Modifier.height(6.dp))
+      Text(
+        text = value,
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Spacer(Modifier.height(2.dp))
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.labelSmall,
+        color = accent,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -348,25 +325,24 @@ fun LiveBulletinBar(
   if (items.isEmpty()) return
   Surface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(14.dp),
+    shape = RoundedCornerShape(12.dp),
     color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Row(
         modifier =
           Modifier
-            .background(Brush.linearGradient(listOf(OrangeSecondary, Color(0xFFE11D48))))
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
       ) {
-        PulsingTelemetryDot(color = Color.White, size = 6.dp)
         Text(
-          text = "LIVE",
+          text = "Updates",
           style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.ExtraBold,
-          color = Color.White,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onPrimary,
         )
       }
       Row(
@@ -381,9 +357,9 @@ fun LiveBulletinBar(
         items.forEachIndexed { idx, entry ->
           val dotColor =
             when (idx % 3) {
-              0 -> NeonCyan
+              0 -> MaterialTheme.colorScheme.primary
               1 -> StatusHealthy
-              else -> OrangeBright
+              else -> StatusWarning
             }
           Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
@@ -558,7 +534,7 @@ fun WarehouseZoneGrid(
             Text(
               text = "Green >= 80% healthy · Amber 60-79% · Red < 60%",
               style = MaterialTheme.typography.labelSmall,
-              color = NeonCyan,
+              color = Color(0xFF93C5FD),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -1093,7 +1069,7 @@ fun WarehouseHeroIllustration(
     modifier = modifier.fillMaxWidth(),
     shape = RoundedCornerShape(18.dp),
     color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, CobaltBright.copy(alpha = 0.35f)),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
   ) {
     Column {
       Canvas(
@@ -1103,7 +1079,7 @@ fun WarehouseHeroIllustration(
             .height(98.dp)
             .background(
               Brush.linearGradient(
-                listOf(Color(0xFF070C0B), Color(0xFF0F2E26), Color(0xFF124E42))
+                listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF1E3A8A))
               )
             )
       ) {
@@ -1112,14 +1088,14 @@ fun WarehouseHeroIllustration(
         val groundY = h * 0.80f
 
         drawRect(
-          color = Color(0xFF070B0A),
+          color = Color(0xFF0F172A),
           topLeft = Offset(0f, groundY),
           size = Size(w, h - groundY),
         )
         var dashX = 16.dp.toPx()
         while (dashX < w - 16.dp.toPx()) {
           drawLine(
-            color = NeonCyan.copy(alpha = 0.7f),
+            color = Color(0xFF93C5FD).copy(alpha = 0.7f),
             start = Offset(dashX, groundY + (h - groundY) * 0.5f),
             end = Offset(dashX + 18.dp.toPx(), groundY + (h - groundY) * 0.5f),
             strokeWidth = 2.dp.toPx(),
@@ -1131,13 +1107,13 @@ fun WarehouseHeroIllustration(
         val bWidth = w * 0.52f
         val bTop = h * 0.22f
         drawRoundRect(
-          color = Color(0xFF152823),
+          color = Color(0xFF1E293B),
           topLeft = Offset(bLeft, bTop),
           size = Size(bWidth, groundY - bTop),
           cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
         )
         drawRect(
-          color = NeonCyan,
+          color = Color(0xFF3B82F6),
           topLeft = Offset(bLeft - 4.dp.toPx(), bTop - 4.dp.toPx()),
           size = Size(bWidth + 8.dp.toPx(), 5.dp.toPx()),
         )
@@ -1147,14 +1123,14 @@ fun WarehouseHeroIllustration(
           val bx = bLeft + bWidth * (0.08f + idx * 0.30f)
           val by = groundY - bayH
           drawRoundRect(
-            color = if (idx < todayVehicleCount) NeonCyan.copy(alpha = 0.35f) else Color(0xFF213D36),
+            color = if (idx < todayVehicleCount) Color(0xFF3B82F6).copy(alpha = 0.45f) else Color(0xFF334155),
             topLeft = Offset(bx, by),
             size = Size(bayW, bayH),
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
           )
           if (idx == 0) {
             drawRect(
-              color = OrangeSecondary,
+              color = Color(0xFF0D9488),
               topLeft = Offset(bx + 4.dp.toPx(), groundY - 14.dp.toPx()),
               size = Size(12.dp.toPx(), 12.dp.toPx()),
             )
@@ -1171,13 +1147,13 @@ fun WarehouseHeroIllustration(
         val cargoH = h * 0.32f
         val cargoTop = groundY - cargoH - 8.dp.toPx()
         drawRoundRect(
-          color = Color(0xFFE6F4F0),
+          color = Color(0xFFF1F5F9),
           topLeft = Offset(truckX, cargoTop),
           size = Size(cargoW, cargoH),
           cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
         )
         drawRect(
-          color = NeonCyan,
+          color = Color(0xFF2563EB),
           topLeft = Offset(truckX, cargoTop + cargoH * 0.55f),
           size = Size(cargoW, 5.dp.toPx()),
         )
@@ -1186,13 +1162,13 @@ fun WarehouseHeroIllustration(
         val cabX = truckX + cargoW + 2.dp.toPx()
         val cabTop = groundY - cabH - 8.dp.toPx()
         drawRoundRect(
-          color = OrangeSecondary,
+          color = Color(0xFF2563EB),
           topLeft = Offset(cabX, cabTop),
           size = Size(cabW, cabH),
           cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
         )
         drawRoundRect(
-          color = Color(0xFFA7F3D0),
+          color = Color(0xFFBFDBFE),
           topLeft = Offset(cabX + cabW * 0.35f, cabTop + 4.dp.toPx()),
           size = Size(cabW * 0.52f, cabH * 0.38f),
           cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),

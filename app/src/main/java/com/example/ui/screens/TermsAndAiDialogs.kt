@@ -106,7 +106,7 @@ fun TermsConsentScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(Brush.verticalGradient(listOf(Color(0xFF10241E), ObsidianVoid)))
+        .background(MaterialTheme.colorScheme.background)
         .windowInsetsPadding(WindowInsets.safeDrawing),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -138,21 +138,21 @@ fun TermsConsentScreen(
             Icon(
               imageVector = Icons.Filled.Gavel,
               contentDescription = null,
-              tint = NeonCyan,
+              tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(16.dp),
             )
             Text(
               text = "OPEN-SOURCE TERMS & CONSENT",
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
-              color = NeonCyan,
+              color = MaterialTheme.colorScheme.primary,
             )
           }
           Text(
             text = "Before You Continue",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
           )
         }
       }
@@ -161,8 +161,8 @@ fun TermsConsentScreen(
         Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(16.dp),
-          color = ObsidianSurface.copy(alpha = 0.94f),
-          border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.24f)),
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
           Column(
             modifier = Modifier.padding(14.dp),
@@ -172,7 +172,7 @@ fun TermsConsentScreen(
               text = title,
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.Bold,
-              color = Color.White,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
               text = body,
@@ -186,8 +186,8 @@ fun TermsConsentScreen(
       Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = ObsidianSurfaceElevated,
-        border = BorderStroke(1.dp, PurpleBright.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
       ) {
         Column(
           modifier = Modifier.padding(12.dp),
@@ -221,7 +221,7 @@ fun TermsConsentScreen(
     ) {
       OutlinedButton(
         onClick = onDecline,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.weight(0.9f).height(52.dp).testTag("decline_terms_button"),
       ) {
         Text("Decline", maxLines = 1)
@@ -229,13 +229,13 @@ fun TermsConsentScreen(
       Button(
         onClick = onAccept,
         enabled = canContinue,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors =
           ButtonDefaults.buttonColors(
-            containerColor = NeonCyan,
-            contentColor = ObsidianVoid,
-            disabledContainerColor = NeonCyan.copy(alpha = 0.3f),
-            disabledContentColor = ObsidianVoid.copy(alpha = 0.6f),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
           ),
         modifier = Modifier.weight(1.4f).height(52.dp).testTag("accept_terms_button"),
       ) {
@@ -265,12 +265,15 @@ private fun ConsentCheckboxRow(
     Checkbox(
       checked = checked,
       onCheckedChange = { onToggle() },
-      colors = CheckboxDefaults.colors(checkedColor = NeonCyan, checkmarkColor = ObsidianVoid),
+      colors = CheckboxDefaults.colors(
+        checkedColor = MaterialTheme.colorScheme.primary,
+        checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+      ),
     )
     Text(
       text = label,
       style = MaterialTheme.typography.bodySmall,
-      color = Color.White,
+      color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.padding(top = 10.dp, end = 6.dp),
     )
   }
@@ -375,7 +378,7 @@ fun GeminiKeySetupDialog(
       modifier =
         Modifier
           .fillMaxSize()
-          .background(Brush.verticalGradient(listOf(Color(0xFF10241E), ObsidianVoid)))
+          .background(MaterialTheme.colorScheme.background)
           .windowInsetsPadding(WindowInsets.safeDrawing),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -397,14 +400,14 @@ fun GeminiKeySetupDialog(
           Icon(
             imageVector = Icons.Filled.Key,
             contentDescription = null,
-            tint = NeonCyan,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp),
           )
           Text(
             text = "Get Your Gemini Key",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -417,7 +420,7 @@ fun GeminiKeySetupDialog(
             },
             modifier = Modifier.testTag("skip_gemini_key_button"),
           ) {
-            Text("Skip AI", color = NeonCyan, fontWeight = FontWeight.Bold)
+            Text("Skip AI", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
           }
           IconButton(onClick = onDismiss) {
             Icon(
@@ -441,14 +444,14 @@ fun GeminiKeySetupDialog(
       ) {
         Surface(
           shape = RoundedCornerShape(999.dp),
-          color = NeonCyan.copy(alpha = 0.14f),
-          border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.35f)),
+          color = MaterialTheme.colorScheme.primaryContainer,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
         ) {
           Text(
             text = "USES YOUR OWN TOKENS · DEVICE-ONLY",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = NeonCyan,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
           )
         }
@@ -505,23 +508,23 @@ fun GeminiKeySetupDialog(
                 linkError = "Open ${TermsLegalCopy.GEMINI_AI_STUDIO_URL} in your browser."
               }
             },
-            border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.65f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth().testTag("open_ai_studio_key_link"),
           ) {
             Icon(
               imageVector = Icons.AutoMirrored.Filled.OpenInNew,
               contentDescription = null,
-              tint = NeonCyan,
+              tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(8.dp))
-            Text("Open AI Studio", color = NeonCyan, fontWeight = FontWeight.Bold)
+            Text("Open AI Studio", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
           }
           if (!linkError.isNullOrBlank()) {
             Text(
               text = linkError!!,
               style = MaterialTheme.typography.labelSmall,
-              color = Color(0xFFFFB4C0),
+              color = MaterialTheme.colorScheme.error,
             )
           }
         }
@@ -685,7 +688,7 @@ fun GeminiKeySetupDialog(
                   Text(
                     text = verificationState.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFFB4C0),
+                    color = MaterialTheme.colorScheme.error,
                   )
                   TextButton(
                     onClick = {
@@ -694,7 +697,7 @@ fun GeminiKeySetupDialog(
                     },
                     enabled = keyInput.trim().length >= 10,
                   ) {
-                    Text("Save Locally Without Testing", color = NeonCyan)
+                    Text("Save Locally Without Testing", color = MaterialTheme.colorScheme.primary)
                   }
                 }
               }
@@ -704,13 +707,13 @@ fun GeminiKeySetupDialog(
           Button(
             onClick = { onVerifyAndSaveKey(keyInput.trim()) },
             enabled = keyInput.trim().length >= 10 && !isChecking,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = NeonCyan,
-                contentColor = ObsidianVoid,
-                disabledContainerColor = NeonCyan.copy(alpha = 0.35f),
-                disabledContentColor = ObsidianVoid.copy(alpha = 0.6f),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
               ),
             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("save_gemini_key_button"),
           ) {
@@ -743,8 +746,8 @@ private fun GuideStepCard(
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
-    color = ObsidianSurface.copy(alpha = 0.94f),
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.28f)),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
   ) {
     Column(
       modifier = Modifier.padding(14.dp),
@@ -759,14 +762,14 @@ private fun GuideStepCard(
             Modifier
               .size(28.dp)
               .clip(CircleShape)
-              .background(NeonCyan.copy(alpha = 0.18f)),
+              .background(MaterialTheme.colorScheme.primaryContainer),
           contentAlignment = Alignment.Center,
         ) {
           Text(
             text = stepNumber.toString(),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
-            color = NeonCyan,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
           )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -774,7 +777,7 @@ private fun GuideStepCard(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
             text = subtitle,

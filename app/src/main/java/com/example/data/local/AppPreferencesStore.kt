@@ -66,7 +66,7 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
   val aiSetupSkipped: StateFlow<Boolean> = _aiSetupSkipped.asStateFlow()
 
   private val _darkThemeEnabled =
-    MutableStateFlow(appPrefs.getBoolean(KEY_DARK_THEME, true))
+    MutableStateFlow(appPrefs.getBoolean(KEY_DARK_THEME, false))
   val darkThemeEnabled: StateFlow<Boolean> = _darkThemeEnabled.asStateFlow()
 
   private val _aiForecastMode =

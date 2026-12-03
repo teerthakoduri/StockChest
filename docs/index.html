@@ -1,70 +1,72 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StockChest (India Edition) — Built by Teertha Koduri</title>
   <meta
     name="description"
-    content="Open-source Android & Web multi-warehouse inventory command center for India (INR, GST, HSN, e-Way Bill alerts, barcode scanning, and optional BYOK Gemini AI) built by Teertha Koduri."
+    content="Open-source Android & Web multi-warehouse inventory tracker for India (INR, GST, HSN, e-Way Bill alerts, barcode scanning, and optional Gemini AI) built by Teertha Koduri."
   />
   <style>
     :root,
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-elevated: #f1f5f9;
+      --header-bg: rgba(255, 255, 255, 0.94);
+      --hero-card-bg: #ffffff;
+      --calc-bg: #ffffff;
+      --outline: #cbd5e1;
+      --mint: #2563eb;
+      --mint-soft-bg: #eff6ff;
+      --mint-soft-border: #bfdbfe;
+      --teal: #1d4ed8;
+      --teal-soft: #0d9488;
+      --on-accent: #ffffff;
+      --orange: #d97706;
+      --amber: #d97706;
+      --amber-bright: #b45309;
+      --danger: #dc2626;
+      --text: #0f172a;
+      --muted: #475569;
+      --status-ok-bg: #dcfce7;
+      --status-ok-fg: #15803d;
+      --status-warn-bg: #fef3c7;
+      --status-warn-fg: #b45309;
+      --status-crit-bg: #fee2e2;
+      --status-crit-fg: #b91c1c;
+      --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --radius: 14px;
+    }
+
     html[data-theme="dark"] {
-      --bg: #090d0c;
-      --surface: #121917;
-      --surface-elevated: #192421;
-      --header-bg: rgba(9, 13, 12, 0.86);
-      --hero-card-bg: linear-gradient(180deg, #10241e, #121917);
-      --calc-bg: linear-gradient(135deg, #10241e, #121917);
-      --outline: #2a3b35;
-      --mint: #2ee6a6;
-      --teal: #14b8a6;
-      --teal-soft: #5eead4;
-      --on-accent: #052017;
-      --orange: #f97316;
-      --orange-bright: #fb923c;
-      --amber: #f59e0b;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-elevated: #283548;
+      --header-bg: rgba(15, 23, 42, 0.92);
+      --hero-card-bg: #1e293b;
+      --calc-bg: #1e293b;
+      --outline: #334155;
+      --mint: #60a5fa;
+      --mint-soft-bg: rgba(59, 130, 246, 0.14);
+      --mint-soft-border: rgba(96, 165, 250, 0.35);
+      --teal: #3b82f6;
+      --teal-soft: #34d399;
+      --on-accent: #0f172a;
+      --orange: #f59e0b;
+      --amber: #fbbf24;
       --amber-bright: #fbbf24;
-      --danger: #ef4444;
-      --text: #f2f7f5;
-      --muted: #b2c7bf;
+      --danger: #f87171;
+      --text: #f8fafc;
+      --muted: #94a3b8;
       --status-ok-bg: rgba(34, 197, 94, 0.16);
       --status-ok-fg: #4ade80;
       --status-warn-bg: rgba(245, 158, 11, 0.16);
       --status-warn-fg: #fbbf24;
       --status-crit-bg: rgba(239, 68, 68, 0.16);
       --status-crit-fg: #f87171;
-      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
-      --radius: 18px;
-    }
-
-    html[data-theme="light"] {
-      --bg: #f4fbf8;
-      --surface: #ffffff;
-      --surface-elevated: #e2f1eb;
-      --header-bg: rgba(244, 251, 248, 0.90);
-      --hero-card-bg: linear-gradient(180deg, #ffffff, #edf7f3);
-      --calc-bg: linear-gradient(135deg, #ffffff, #e6f6f0);
-      --outline: #c0d8cf;
-      --mint: #0f766e;
-      --teal: #14b8a6;
-      --teal-soft: #0d9488;
-      --on-accent: #ffffff;
-      --orange: #ea580c;
-      --orange-bright: #c2410c;
-      --amber: #d97706;
-      --amber-bright: #b45309;
-      --danger: #dc2626;
-      --text: #0d1b17;
-      --muted: #4c635b;
-      --status-ok-bg: rgba(22, 163, 74, 0.14);
-      --status-ok-fg: #15803d;
-      --status-warn-bg: rgba(217, 119, 6, 0.14);
-      --status-warn-fg: #b45309;
-      --status-crit-bg: rgba(220, 38, 38, 0.14);
-      --status-crit-fg: #b91c1c;
-      --shadow-lg: 0 20px 44px rgba(15, 118, 110, 0.12);
+      --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.4);
     }
 
     * {
@@ -79,14 +81,11 @@
 
     body {
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(46, 230, 166, 0.14), transparent 36%),
-        radial-gradient(circle at 85% 18%, rgba(245, 158, 11, 0.11), transparent 34%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
       line-height: 1.6;
       overflow-x: hidden;
-      transition: background 0.25s ease, color 0.25s ease;
+      transition: background 0.2s ease, color 0.2s ease;
     }
 
     a {
@@ -127,15 +126,15 @@
     }
 
     .brand-badge {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--teal), var(--mint));
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--mint);
       color: var(--on-accent);
       display: grid;
       place-items: center;
-      font-weight: 900;
-      box-shadow: 0 8px 24px rgba(46, 230, 166, 0.25);
+      font-weight: 800;
+      font-size: 0.9rem;
     }
 
     .nav-links {
@@ -163,35 +162,34 @@
       justify-content: center;
       gap: 8px;
       padding: 10px 15px;
-      border-radius: 13px;
-      font-weight: 700;
+      border-radius: 10px;
+      font-weight: 600;
       font-size: 0.88rem;
       border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      transition: background 0.18s ease, border-color 0.18s ease;
       font-family: inherit;
     }
 
     .btn-sm {
       padding: 6px 10px;
-      border-radius: 9px;
+      border-radius: 8px;
       font-size: 0.78rem;
-    }
-
-    .btn:hover {
-      transform: translateY(-1px);
     }
 
     .btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
-      transform: none;
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, var(--mint), var(--teal));
+      background: var(--mint);
       color: var(--on-accent);
-      box-shadow: 0 10px 26px rgba(20, 184, 166, 0.24);
+    }
+
+    .btn-primary:hover {
+      background: var(--teal);
+      color: #ffffff;
     }
 
     .btn-secondary {
@@ -207,18 +205,18 @@
     .btn-danger {
       background: var(--status-crit-bg);
       color: var(--status-crit-fg);
-      border-color: rgba(239, 68, 68, 0.35);
+      border-color: rgba(220, 38, 38, 0.35);
     }
 
     .btn-google {
-      background: #ffffff;
-      color: #0d1b17;
+      background: var(--surface);
+      color: var(--text);
       border-color: var(--outline);
     }
 
     /* Hero */
     .hero {
-      padding: 46px 0 34px;
+      padding: 40px 0 32px;
       display: grid;
       grid-template-columns: 0.96fr 1.04fr;
       gap: 28px;
@@ -229,41 +227,32 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(46, 230, 166, 0.12);
-      border: 1px solid rgba(46, 230, 166, 0.34);
+      background: var(--mint-soft-bg);
+      border: 1px solid var(--mint-soft-border);
       color: var(--mint);
-      font-size: 0.82rem;
-      font-weight: 700;
-      margin-bottom: 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 14px;
     }
 
     .pulse-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--mint);
-      animation: pulse 1.8s infinite;
-    }
-
-    @keyframes pulse {
-      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(46, 230, 166, 0.7); }
-      70% { transform: scale(1.1); box-shadow: 0 0 0 9px rgba(46, 230, 166, 0); }
-      100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(46, 230, 166, 0); }
     }
 
     h1 {
-      font-size: clamp(2rem, 4.1vw, 3.1rem);
-      line-height: 1.12;
-      letter-spacing: -0.03em;
+      font-size: clamp(1.95rem, 3.8vw, 2.85rem);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
       margin-bottom: 14px;
     }
 
     .gradient-text {
-      background: linear-gradient(120deg, var(--mint), var(--teal), var(--amber));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: var(--mint);
     }
 
     .hero p {
@@ -331,9 +320,9 @@
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(46, 230, 166, 0.16);
-      color: var(--mint);
-      border: 1px solid rgba(46, 230, 166, 0.4);
+      background: var(--status-ok-bg);
+      color: var(--status-ok-fg);
+      border: 1px solid rgba(22, 163, 74, 0.35);
     }
 
     .auth-banner {
@@ -342,7 +331,7 @@
       justify-content: space-between;
       gap: 10px;
       padding: 10px 12px;
-      border-radius: 14px;
+      border-radius: 12px;
       background: var(--bg);
       border: 1px solid var(--outline);
       margin-bottom: 12px;
@@ -360,9 +349,9 @@
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--mint), var(--teal));
+      background: var(--mint);
       color: var(--on-accent);
-      font-weight: 800;
+      font-weight: 700;
       display: grid;
       place-items: center;
       font-size: 0.85rem;
@@ -379,10 +368,10 @@
     .auth-error {
       margin-bottom: 12px;
       padding: 10px 12px;
-      border-radius: 12px;
+      border-radius: 10px;
       font-size: 0.8rem;
       background: var(--status-crit-bg);
-      border: 1px solid rgba(239, 68, 68, 0.45);
+      border: 1px solid rgba(220, 38, 38, 0.35);
       color: var(--status-crit-fg);
       display: none;
     }
@@ -393,7 +382,7 @@
       gap: 6px;
       background: var(--bg);
       padding: 5px;
-      border-radius: 14px;
+      border-radius: 12px;
       border: 1px solid var(--outline);
       margin-bottom: 12px;
     }
@@ -403,15 +392,15 @@
       color: var(--muted);
       border: none;
       padding: 8px 6px;
-      border-radius: 10px;
+      border-radius: 8px;
       font-size: 0.78rem;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s ease, color 0.2s ease;
+      transition: background 0.18s ease, color 0.18s ease;
     }
 
     .tab-btn.active {
-      background: rgba(46, 230, 166, 0.16);
+      background: var(--mint-soft-bg);
       color: var(--mint);
     }
 
@@ -443,25 +432,27 @@
     }
 
     .kpi {
-      border-radius: 14px;
+      border-radius: 12px;
       padding: 12px;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--outline);
+      border-top: 3px solid var(--mint);
     }
 
-    .kpi.emerald { background: linear-gradient(135deg, #0e3b30, #14b8a6); }
-    .kpi.orange { background: linear-gradient(135deg, #4a1e0e, #f97316); }
-    .kpi.amber { background: linear-gradient(135deg, #3e2908, #f59e0b); }
-    .kpi.teal { background: linear-gradient(135deg, #0d382b, #10b981); }
+    .kpi.emerald { border-top-color: var(--mint); }
+    .kpi.orange { border-top-color: var(--amber); }
+    .kpi.amber { border-top-color: var(--status-ok-fg); }
+    .kpi.teal { border-top-color: var(--teal-soft); }
 
     .kpi small {
       display: block;
       font-size: 0.73rem;
-      opacity: 0.92;
+      color: var(--muted);
     }
 
     .kpi strong {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 800;
     }
 
@@ -486,7 +477,7 @@
     .chip.active {
       border-color: var(--mint);
       color: var(--mint);
-      background: rgba(46, 230, 166, 0.12);
+      background: var(--mint-soft-bg);
     }
 
     .sku-list {
@@ -595,21 +586,20 @@
     }
 
     .card:hover {
-      transform: translateY(-3px);
       border-color: var(--mint);
     }
 
     .card-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
       margin-bottom: 12px;
-      background: rgba(46, 230, 166, 0.12);
+      background: var(--mint-soft-bg);
       color: var(--mint);
-      font-weight: 800;
-      font-size: 1.15rem;
+      font-weight: 700;
+      font-size: 1.1rem;
     }
 
     .card h3 {
@@ -797,7 +787,7 @@
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button" onclick="toggleTheme()" aria-label="Toggle Light or Dark theme">
-          Light Mode
+          Dark Mode
         </button>
         <button id="nav-google-btn" class="btn btn-google btn-sm" type="button" onclick="handleGoogleAuthAction()">
           Sign in with Google
@@ -823,7 +813,7 @@
         </div>
         <h1>
           Multi-Warehouse Inventory &amp;
-          <span class="gradient-text">GST Command Center</span>
+          <span class="gradient-text">GST Tracker</span>
         </h1>
         <p>
           An open-source Android &amp; Web inventory workspace for Indian hubs. Sign in with the
@@ -1201,19 +1191,19 @@
     let liveHubs = createDemoHubs();
 
     function applyTheme(theme) {
-      const clean = theme === "light" ? "light" : "dark";
+      const clean = theme === "dark" ? "dark" : "light";
       document.documentElement.setAttribute("data-theme", clean);
-      localStorage.setItem("stockpulse_theme", clean);
+      localStorage.setItem("stockchest_theme", clean);
       const btn = document.getElementById("theme-toggle-btn");
-      if (btn) btn.textContent = clean === "dark" ? "Light Mode" : "Dark Mode";
+      if (btn) btn.textContent = clean === "light" ? "Dark Mode" : "Light Mode";
     }
 
     window.toggleTheme = function () {
-      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      const current = document.documentElement.getAttribute("data-theme") || "light";
       applyTheme(current === "dark" ? "light" : "dark");
     };
 
-    applyTheme(localStorage.getItem("stockpulse_theme") || "dark");
+    applyTheme(localStorage.getItem("stockchest_theme") || "light");
 
     function showToast(msg) {
       const toast = document.getElementById("toast");

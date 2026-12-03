@@ -75,6 +75,7 @@ import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PurpleBright
 import com.example.ui.theme.StatusCritical
+import com.example.ui.theme.StatusHealthy
 
 @Composable
 fun AuthScreen(
@@ -99,11 +100,7 @@ fun AuthScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(
-          Brush.verticalGradient(
-            listOf(Color(0xFF10241E), ObsidianVoid)
-          )
-        )
+        .background(MaterialTheme.colorScheme.background)
         .windowInsetsPadding(WindowInsets.safeDrawing),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -118,22 +115,16 @@ fun AuthScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      Box(modifier = Modifier.size(116.dp), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-          val pad = 3.dp.toPx()
-          drawArc(
-            brush = Brush.sweepGradient(listOf(NeonCyan, CobaltPrimary, PurpleBright, NeonCyan)),
-            startAngle = orbitAngle,
-            sweepAngle = 250f,
-            useCenter = false,
-            topLeft = Offset(pad, pad),
-            size = Size(size.width - pad * 2, size.height - pad * 2),
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-          )
-        }
+      Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+          border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+          modifier = Modifier.fillMaxSize(),
+        ) {}
         Image(
           painter = painterResource(id = R.drawable.img_futuristic_splash_core),
-          contentDescription = "StockChest Futuristic Emblem",
+          contentDescription = "StockChest Logo",
           contentScale = ContentScale.Crop,
           modifier = Modifier.size(92.dp).clip(CircleShape),
         )
@@ -147,7 +138,7 @@ fun AuthScreen(
           text = stringResource(R.string.sign_in_title),
           style = MaterialTheme.typography.headlineMedium,
           fontWeight = FontWeight.ExtraBold,
-          color = Color.White,
+          color = MaterialTheme.colorScheme.onBackground,
           textAlign = TextAlign.Center,
         )
         Text(
@@ -164,34 +155,34 @@ fun AuthScreen(
       ) {
         Surface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(20.dp),
-          color = ObsidianSurface.copy(alpha = 0.92f),
-          border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.28f)),
+          shape = RoundedCornerShape(18.dp),
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureRow(
               icon = Icons.Filled.Apartment,
-              accent = NeonCyan,
-              title = "Multi-Warehouse & Bin Command",
-              subtitle = "Track facilities, rack bins, live stock distribution, and transfers.",
+              accent = MaterialTheme.colorScheme.primary,
+              title = "Multi-Warehouse & Bin Tracking",
+              subtitle = "Track hubs, rack bins, stock levels, and inter-hub transfers.",
             )
             FeatureRow(
               icon = Icons.Filled.QrCodeScanner,
-              accent = CobaltBright,
-              title = "Live Camera Barcode & QR Scanner",
-              subtitle = "Scan SKUs directly to adjust counts or register new products.",
+              accent = MaterialTheme.colorScheme.secondary,
+              title = "Barcode & QR Scanner",
+              subtitle = "Scan SKUs with your camera to update stock or add items.",
             )
             FeatureRow(
               icon = Icons.Filled.AutoAwesome,
-              accent = PurpleBright,
-              title = "Optional Gemini AI (Your Own Tokens)",
-              subtitle = "Add your own free AI Studio key or run full inventory & GST tools without AI.",
+              accent = MaterialTheme.colorScheme.tertiary,
+              title = "Built-in Math or Optional AI",
+              subtitle = "Run instant stock runway math free, or connect your own Gemini key.",
             )
             FeatureRow(
               icon = Icons.Filled.CloudDone,
-              accent = Color(0xFF10B981),
-              title = "Personal User ID & Cloud Sync",
-              subtitle = "Clean workspace scoped to your account—no pre-loaded fake data.",
+              accent = StatusHealthy,
+              title = "Google Sign-In & Cloud Sync",
+              subtitle = "Private workspace synced across your phone and the web console.",
             )
           }
         }
@@ -216,7 +207,7 @@ fun AuthScreen(
           Text(
             text = errorMessage,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFFFB4C0),
+            color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(12.dp),
           )
         }
@@ -225,13 +216,13 @@ fun AuthScreen(
       Button(
         onClick = onSignInClick,
         enabled = !isLoading,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors =
           ButtonDefaults.buttonColors(
-            containerColor = NeonCyan,
-            contentColor = ObsidianVoid,
-            disabledContainerColor = NeonCyan.copy(alpha = 0.45f),
-            disabledContentColor = ObsidianVoid,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary,
           ),
         modifier = Modifier.fillMaxWidth().height(54.dp).testTag("google_sign_in_button"),
       ) {
@@ -239,7 +230,7 @@ fun AuthScreen(
           CircularProgressIndicator(
             modifier = Modifier.size(20.dp),
             strokeWidth = 2.dp,
-            color = ObsidianVoid,
+            color = MaterialTheme.colorScheme.onPrimary,
           )
           Spacer(Modifier.width(10.dp))
           Text(
@@ -263,7 +254,7 @@ fun AuthScreen(
         Text(
           text = "View Vibe-Coded Terms, Privacy & MIT License",
           style = MaterialTheme.typography.labelMedium,
-          color = NeonCyan,
+          color = MaterialTheme.colorScheme.primary,
         )
       }
     }
@@ -291,7 +282,7 @@ private fun FeatureRow(
       )
     }
     Column {
-      Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+      Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
       Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }

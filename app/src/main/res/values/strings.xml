@@ -16,7 +16,7 @@
     <string name="empty_reorders_title">No purchase orders yet</string>
     <string name="empty_reorders_body">Purchase orders appear here when stock hits a reorder point or when you create one.</string>
     <string name="sign_in_title">Welcome to StockChest</string>
-    <string name="sign_in_subtitle">Futuristic multi-warehouse command, live barcode scanning, and Gemini demand intelligence.</string>
+    <string name="sign_in_subtitle">Simple multi-warehouse inventory, barcode scanning, and India GST tracking.</string>
     <string name="sign_in_google_button">Continue with Google</string>
     <string name="camera_permission_rationale">Camera access is required to scan product barcodes and QR codes directly into your inventory.</string>
 </resources>

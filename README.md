@@ -7,7 +7,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Region](https://img.shields.io/badge/India-INR%20%7C%20GST%20%7C%20HSN-FF9933)
 
-Open-source multi-warehouse inventory command center for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
+Open-source multi-warehouse inventory workspace for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
 
 [Live Web Console](https://teerthakoduri.github.io/StockChest/) • [Download Latest APK](https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
 
@@ -23,7 +23,7 @@ Open-source multi-warehouse inventory command center for Android & Web built by 
 | **India GST & e-Way Alerts** | HSN code tracking, `0/5/12/18/28%` GST input credit math, and automatic `₹50,000` e-Way Bill compliance badges on POs |
 | **Automated Reordering & Fleet** | Auto-PO creation at reorder thresholds, backup supplier switching, FIFO batch expiry tracking, and inbound dock scheduling |
 | **3-Choice AI & Runway Math** | Pick **Built-in Math** (0 tokens), **Own Gemini Key** (encrypted on device), or **Both (Flexible)** inside the AI tab |
-| **Dark & Light Theme Toggle** | One-tap switch between Charcoal + Mint Dark Mode and clean Daylight Mode across both Android and Web |
+| **Light & Dark Theme Toggle** | Opens in clean Daylight Mode (White + Royal Blue) with one-tap switch to Slate Dark Mode across Android and Web |
 | **Exports & Account Control** | Zero-permission SAF CSV/JSON export & restore, plus full in-app **Delete Account & Cloud Data** |
 
 ---
@@ -63,7 +63,7 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
 │   │   └── repository/        # Real-time Cloud Firestore workspace sync
 │   ├── ui/
 │   │   ├── components/        # Reusable charts, cards, barcode scanner, splash
-│   │   ├── screens/           # Home, Hubs, Stock, AI Command Center, Orders, Auth
+│   │   ├── screens/           # Home, Hubs, Stock, Forecasts & Assistant, Orders, Auth
 │   │   └── theme/             # Material 3 Dark & Light ColorSchemes + Typography
 │   └── MainActivity.kt        # Adaptive scaffold (NavBar / NavRail) + dialogs
 ├── app/src/test/              # Local JVM unit tests (ExampleUnitTest)

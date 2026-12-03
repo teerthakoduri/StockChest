@@ -190,19 +190,20 @@ fun WarehousesHubScreen(
               ) {
                 Surface(
                   shape = RoundedCornerShape(999.dp),
-                  color = NeonCyan.copy(alpha = 0.16f),
-                  border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.5f)),
+                  color = Color(0xFF1E3A8A).copy(alpha = 0.72f),
+                  border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.45f)),
                 ) {
                   Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                   ) {
-                    PulsingTelemetryDot(color = NeonCyan, size = 6.dp)
+                    PulsingTelemetryDot(color = Color(0xFF93C5FD), size = 6.dp)
                     Text(
-                      text = "MULTI-WAREHOUSE MATRIX",
-                      style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                      color = NeonCyan,
+                      text = "WAREHOUSE HUBS",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.SemiBold,
+                      color = Color(0xFFDBEAFE),
                       maxLines = 1,
                     )
                   }
