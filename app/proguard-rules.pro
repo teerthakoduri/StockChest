@@ -19,3 +19,21 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Moshi Kotlin Codegen adapters
+-keepclassmembers class * {
+    @com.squareup.moshi.FromJson <methods>;
+    @com.squareup.moshi.ToJson <methods>;
+}
+-keep @com.squareup.moshi.JsonClass class * { *; }
+-keep class *JsonAdapter {
+    public <init>(com.squareup.moshi.Moshi);
+}
+
+# Credential Manager / Google Identity
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Firebase Firestore / Auth models
+-keepattributes Signature,InnerClasses,EnclosingMethod
+

@@ -1,14 +1,19 @@
 package com.example.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -118,7 +123,7 @@ fun StockPulseSplashScreen(
         .fillMaxSize()
         .background(
           Brush.radialGradient(
-            colors = listOf(Color(0xFF102042), ObsidianVoid),
+            colors = listOf(Color(0xFF112E26), ObsidianVoid),
             radius = 900f,
           )
         )
@@ -201,7 +206,7 @@ fun StockPulseSplashScreen(
           Text(
             text = statusLabel,
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = Color(0xFFCBD5E1),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
           )
         }
@@ -285,12 +290,24 @@ fun WelcomeHeroBanner(
         else listOf(PurpleTertiary.copy(alpha = 0.7f), NeonCyan.copy(alpha = 0.7f), CobaltPrimary.copy(alpha = 0.5f))
     )
 
-  Surface(
-    modifier = modifier.fillMaxWidth().testTag("welcome_hero_banner"),
-    shape = RoundedCornerShape(22.dp),
-    color = ObsidianSurface,
-    border = BorderStroke(1.5.dp, heroBorderBrush),
+  var bannerVisible by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) { bannerVisible = true }
+
+  AnimatedVisibility(
+    visible = bannerVisible,
+    enter =
+      fadeIn(tween(280)) +
+        slideInVertically(
+          animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+        ) { -it / 10 },
+    modifier = modifier.fillMaxWidth(),
   ) {
+    Surface(
+      modifier = Modifier.fillMaxWidth().testTag("welcome_hero_banner"),
+      shape = RoundedCornerShape(22.dp),
+      color = ObsidianSurface,
+      border = BorderStroke(1.5.dp, heroBorderBrush),
+    ) {
     Box(modifier = Modifier.fillMaxWidth()) {
       Image(
         painter = painterResource(id = R.drawable.img_futuristic_command_hero),
@@ -360,7 +377,7 @@ fun WelcomeHeroBanner(
                 "Commanding $totalUnits active units across $warehouseCount warehouse hub(s) in real time."
               },
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFCBD5E1),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
@@ -410,6 +427,7 @@ fun WelcomeHeroBanner(
         }
       }
     }
+  }
   }
 }
 

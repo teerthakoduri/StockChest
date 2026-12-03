@@ -1291,12 +1291,30 @@ class InventoryRepository(
     ).await()
   }
 
+  suspend fun deleteAllUserCloudData(): Result<Unit> =
+    runCatching {
+      clearCollection(itemsCol())
+      clearCollection(movementsCol())
+      clearCollection(ordersCol())
+      clearCollection(warehousesCol())
+      clearCollection(batchesCol())
+      clearCollection(vehiclesCol())
+      clearCollection(backupsCol())
+      userDoc().delete().await()
+      Unit
+    }.onFailure {
+      if (it is CancellationException) throw it
+      handleFirestoreError(OperationType.DELETE, "users/$uid", it)
+    }
+
   private suspend fun clearCollection(col: CollectionReference) {
     val snap = col.get().await()
     if (snap.isEmpty) return
-    val wb = firestore.batch()
-    snap.documents.forEach { wb.delete(it.reference) }
-    wb.commit().await()
+    snap.documents.chunked(450).forEach { chunk ->
+      val wb = firestore.batch()
+      chunk.forEach { wb.delete(it.reference) }
+      wb.commit().await()
+    }
   }
 
   private fun itemPayload(item: InventoryItem, isCreate: Boolean): HashMap<String, Any?> {

@@ -104,7 +104,7 @@ fun InventoryScreen(
             Text(
               text = "${uiState.items.size} SKUs · ${uiState.totalUnits} units · ${uiState.warehouses.size} hubs",
               style = MaterialTheme.typography.bodySmall,
-              color = NeonCyan,
+              color = MaterialTheme.colorScheme.primary,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -114,8 +114,8 @@ fun InventoryScreen(
               onClick = onOpenCameraScanner,
               colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
-                  containerColor = NeonCyan,
-                  contentColor = ObsidianVoid,
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
               modifier = Modifier.testTag("camera_scan_button"),
             ) {

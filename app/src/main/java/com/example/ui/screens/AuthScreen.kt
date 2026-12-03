@@ -101,7 +101,7 @@ fun AuthScreen(
         .fillMaxSize()
         .background(
           Brush.verticalGradient(
-            listOf(Color(0xFF0A1329), ObsidianVoid)
+            listOf(Color(0xFF10241E), ObsidianVoid)
           )
         )
         .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -153,7 +153,7 @@ fun AuthScreen(
         Text(
           text = stringResource(R.string.sign_in_subtitle),
           style = MaterialTheme.typography.bodyMedium,
-          color = Color(0xFFA9B9D4),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
         )
       }
@@ -292,7 +292,7 @@ private fun FeatureRow(
     }
     Column {
       Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
-      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFFA9B9D4))
+      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
 }

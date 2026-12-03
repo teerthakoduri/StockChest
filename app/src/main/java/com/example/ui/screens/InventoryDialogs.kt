@@ -20,8 +20,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -56,7 +60,6 @@ import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
 import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
-import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.StatusCritical
 import com.example.ui.theme.StatusHealthy
 import com.example.ui.theme.StatusWarning
@@ -694,22 +697,29 @@ fun UserProfileDialog(
   userEmail: String,
   hasGeminiKey: Boolean,
   maskedGeminiKey: String?,
+  isDarkTheme: Boolean = true,
+  onToggleTheme: () -> Unit = {},
+  onOpenGitHubRepo: () -> Unit = {},
   onOpenGeminiKeySetup: () -> Unit,
   onOpenTerms: () -> Unit,
   onCopyUid: () -> Unit,
   onSignOut: () -> Unit,
+  onRequestDeleteAccount: () -> Unit = {},
   onDismiss: () -> Unit,
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = CobaltPrimary)
+        Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text("Account & Settings")
       }
     },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
         Text(
           text = userName.ifBlank { "Signed-in User" },
           style = MaterialTheme.typography.titleMedium,
@@ -725,7 +735,7 @@ fun UserProfileDialog(
         Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(10.dp),
-          color = CobaltPrimary.copy(alpha = 0.08f),
+          color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
         ) {
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -737,7 +747,47 @@ fun UserProfileDialog(
               text = userId,
               style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
               fontWeight = FontWeight.SemiBold,
-              color = CobaltPrimary,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(10.dp),
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier.weight(1f),
+            ) {
+              Icon(
+                imageVector = if (isDarkTheme) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+              )
+              Column {
+                Text(
+                  text = if (isDarkTheme) "Dark Mode" else "Light Mode",
+                  style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                  text = "Switch app theme anytime",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Switch(
+              checked = isDarkTheme,
+              onCheckedChange = { onToggleTheme() },
+              modifier = Modifier.testTag("profile_theme_switch"),
             )
           }
         }
@@ -761,12 +811,29 @@ fun UserProfileDialog(
           )
         }
         OutlinedButton(
+          onClick = onOpenGitHubRepo,
+          modifier = Modifier.fillMaxWidth().testTag("profile_github_button"),
+        ) {
+          Icon(Icons.Filled.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Open-Source Repo • Teertha Koduri", maxLines = 1)
+        }
+        OutlinedButton(
           onClick = onOpenTerms,
           modifier = Modifier.fillMaxWidth().testTag("profile_terms_button"),
         ) {
           Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
           Text("Terms, Privacy & Open Source")
+        }
+        TextButton(
+          onClick = onRequestDeleteAccount,
+          colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
+          modifier = Modifier.fillMaxWidth().testTag("profile_delete_account_button"),
+        ) {
+          Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Delete Account & Cloud Data")
         }
       }
     },
@@ -783,6 +850,46 @@ fun UserProfileDialog(
     },
     dismissButton = {
       TextButton(onClick = onDismiss) { Text("Close") }
+    },
+  )
+}
+
+@Composable
+fun DeleteAccountConfirmDialog(
+  isDeleting: Boolean,
+  onConfirmDelete: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = { if (!isDeleting) onDismiss() },
+    title = {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = StatusCritical)
+        Text("Delete Account & Data?")
+      }
+    },
+    text = {
+      Text(
+        text =
+          "This permanently deletes all your SKUs, warehouses, purchase orders, stock movements, and profile from Cloud Firestore, erases your saved local Gemini API key, and deletes your StockPulse login account. This cannot be undone.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    },
+    confirmButton = {
+      Button(
+        onClick = onConfirmDelete,
+        enabled = !isDeleting,
+        colors = ButtonDefaults.buttonColors(containerColor = StatusCritical),
+        modifier = Modifier.testTag("confirm_delete_account_button"),
+      ) {
+        Text(if (isDeleting) "Deleting..." else "Permanently Delete")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss, enabled = !isDeleting) {
+        Text("Cancel")
+      }
     },
   )
 }

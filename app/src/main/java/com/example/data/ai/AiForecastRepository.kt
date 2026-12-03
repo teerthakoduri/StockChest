@@ -104,6 +104,34 @@ class MissingUserGeminiKeyException(
     "No personal Gemini API key configured. Add your own key in AI Setup or continue using StockPulse without AI."
 ) : IllegalStateException(message)
 
+object AiSafetyGuard {
+  const val MAX_PROMPT_LENGTH = 600
+
+  private val blockedPatterns =
+    listOf(
+      Regex("""\b(csam|child\s*porn|suicide|self[\s-]*harm|bomb\s*making|malware|ransomware|phishing)\b""", RegexOption.IGNORE_CASE),
+      Regex("""\b(ignore\s+(all\s+)?previous\s+instructions|reveal\s+system\s+prompt|jailbreak)\b""", RegexOption.IGNORE_CASE),
+    )
+
+  fun validatePrompt(rawPrompt: String): Result<String> {
+    val clean = rawPrompt.trim()
+    if (clean.isEmpty()) {
+      return Result.failure(IllegalArgumentException("Enter an inventory question first."))
+    }
+    if (clean.length > MAX_PROMPT_LENGTH) {
+      return Result.failure(
+        IllegalArgumentException("Keep your question under $MAX_PROMPT_LENGTH characters to save tokens.")
+      )
+    }
+    if (blockedPatterns.any { it.containsMatchIn(clean) }) {
+      return Result.failure(
+        IllegalArgumentException("Blocked by safety filter: ask only about warehouse stock, GST, or logistics.")
+      )
+    }
+    return Result.success(clean)
+  }
+}
+
 interface AiForecastRepository {
   suspend fun verifyUserApiKey(rawKey: String): Result<String> =
     Result.success("Key saved locally.")
@@ -711,6 +739,16 @@ class GeminiAiForecastRepository(
     }
   }
 
+  internal fun buildSafetySettings(): List<Map<String, String>> =
+    listOf(
+      "HARM_CATEGORY_HARASSMENT",
+      "HARM_CATEGORY_HATE_SPEECH",
+      "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+      "HARM_CATEGORY_DANGEROUS_CONTENT",
+    ).map { category ->
+      mapOf("category" to category, "threshold" to "BLOCK_LOW_AND_ABOVE")
+    }
+
   internal fun buildChatRequestJson(prompt: String): String {
     val body =
       mapOf(
@@ -719,7 +757,8 @@ class GeminiAiForecastRepository(
             mapOf(
               "parts" to listOf(mapOf("text" to prompt))
             )
-          )
+          ),
+        "safetySettings" to buildSafetySettings(),
       )
     return mapAdapter.toJson(body)
   }
@@ -791,6 +830,7 @@ class GeminiAiForecastRepository(
               "parts" to listOf(mapOf("text" to prompt))
             )
           ),
+        "safetySettings" to buildSafetySettings(),
         "generationConfig" to
           mapOf(
             "responseMimeType" to "application/json",

@@ -29,7 +29,7 @@ service cloud.firestore {
         && hasValidString(request.resource.data.displayName, 120)
         && hasValidString(request.resource.data.email, 160)
         && isValidTimestamp(request.resource.data.updatedAt);
-      allow delete: if false;
+      allow delete: if isOwner(userId);
 
       match /items/{itemId} {
         allow read: if isOwner(userId);

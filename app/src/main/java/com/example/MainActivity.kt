@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -16,9 +17,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +82,7 @@ import com.example.data.local.AppPreferencesStore
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
+import com.example.data.local.TermsLegalCopy
 import com.example.data.repository.InventoryRepository
 import com.example.firebase.configureAppCheck
 import com.example.ui.InventoryViewModel
@@ -87,6 +92,7 @@ import com.example.ui.screens.AddEditItemDialog
 import com.example.ui.screens.AddWarehouseDialog
 import com.example.ui.screens.AdjustStockDialog
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.DeleteAccountConfirmDialog
 import com.example.ui.screens.ForecastScreen
 import com.example.ui.screens.GeminiKeySetupDialog
 import com.example.ui.screens.InventoryScreen
@@ -99,9 +105,6 @@ import com.example.ui.screens.TermsConsentScreen
 import com.example.ui.screens.TermsViewerDialog
 import com.example.ui.screens.UserProfileDialog
 import com.example.ui.screens.WarehousesHubScreen
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.StockPulseTheme
 import com.example.util.IndiaFormat
 import com.google.firebase.FirebaseApp
@@ -133,9 +136,7 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
     setContent {
-      StockPulseTheme(darkTheme = true) {
-        StockPulseRoot()
-      }
+      StockPulseRoot()
     }
   }
 }
@@ -148,10 +149,22 @@ fun StockPulseRoot(
   val appContext = context.applicationContext
   val preferencesStore = remember(appContext) { AppPreferencesStore(appContext) }
   val termsAccepted by preferencesStore.termsAccepted.collectAsStateWithLifecycle()
+  val darkThemeEnabled by preferencesStore.darkThemeEnabled.collectAsStateWithLifecycle()
   val authState by authViewModel.authState.collectAsStateWithLifecycle()
   val isSigningIn by authViewModel.isSigningIn.collectAsStateWithLifecycle()
   var splashMinElapsed by remember { mutableStateOf(false) }
   var showAuthTermsDialog by remember { mutableStateOf(false) }
+
+  LaunchedEffect(darkThemeEnabled) {
+    (context as? ComponentActivity)?.enableEdgeToEdge(
+      statusBarStyle =
+        if (darkThemeEnabled) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+      navigationBarStyle =
+        if (darkThemeEnabled) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+    )
+  }
 
   LaunchedEffect(Unit) {
     delay(1250)
@@ -165,6 +178,11 @@ fun StockPulseRoot(
   }
 
   val showSplash = !splashMinElapsed || (termsAccepted && authState is AuthUiState.Loading)
+
+  StockPulseTheme(
+    darkTheme = darkThemeEnabled,
+    onToggleDarkTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
+  ) {
 
   Crossfade(
     targetState =
@@ -230,7 +248,20 @@ fun StockPulseRoot(
               )
             StockPulseApp(
               viewModel = invViewModel,
+              isDarkTheme = darkThemeEnabled,
+              onToggleTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
               onSignOut = { authViewModel.signOut(context) },
+              onDeleteAccount = { onDone ->
+                authViewModel.deleteAccountAndData(
+                  context = context,
+                  deleteCloudData = { invViewModel.deleteAllCloudData() },
+                  clearLocalSecrets = { preferencesStore.clearUserGeminiKey() },
+                  onResult = { ok, msg ->
+                    Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
+                    onDone(ok, msg)
+                  },
+                )
+              },
             )
           }
         }
@@ -241,12 +272,16 @@ fun StockPulseRoot(
   if (showAuthTermsDialog) {
     TermsViewerDialog(onDismiss = { showAuthTermsDialog = false })
   }
+  }
 }
 
 @Composable
 fun StockPulseApp(
   viewModel: InventoryViewModel,
+  isDarkTheme: Boolean = true,
+  onToggleTheme: () -> Unit = {},
   onSignOut: () -> Unit,
+  onDeleteAccount: ((Boolean, String) -> Unit) -> Unit = { cb -> cb(false, "Unavailable") },
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -263,6 +298,8 @@ fun StockPulseApp(
   var adjustingItem by remember { mutableStateOf<InventoryItem?>(null) }
   var showMovementLog by remember { mutableStateOf(false) }
   var showUserProfile by remember { mutableStateOf(false) }
+  var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+  var isDeletingAccount by remember { mutableStateOf(false) }
   var showAddWarehouse by remember { mutableStateOf(false) }
   var showGeminiKeySetup by remember { mutableStateOf(false) }
   var showTermsViewer by remember { mutableStateOf(false) }
@@ -360,8 +397,8 @@ fun StockPulseApp(
               prefilledSkuForAdd = ""
               showAddEditDialog = true
             },
-            containerColor = NeonCyan,
-            contentColor = ObsidianVoid,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.testTag("add_item_fab"),
           ) {
             Icon(
@@ -373,7 +410,7 @@ fun StockPulseApp(
       },
       bottomBar = {
         if (!useRail) {
-          NavigationBar(containerColor = ObsidianSurface) {
+          NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             AppTab.entries.forEach { tab ->
               val selected = currentTab == tab
               NavigationBarItem(
@@ -381,11 +418,11 @@ fun StockPulseApp(
                 onClick = { currentTab = tab },
                 colors =
                   NavigationBarItemDefaults.colors(
-                    selectedIconColor = ObsidianVoid,
-                    selectedTextColor = NeonCyan,
-                    indicatorColor = NeonCyan,
-                    unselectedIconColor = Color(0xFF94A3B8),
-                    unselectedTextColor = Color(0xFF94A3B8),
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                   ),
                 icon = {
                   TabIcon(
@@ -405,7 +442,7 @@ fun StockPulseApp(
     ) { innerPadding ->
       Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         if (useRail) {
-          NavigationRail(containerColor = ObsidianSurface) {
+          NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
             AppTab.entries.forEach { tab ->
               val selected = currentTab == tab
               NavigationRailItem(
@@ -429,7 +466,12 @@ fun StockPulseApp(
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
           AnimatedContent(
             targetState = currentTab,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            transitionSpec = {
+              val forward = targetState.ordinal >= initialState.ordinal
+              val slideOffset: (Int) -> Int = { full -> if (forward) full / 12 else -full / 12 }
+              (slideInHorizontally(tween(240, easing = FastOutSlowInEasing), slideOffset) + fadeIn(tween(220))) togetherWith
+                (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -slideOffset(it) } + fadeOut(tween(150)))
+            },
             label = "main_tab_transition",
           ) { tab ->
             when (tab) {
@@ -486,6 +528,7 @@ fun StockPulseApp(
               AppTab.AI ->
                 ForecastScreen(
                   uiState = uiState,
+                  onSetAiMode = viewModel::setAiForecastMode,
                   onRunForecast = viewModel::runDemandAnalysis,
                   onRunOfflineAnalytics = viewModel::runOfflineAnalytics,
                   onOpenGeminiKeySetup = { showGeminiKeySetup = true },
@@ -493,6 +536,7 @@ fun StockPulseApp(
                   onRunAutoReorderSweep = viewModel::runAutoReorderSweep,
                   onApproveAllPending = viewModel::approveAllPending,
                   onAskAi = viewModel::askAi,
+                  onReportAiMessage = viewModel::reportAiMessage,
                   onOpenProfile = { showUserProfile = true },
                   onSignOut = onSignOut,
                 )
@@ -634,6 +678,15 @@ fun StockPulseApp(
       userEmail = uiState.userEmail,
       hasGeminiKey = uiState.hasUserGeminiKey,
       maskedGeminiKey = uiState.maskedGeminiKey,
+      isDarkTheme = isDarkTheme,
+      onToggleTheme = onToggleTheme,
+      onOpenGitHubRepo = {
+        runCatching {
+          context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TermsLegalCopy.GITHUB_REPO_URL)))
+        }.onFailure {
+          viewModel.showMessage("Could not open browser for GitHub repository")
+        }
+      },
       onOpenGeminiKeySetup = {
         showUserProfile = false
         showGeminiKeySetup = true
@@ -651,7 +704,28 @@ fun StockPulseApp(
         showUserProfile = false
         onSignOut()
       },
+      onRequestDeleteAccount = {
+        showUserProfile = false
+        showDeleteAccountConfirm = true
+      },
       onDismiss = { showUserProfile = false },
+    )
+  }
+
+  if (showDeleteAccountConfirm) {
+    DeleteAccountConfirmDialog(
+      isDeleting = isDeletingAccount,
+      onConfirmDelete = {
+        isDeletingAccount = true
+        onDeleteAccount { ok, msg ->
+          isDeletingAccount = false
+          showDeleteAccountConfirm = false
+          if (!ok) {
+            viewModel.showMessage(msg)
+          }
+        }
+      },
+      onDismiss = { showDeleteAccountConfirm = false },
     )
   }
 

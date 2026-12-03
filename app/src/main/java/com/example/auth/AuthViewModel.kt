@@ -1,5 +1,6 @@
 package com.example.auth
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -17,6 +18,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -72,13 +74,15 @@ class AuthViewModel : ViewModel() {
     autoSignInAttempted = true
     val hostContext = context.findActivity() ?: context
 
+    val clientId = resolveDefaultWebClientId(hostContext) ?: return
+
     viewModelScope.launch {
       try {
         val credentialManager = CredentialManager.create(hostContext)
         val googleIdOption =
           GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
-            .setServerClientId(hostContext.getString(R.string.default_web_client_id))
+            .setServerClientId(clientId)
             .setAutoSelectEnabled(true)
             .build()
         val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
@@ -116,14 +120,20 @@ class AuthViewModel : ViewModel() {
   fun signInWithGoogle(context: Context) {
     if (_isSigningIn.value) return
     val hostContext = context.findActivity() ?: context
+    val clientId = resolveDefaultWebClientId(hostContext)
+    if (clientId == null) {
+      _authState.value =
+        AuthUiState.SignedOut(
+          "Firebase Google Sign-In config (google-services.json) is missing in this build."
+        )
+      return
+    }
     _authState.value = AuthUiState.SignedOut(null)
     viewModelScope.launch {
       _isSigningIn.value = true
       try {
         val credentialManager = CredentialManager.create(hostContext)
-        val signInWithGoogleOption =
-          GetSignInWithGoogleOption.Builder(hostContext.getString(R.string.default_web_client_id))
-            .build()
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(clientId).build()
         val request =
           GetCredentialRequest.Builder().addCredentialOption(signInWithGoogleOption).build()
         val result = credentialManager.getCredential(context = hostContext, request = request)
@@ -146,20 +156,29 @@ class AuthViewModel : ViewModel() {
         } else {
           _authState.value = AuthUiState.SignedOut("Unsupported credential type returned.")
         }
+      } catch (_: NoCredentialException) {
+        _authState.value =
+          AuthUiState.SignedOut(
+            "No Google account is signed in on this phone yet. Add a Google account in Android Settings and try again."
+          )
       } catch (e: GetCredentialCancellationException) {
         Log.w("AuthViewModel", "Google Sign-In cancelled or dismissed: ${e.message}", e)
         _authState.value =
           AuthUiState.SignedOut(
-            "Google Sign-In did not complete. Check your internet connection, tap Continue with Google again, or make sure the APK was built from AI Studio with the registered keystore."
+            "Google Sign-In was cancelled. Tap Continue with Google to try again."
           )
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e("AuthViewModel", "Google sign-in failed", e)
-        _authState.value =
-          AuthUiState.SignedOut(
-            e.localizedMessage ?: "Google Sign-In failed. Check internet and Play Services."
-          )
+        val raw = e.localizedMessage.orEmpty()
+        val friendly =
+          if (raw.contains("10") || raw.contains("developer", ignoreCase = true) || raw.contains("28444")) {
+            "This APK's signing key is not registered in Firebase Console yet. Use the AI Studio APK or add this build's SHA-1 fingerprint in Firebase."
+          } else {
+            raw.ifBlank { "Google Sign-In failed. Check internet connection and Google Play Services." }
+          }
+        _authState.value = AuthUiState.SignedOut(friendly)
       } finally {
         _isSigningIn.value = false
       }
@@ -174,6 +193,63 @@ class AuthViewModel : ViewModel() {
         }
         firebaseAuth.signOut()
         _authState.value = AuthUiState.SignedOut()
+      }
+    }
+  }
+
+  fun deleteAccountAndData(
+    context: Context,
+    deleteCloudData: suspend () -> Result<Unit>,
+    clearLocalSecrets: () -> Unit,
+    onResult: (Boolean, String) -> Unit,
+  ) {
+    if (_isSigningIn.value) return
+    viewModelScope.launch {
+      _isSigningIn.value = true
+      try {
+        val cloudResult = deleteCloudData()
+        if (cloudResult.isFailure) {
+          onResult(
+            false,
+            cloudResult.exceptionOrNull()?.localizedMessage ?: "Failed to erase cloud workspace data.",
+          )
+          return@launch
+        }
+
+        clearLocalSecrets()
+        withContext(NonCancellable) {
+          runCatching {
+            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+          }
+          val user = firebaseAuth.currentUser
+          val authDeleteResult =
+            if (user != null) {
+              runCatching { user.delete().await() }
+            } else {
+              Result.success(Unit)
+            }
+
+          firebaseAuth.signOut()
+          _authState.value = AuthUiState.SignedOut()
+
+          authDeleteResult
+            .onSuccess {
+              onResult(true, "Account and all cloud/local data permanently deleted.")
+            }
+            .onFailure { err ->
+              val msg =
+                if (err is FirebaseAuthRecentLoginRequiredException) {
+                  "All warehouse cloud data and local keys were deleted. Sign in once more if you also want to unlink your Google Auth profile."
+                } else {
+                  "Cloud data deleted; signed out (${err.localizedMessage ?: "auth unlink skipped"})."
+                }
+              onResult(true, msg)
+            }
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } finally {
+        _isSigningIn.value = false
       }
     }
   }
@@ -201,6 +277,16 @@ class AuthViewModel : ViewModel() {
       displayName = displayName?.takeIf { it.isNotBlank() } ?: email?.substringBefore("@") ?: "User",
       email = email.orEmpty(),
     )
+
+  @SuppressLint("DiscouragedApi")
+  private fun resolveDefaultWebClientId(context: Context): String? {
+    val resId =
+      context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId == 0) return null
+    return runCatching { context.getString(resId) }
+      .getOrNull()
+      ?.takeIf { it.isNotBlank() && !it.contains("placeholder", ignoreCase = true) }
+  }
 
   private tailrec fun Context.findActivity(): Activity? =
     when (this) {

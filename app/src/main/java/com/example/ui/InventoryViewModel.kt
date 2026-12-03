@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiForecastRepository
 import com.example.data.ai.AiForecastSummary
+import com.example.data.ai.AiSafetyGuard
 import com.example.data.ai.DemandForecast
 import com.example.data.ai.InventoryAnalyticsCalculator
 import com.example.data.ai.MissingUserGeminiKeyException
+import com.example.data.local.AiForecastMode
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.BackupSupplier
 import com.example.data.local.DeliveryVehicle
@@ -97,6 +99,7 @@ private data class AiSnapshot(
   val hasUserGeminiKey: Boolean,
   val maskedGeminiKey: String?,
   val aiSetupSkipped: Boolean,
+  val aiForecastMode: AiForecastMode,
 )
 
 data class InventoryUiState(
@@ -133,6 +136,7 @@ data class InventoryUiState(
   val hasUserGeminiKey: Boolean = false,
   val maskedGeminiKey: String? = null,
   val aiSetupSkipped: Boolean = false,
+  val aiForecastMode: AiForecastMode = AiForecastMode.BOTH_OPTIONAL,
 )
 
 class InventoryViewModel(
@@ -155,6 +159,7 @@ class InventoryViewModel(
   private val fallbackHasKey = MutableStateFlow(false)
   private val fallbackMaskedKey = MutableStateFlow<String?>(null)
   private val fallbackAiSkipped = MutableStateFlow(false)
+  private val fallbackAiMode = MutableStateFlow(AiForecastMode.BOTH_OPTIONAL)
 
   private val _snackbarMessage = MutableStateFlow<String?>(null)
   val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -203,15 +208,26 @@ class InventoryViewModel(
       preferencesStore?.hasUserGeminiKey ?: fallbackHasKey,
       preferencesStore?.maskedKeyPreview ?: fallbackMaskedKey,
       preferencesStore?.aiSetupSkipped ?: fallbackAiSkipped,
-    ) { hasKey, masked, skipped -> Triple(hasKey, masked, skipped) }
+      preferencesStore?.aiForecastMode ?: fallbackAiMode,
+    ) { hasKey, masked, skipped, aiMode ->
+      listOf(hasKey, masked, skipped, aiMode)
+    }
 
   private val aiFlow =
     combine(forecastState, chatMessages, isAiAnswering, keyMetaFlow) {
         forecast,
         chat,
         answering,
-        (hasKey, masked, skipped) ->
-      AiSnapshot(forecast, chat, answering, hasKey, masked, skipped)
+        meta ->
+      AiSnapshot(
+        forecast = forecast,
+        chat = chat,
+        answering = answering,
+        hasUserGeminiKey = meta[0] as Boolean,
+        maskedGeminiKey = meta[1] as String?,
+        aiSetupSkipped = meta[2] as Boolean,
+        aiForecastMode = meta[3] as AiForecastMode,
+      )
     }
 
   val uiState: StateFlow<InventoryUiState> =
@@ -305,6 +321,7 @@ class InventoryViewModel(
           hasUserGeminiKey = ai.hasUserGeminiKey,
           maskedGeminiKey = ai.maskedGeminiKey,
           aiSetupSkipped = ai.aiSetupSkipped,
+          aiForecastMode = ai.aiForecastMode,
         )
       }
       .stateIn(
@@ -411,9 +428,30 @@ class InventoryViewModel(
     _snackbarMessage.value = "AI skipped — all inventory, GST & warehouse tools remain active."
   }
 
+  fun setAiForecastMode(mode: AiForecastMode) {
+    fallbackAiMode.value = mode
+    preferencesStore?.setAiForecastMode(mode)
+    if (mode == AiForecastMode.BUILTIN_MATH) {
+      if (forecastState.value is ForecastUiState.NeedsApiKey || forecastState.value is ForecastUiState.Idle) {
+        runOfflineAnalytics()
+      }
+      _snackbarMessage.value = "Switched to Built-in Math (0 tokens)"
+    } else if (mode == AiForecastMode.GEMINI_BYOK) {
+      _snackbarMessage.value = "Switched to Own Gemini Key mode"
+    } else {
+      _snackbarMessage.value = "AI mode set to Both (Built-in Math + Gemini)"
+    }
+  }
+
   fun askAi(question: String) {
-    val clean = question.trim()
-    if (clean.isEmpty() || isAiAnswering.value) return
+    if (isAiAnswering.value) return
+    val validated = AiSafetyGuard.validatePrompt(question)
+    if (validated.isFailure) {
+      _snackbarMessage.value =
+        validated.exceptionOrNull()?.localizedMessage ?: "Enter a valid warehouse question."
+      return
+    }
+    val clean = validated.getOrThrow()
     viewModelScope.launch {
       val baseHistory = chatMessages.value + AiChatMessage("You", clean)
       chatMessages.value = baseHistory + AiChatMessage("Gemini AI", "Thinking...")
@@ -454,6 +492,15 @@ class InventoryViewModel(
       }
     }
   }
+
+  fun reportAiMessage(messageIndex: Int) {
+    val current = chatMessages.value
+    if (messageIndex !in current.indices) return
+    chatMessages.value = current.filterIndexed { index, _ -> index != messageIndex }
+    _snackbarMessage.value = "AI response flagged and removed from chat."
+  }
+
+  suspend fun deleteAllCloudData(): Result<Unit> = repository.deleteAllUserCloudData()
 
   fun adjustStock(item: InventoryItem, delta: Int, reason: String) {
     if (delta == 0) return

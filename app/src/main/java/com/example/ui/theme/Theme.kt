@@ -9,16 +9,21 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+val LocalToggleDarkTheme = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 private val DarkColorScheme =
   darkColorScheme(
     primary = NeonCyan,
     onPrimary = ObsidianVoid,
     primaryContainer = CobaltContainerDark,
-    onPrimaryContainer = Color(0xFFBAE6FD),
+    onPrimaryContainer = Color(0xFFCCFBF1),
     secondary = OrangeBright,
     onSecondary = ObsidianVoid,
     secondaryContainer = OrangeContainerDark,
@@ -26,11 +31,11 @@ private val DarkColorScheme =
     tertiary = PurpleBright,
     onTertiary = ObsidianVoid,
     background = ObsidianVoid,
-    onBackground = Color(0xFFF1F5F9),
+    onBackground = Color(0xFFF2F7F5),
     surface = ObsidianSurface,
-    onSurface = Color(0xFFF8FAFC),
+    onSurface = Color(0xFFF8FCFA),
     surfaceVariant = ObsidianSurfaceElevated,
-    onSurfaceVariant = Color(0xFFA9B9D4),
+    onSurfaceVariant = Color(0xFFB2C7BF),
     outline = ObsidianOutline,
     error = StatusCritical,
     errorContainer = Color(0xFF4C0519),
@@ -39,22 +44,23 @@ private val DarkColorScheme =
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = CobaltPrimary,
+    primary = Color(0xFF0F766E),
     onPrimary = Color.White,
-    primaryContainer = CobaltContainerLight,
-    onPrimaryContainer = InkDark,
-    secondary = OrangeSecondary,
+    primaryContainer = Color(0xFFCCFBF1),
+    onPrimaryContainer = Color(0xFF042F2E),
+    secondary = Color(0xFFEA580C),
     onSecondary = Color.White,
     secondaryContainer = OrangeContainerLight,
     onSecondaryContainer = Color(0xFF7C2D12),
-    tertiary = PurpleTertiary,
+    tertiary = Color(0xFFD97706),
+    onTertiary = Color.White,
     background = BgLight,
     onBackground = InkDark,
     surface = SurfaceLight,
     onSurface = InkDark,
     surfaceVariant = SurfaceVariantLight,
     onSurfaceVariant = MutedLight,
-    outline = Color(0xFFD5DFF2),
+    outline = Color(0xFFC0D8CF),
     error = StatusCritical,
     errorContainer = Color(0xFFFFE1E8),
     onErrorContainer = Color(0xFF881337),
@@ -71,6 +77,7 @@ val AppShapes =
 fun StockPulseTheme(
   darkTheme: Boolean = true,
   dynamicColor: Boolean = false,
+  onToggleDarkTheme: (() -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
   val colorScheme =
@@ -83,10 +90,15 @@ fun StockPulseTheme(
       else -> LightColorScheme
     }
 
-  MaterialTheme(
-    colorScheme = colorScheme,
-    typography = Typography,
-    shapes = AppShapes,
-    content = content,
-  )
+  CompositionLocalProvider(
+    LocalIsDarkTheme provides darkTheme,
+    LocalToggleDarkTheme provides onToggleDarkTheme,
+  ) {
+    MaterialTheme(
+      colorScheme = colorScheme,
+      typography = Typography,
+      shapes = AppShapes,
+      content = content,
+    )
+  }
 }

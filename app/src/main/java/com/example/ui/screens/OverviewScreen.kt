@@ -274,11 +274,12 @@ private fun MultiWarehousePulseCard(
   uiState: InventoryUiState,
   onOpenHubs: () -> Unit,
 ) {
+  val primary = MaterialTheme.colorScheme.primary
   Surface(
     modifier = Modifier.fillMaxWidth().clickable { onOpenHubs() },
     shape = RoundedCornerShape(18.dp),
-    color = ObsidianSurface,
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.35f)),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, primary.copy(alpha = 0.35f)),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
@@ -287,11 +288,11 @@ private fun MultiWarehousePulseCard(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Icon(Icons.Filled.Apartment, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-          Text("Multi-Warehouse Network", style = MaterialTheme.typography.titleMedium, color = Color.White)
+          Icon(Icons.Filled.Apartment, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp))
+          Text("Multi-Warehouse Network", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
         TextButton(onClick = onOpenHubs) {
-          Text("Open Hubs", color = NeonCyan, maxLines = 1)
+          Text("Open Hubs", color = primary, maxLines = 1)
         }
       }
       if (uiState.warehouses.isEmpty()) {
@@ -306,20 +307,20 @@ private fun MultiWarehousePulseCard(
             val units = uiState.items.sumOf { it.warehouseQuantities[wh.name] ?: 0 }
             Surface(
               shape = RoundedCornerShape(12.dp),
-              color = ObsidianSurfaceElevated,
-              border = BorderStroke(1.dp, CobaltBright.copy(alpha = 0.35f)),
+              color = MaterialTheme.colorScheme.surfaceVariant,
+              border = BorderStroke(1.dp, primary.copy(alpha = 0.30f)),
             ) {
               Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
                   text = if (wh.code.isNotBlank()) "${wh.name} (${wh.code})" else wh.name,
                   style = MaterialTheme.typography.labelLarge,
-                  color = Color.White,
+                  color = MaterialTheme.colorScheme.onSurface,
                   maxLines = 1,
                 )
                 Text(
                   text = "$units u · ${wh.parsedBins().size} bins",
                   style = MaterialTheme.typography.labelSmall,
-                  color = NeonCyan,
+                  color = primary,
                   maxLines = 1,
                 )
               }

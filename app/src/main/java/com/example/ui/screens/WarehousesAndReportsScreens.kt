@@ -149,7 +149,7 @@ fun ReportsSection(
           "Est. Input GST Credit on Stock: ${IndiaFormat.formatInr(totalGstCredit)}",
           style = MaterialTheme.typography.bodySmall,
           fontWeight = FontWeight.SemiBold,
-          color = NeonCyan,
+          color = MaterialTheme.colorScheme.primary,
         )
       }
     }
@@ -182,14 +182,14 @@ fun ReportsSection(
                     .clip(RoundedCornerShape(5.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
               ) {
-                Box(
-                  modifier =
-                    Modifier
-                      .fillMaxWidth(((value / maxCatVal).toFloat() * animReveal).coerceIn(0.05f, 1f))
-                      .height(10.dp)
-                      .clip(RoundedCornerShape(5.dp))
-                      .background(NeonCyan)
-                )
+              Box(
+                modifier =
+                  Modifier
+                    .fillMaxWidth(((value / maxCatVal).toFloat() * animReveal).coerceIn(0.05f, 1f))
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+              )
               }
               Spacer(Modifier.width(8.dp))
               Text(IndiaFormat.formatInrCompact(value), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -199,6 +199,7 @@ fun ReportsSection(
       }
     }
 
+    val chartLinePrimary = MaterialTheme.colorScheme.primary
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = MaterialTheme.shapes.medium,
@@ -207,7 +208,7 @@ fun ReportsSection(
     ) {
       Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = NeonCyan)
+          Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = chartLinePrimary)
           Text("12-Month Sales & 3m Forecast", style = MaterialTheme.typography.titleMedium)
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(124.dp)) {
@@ -230,7 +231,7 @@ fun ReportsSection(
               moveTo(histPts.first().x, histPts.first().y)
               histPts.drop(1).forEach { lineTo(it.x, it.y) }
             }
-            drawPath(histPath, color = NeonCyan, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(histPath, color = chartLinePrimary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
           }
           if (fcPts.size >= 2) {
             val fcPath = Path().apply {
@@ -253,7 +254,7 @@ fun ReportsSection(
             val pt = Offset(idx * stepX, y)
             val isPeak = p.first == peakHistorical?.first && !p.third
             drawCircle(
-              color = if (p.third) OrangeSecondary else if (isPeak) StatusHealthy else NeonCyan,
+              color = if (p.third) OrangeSecondary else if (isPeak) StatusHealthy else chartLinePrimary,
               radius = if (isPeak) 5.dp.toPx() else 3.dp.toPx(),
               center = pt,
             )

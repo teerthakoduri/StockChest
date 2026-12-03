@@ -106,7 +106,7 @@ fun TermsConsentScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(Brush.verticalGradient(listOf(Color(0xFF0A1329), ObsidianVoid)))
+        .background(Brush.verticalGradient(listOf(Color(0xFF10241E), ObsidianVoid)))
         .windowInsetsPadding(WindowInsets.safeDrawing),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -177,7 +177,7 @@ fun TermsConsentScreen(
             Text(
               text = body,
               style = MaterialTheme.typography.bodySmall,
-              color = Color(0xFFBBD0EB),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         }
@@ -375,7 +375,7 @@ fun GeminiKeySetupDialog(
       modifier =
         Modifier
           .fillMaxSize()
-          .background(Brush.verticalGradient(listOf(Color(0xFF0A1329), ObsidianVoid)))
+          .background(Brush.verticalGradient(listOf(Color(0xFF10241E), ObsidianVoid)))
           .windowInsetsPadding(WindowInsets.safeDrawing),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -423,7 +423,7 @@ fun GeminiKeySetupDialog(
             Icon(
               imageVector = Icons.Filled.Close,
               contentDescription = "Close setup guide",
-              tint = Color(0xFFA9B9D4),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         }
@@ -725,7 +725,7 @@ fun GeminiKeySetupDialog(
           Text(
             text = "Encrypted on this device only. Skip anytime for On-Device Math (0 tokens).",
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFFA9B9D4),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -779,7 +779,7 @@ private fun GuideStepCard(
           Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFA9B9D4),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }

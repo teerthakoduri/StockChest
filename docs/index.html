@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockPulse AI (India Edition) — Built by Teertha Koduri</title>
+  <meta
+    name="description"
+    content="Open-source Android & Web multi-warehouse inventory command center for India (INR, GST, HSN, e-Way Bill alerts, barcode scanning, and optional BYOK Gemini AI) built by Teertha Koduri."
+  />
+  <style>
+    :root,
+    html[data-theme="dark"] {
+      --bg: #090d0c;
+      --surface: #121917;
+      --surface-elevated: #192421;
+      --header-bg: rgba(9, 13, 12, 0.86);
+      --hero-card-bg: linear-gradient(180deg, #10241e, #121917);
+      --calc-bg: linear-gradient(135deg, #10241e, #121917);
+      --outline: #2a3b35;
+      --mint: #2ee6a6;
+      --teal: #14b8a6;
+      --teal-soft: #5eead4;
+      --on-accent: #052017;
+      --orange: #f97316;
+      --orange-bright: #fb923c;
+      --amber: #f59e0b;
+      --amber-bright: #fbbf24;
+      --danger: #ef4444;
+      --text: #f2f7f5;
+      --muted: #b2c7bf;
+      --status-ok-bg: rgba(34, 197, 94, 0.16);
+      --status-ok-fg: #4ade80;
+      --status-warn-bg: rgba(245, 158, 11, 0.16);
+      --status-warn-fg: #fbbf24;
+      --status-crit-bg: rgba(239, 68, 68, 0.16);
+      --status-crit-fg: #f87171;
+      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+      --radius: 18px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4fbf8;
+      --surface: #ffffff;
+      --surface-elevated: #e2f1eb;
+      --header-bg: rgba(244, 251, 248, 0.90);
+      --hero-card-bg: linear-gradient(180deg, #ffffff, #edf7f3);
+      --calc-bg: linear-gradient(135deg, #ffffff, #e6f6f0);
+      --outline: #c0d8cf;
+      --mint: #0f766e;
+      --teal: #14b8a6;
+      --teal-soft: #0d9488;
+      --on-accent: #ffffff;
+      --orange: #ea580c;
+      --orange-bright: #c2410c;
+      --amber: #d97706;
+      --amber-bright: #b45309;
+      --danger: #dc2626;
+      --text: #0d1b17;
+      --muted: #4c635b;
+      --status-ok-bg: rgba(22, 163, 74, 0.14);
+      --status-ok-fg: #15803d;
+      --status-warn-bg: rgba(217, 119, 6, 0.14);
+      --status-warn-fg: #b45309;
+      --status-crit-bg: rgba(220, 38, 38, 0.14);
+      --status-crit-fg: #b91c1c;
+      --shadow-lg: 0 20px 44px rgba(15, 118, 110, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(46, 230, 166, 0.14), transparent 36%),
+        radial-gradient(circle at 85% 18%, rgba(245, 158, 11, 0.11), transparent 34%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(1160px, 92%);
+      margin: 0 auto;
+    }
+
+    /* Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--outline);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--teal), var(--mint));
+      color: var(--on-accent);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      box-shadow: 0 8px 24px rgba(46, 230, 166, 0.25);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--mint);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 15px;
+      border-radius: 13px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      font-family: inherit;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--mint), var(--teal));
+      color: var(--on-accent);
+      box-shadow: 0 10px 26px rgba(20, 184, 166, 0.24);
+    }
+
+    .btn-secondary {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--outline);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--mint);
+    }
+
+    .btn-danger {
+      background: var(--status-crit-bg);
+      color: var(--status-crit-fg);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-google {
+      background: #ffffff;
+      color: #0d1b17;
+      border-color: var(--outline);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 46px 0 34px;
+      display: grid;
+      grid-template-columns: 0.96fr 1.04fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(46, 230, 166, 0.12);
+      border: 1px solid rgba(46, 230, 166, 0.34);
+      color: var(--mint);
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(46, 230, 166, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 9px rgba(46, 230, 166, 0); }
+      100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(46, 230, 166, 0); }
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4.1vw, 3.1rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      margin-bottom: 14px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(120deg, var(--mint), var(--teal), var(--amber));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1rem;
+      margin-bottom: 20px;
+      max-width: 56ch;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .hero-meta span strong {
+      color: var(--text);
+    }
+
+    /* Interactive Live Cloud Console */
+    .phone-preview {
+      background: var(--hero-card-bg);
+      border: 1px solid var(--outline);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: var(--shadow-lg);
+      animation: floatUp 0.65s ease both;
+    }
+
+    @keyframes floatUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .demo-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .live-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(46, 230, 166, 0.16);
+      color: var(--mint);
+      border: 1px solid rgba(46, 230, 166, 0.4);
+    }
+
+    .auth-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .auth-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--mint), var(--teal));
+      color: var(--on-accent);
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .auth-error {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      background: var(--status-crit-bg);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: var(--status-crit-fg);
+      display: none;
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--outline);
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: rgba(46, 230, 166, 0.16);
+      color: var(--mint);
+    }
+
+    .console-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .console-search {
+      flex: 1;
+      min-width: 160px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--outline);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .kpi {
+      border-radius: 14px;
+      padding: 12px;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .kpi.emerald { background: linear-gradient(135deg, #0e3b30, #14b8a6); }
+    .kpi.orange { background: linear-gradient(135deg, #4a1e0e, #f97316); }
+    .kpi.amber { background: linear-gradient(135deg, #3e2908, #f59e0b); }
+    .kpi.teal { background: linear-gradient(135deg, #0d382b, #10b981); }
+
+    .kpi small {
+      display: block;
+      font-size: 0.73rem;
+      opacity: 0.92;
+    }
+
+    .kpi strong {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .hub-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+
+    .chip {
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--outline);
+      background: var(--surface-elevated);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .chip.active {
+      border-color: var(--mint);
+      color: var(--mint);
+      background: rgba(46, 230, 166, 0.12);
+    }
+
+    .sku-list {
+      display: grid;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .sku-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sku-info {
+      flex: 1;
+      min-width: 170px;
+    }
+
+    .sku-info strong {
+      font-size: 0.86rem;
+      display: block;
+    }
+
+    .sku-info span {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .sku-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .qty-pill-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--outline);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .qty-pill-btn:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+
+    .status-badge {
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .status-ok { background: var(--status-ok-bg); color: var(--status-ok-fg); }
+    .status-warn { background: var(--status-warn-bg); color: var(--status-warn-fg); }
+    .status-crit { background: var(--status-crit-bg); color: var(--status-crit-fg); }
+
+    /* Sections */
+    section {
+      padding: 46px 0;
+    }
+
+    .section-head {
+      margin-bottom: 24px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.45rem, 3vw, 2.05rem);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: transform 0.24s ease, border-color 0.24s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--mint);
+    }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 12px;
+      background: rgba(46, 230, 166, 0.12);
+      color: var(--mint);
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* Calculator */
+    .calc-box {
+      background: var(--calc-bg);
+      border: 1px solid var(--outline);
+      border-radius: 22px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--outline);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .calc-result {
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .calc-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+    }
+
+    .eway-banner {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 90;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(520px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--mint);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 120;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    footer {
+      border-top: 1px solid var(--outline);
+      padding: 26px 0 38px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .hero, .calc-box {
+        grid-template-columns: 1fr;
+      }
+      .feature-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .feature-grid, .field-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="#" class="brand">
+        <span class="brand-badge">SP</span>
+        <span>StockPulse AI</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#preview">Web Console</a>
+        <a href="#features">Features</a>
+        <a href="#calculator">GST &amp; Runway Tool</a>
+        <a href="#download">Download APK</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button" onclick="toggleTheme()" aria-label="Toggle Light or Dark theme">
+          Light Mode
+        </button>
+        <button id="nav-google-btn" class="btn btn-google btn-sm" type="button" onclick="handleGoogleAuthAction()">
+          Sign in with Google
+        </button>
+        <a
+          class="btn btn-primary btn-sm"
+          href="https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Get APK
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="pill">
+          <span class="pulse-dot"></span>
+          v3.2 • India Edition • Built by Teertha Koduri
+        </div>
+        <h1>
+          Multi-Warehouse Inventory &amp;
+          <span class="gradient-text">GST Command Center</span>
+        </h1>
+        <p>
+          An open-source Android &amp; Web inventory workspace for Indian hubs. Sign in with the
+          same Google account you use in the Android app to <strong>view, add, edit, adjust, and save</strong>
+          live stock across Mumbai, Delhi NCR, Bengaluru, Chennai &amp; Pune hubs, manage purchase orders, and track ₹50,000 e-Way Bill alerts.
+        </p>
+        <div class="hero-actions">
+          <button id="hero-google-btn" class="btn btn-primary" type="button" onclick="handleGoogleAuthAction()">
+            Continue with Google (Sync &amp; Edit Live)
+          </button>
+          <a
+            class="btn btn-secondary"
+            href="https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub Repository
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span><strong>License:</strong> MIT Open Source</span>
+          <span><strong>Android:</strong> API 24–36</span>
+          <span><strong>Cloud:</strong> 2-Way Firebase Sync</span>
+        </div>
+      </div>
+
+      <div id="preview" class="phone-preview" aria-label="Interactive dashboard">
+        <div class="preview-header">
+          <div>
+            <strong style="font-size: 0.98rem;">StockPulse AI — Editable Web Console</strong>
+            <div id="preview-subtitle" style="font-size: 0.76rem; color: var(--muted);">
+              Sign in with Google to edit and save your live Android cloud stock
+            </div>
+          </div>
+          <span id="mode-badge" class="demo-tag">Demo Mode</span>
+        </div>
+
+        <div class="auth-banner">
+          <div class="auth-user">
+            <div id="user-avatar" class="avatar">G</div>
+            <div style="min-width: 0;">
+              <strong id="user-display-name" style="font-size: 0.84rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                Not signed in
+              </strong>
+              <span id="user-email-label" style="font-size: 0.74rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                Changes stay in browser Demo Mode until Google Sign-In
+              </span>
+            </div>
+          </div>
+          <button id="card-google-btn" class="btn btn-secondary btn-sm" type="button" onclick="handleGoogleAuthAction()">
+            Google Sign-In
+          </button>
+        </div>
+
+        <div id="auth-error-box" class="auth-error"></div>
+
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" onclick="switchTab('overview', this)">Stock &amp; Edit</button>
+          <button class="tab-btn" onclick="switchTab('hubs', this)">Hubs</button>
+          <button class="tab-btn" onclick="switchTab('gst', this)">GST/POs</button>
+          <button class="tab-btn" onclick="switchTab('ai', this)">Runway Math</button>
+        </div>
+
+        <div id="tab-content"></div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-head">
+        <h2>Everything Inside StockPulse AI</h2>
+        <p>Built for fast warehouse floor operations, clean GST compliance, and complete user control.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="card">
+          <div class="card-icon">🏭</div>
+          <h3>Multi-Warehouse &amp; Bins</h3>
+          <p>Track stock across Mumbai, Delhi NCR, Bengaluru, Chennai, and Pune hubs with bin racks and inter-hub transfers synced across Android &amp; Web.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">✏️</div>
+          <h3>2-Way Web &amp; App Editing</h3>
+          <p>Sign in with Google on this website to add SKUs, edit prices/GST, tap +1 / -1 stock adjustments, create hubs, and approve or receive POs.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">🇮🇳</div>
+          <h3>India GST &amp; e-Way Alerts</h3>
+          <p>Automatic ₹ Lakhs/Crores formatting, HSN codes, 0/5/12/18/28% GST slabs, and ₹50,000 e-Way Bill alerts on POs.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">📷</div>
+          <h3>Live Barcode / QR Scanner</h3>
+          <p>Zero-storage-permission CameraX + ML Kit barcode scanner on Android to look up SKUs, log intakes/sales, or add new items.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">✨</div>
+          <h3>3-Choice AI &amp; Runway Math</h3>
+          <p>Choose Built-in Math (0 tokens), Your Own Gemini Key (encrypted on phone), or Both—switching anytime inside the app.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">🌗</div>
+          <h3>Dark &amp; Light Theme Toggle</h3>
+          <p>Switch effortlessly between sleek charcoal dark mode and crisp daylight theme across both the Android app and this web console.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="calculator">
+      <div class="section-head">
+        <h2>India GST &amp; Stock Runway Calculator</h2>
+        <p>Same deterministic zero-token math used inside the Android app — test it right in your browser.</p>
+      </div>
+      <div class="calc-box">
+        <div class="field-grid">
+          <div>
+            <label for="calc-qty">Current Stock (Units)</label>
+            <input id="calc-qty" type="number" min="0" value="42" oninput="updateCalc()" />
+          </div>
+          <div>
+            <label for="calc-rate">Daily Sales Rate (Units/day)</label>
+            <input id="calc-rate" type="number" min="0.1" step="0.5" value="6" oninput="updateCalc()" />
+          </div>
+          <div>
+            <label for="calc-order">Reorder Qty (Units)</label>
+            <input id="calc-order" type="number" min="1" value="50" oninput="updateCalc()" />
+          </div>
+          <div>
+            <label for="calc-price">Unit Cost (₹ INR)</label>
+            <input id="calc-price" type="number" min="1" value="950" oninput="updateCalc()" />
+          </div>
+          <div style="grid-column: span 2;">
+            <label for="calc-gst">GST Slab (%)</label>
+            <select id="calc-gst" onchange="updateCalc()">
+              <option value="0">0% GST</option>
+              <option value="5">5% GST</option>
+              <option value="12">12% GST</option>
+              <option value="18" selected>18% GST</option>
+              <option value="28">28% GST</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="calc-result" id="calc-output"></div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="card" style="padding: 26px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px;">
+        <div>
+          <h2 style="margin-bottom: 6px;">Get StockPulse AI for Android</h2>
+          <p style="color: var(--muted); max-width: 60ch;">
+            Built automatically in GitHub Actions without needing Android Studio. Open the latest green run in
+            <strong>Actions → Artifacts</strong> to download <code>StockPulse-AI-debug-apk</code>.
+          </p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open GitHub Actions
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/blob/main/PRIVACY.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Privacy Policy
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong>StockPulse AI (India Edition)</strong> • Open-source project by <strong>Teertha Koduri</strong> (MIT License, provided "AS IS").
+      </div>
+      <div>
+        <a href="https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house" target="_blank" rel="noopener noreferrer">
+          GitHub Repository
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Add / Edit SKU Modal -->
+  <div id="sku-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sku-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="sku-modal-title">Add Inventory SKU</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeSkuModal()">Close</button>
+      </div>
+      <form id="sku-form" onsubmit="saveSkuFromModal(event)">
+        <input type="hidden" id="f-doc-id" />
+        <div class="field-grid">
+          <div>
+            <label for="f-sku">SKU Code *</label>
+            <input id="f-sku" required maxlength="64" placeholder="SP-IND-501" />
+          </div>
+          <div>
+            <label for="f-name">Item Name *</label>
+            <input id="f-name" required maxlength="140" placeholder="Thermal Label Roll" />
+          </div>
+          <div>
+            <label for="f-category">Category *</label>
+            <input id="f-category" required maxlength="64" value="Packaging" />
+          </div>
+          <div>
+            <label for="f-supplier">Supplier *</label>
+            <input id="f-supplier" required maxlength="100" placeholder="Bharat Logistics" />
+          </div>
+          <div>
+            <label for="f-hub">Warehouse Hub *</label>
+            <input id="f-hub" required maxlength="100" value="Mumbai Hub" />
+          </div>
+          <div>
+            <label for="f-bin">Bin / Rack</label>
+            <input id="f-bin" maxlength="64" placeholder="A1" value="A1" />
+          </div>
+          <div>
+            <label for="f-qty">Stock Quantity *</label>
+            <input id="f-qty" type="number" min="0" required value="25" />
+          </div>
+          <div>
+            <label for="f-min">Reorder At *</label>
+            <input id="f-min" type="number" min="1" required value="10" />
+          </div>
+          <div>
+            <label for="f-order-qty">Reorder Qty *</label>
+            <input id="f-order-qty" type="number" min="1" required value="30" />
+          </div>
+          <div>
+            <label for="f-rate">Daily Sales Rate *</label>
+            <input id="f-rate" type="number" min="0.1" step="0.1" required value="2" />
+          </div>
+          <div>
+            <label for="f-cost">Unit Cost (₹) *</label>
+            <input id="f-cost" type="number" min="0" step="0.01" required value="250" />
+          </div>
+          <div>
+            <label for="f-price">MRP / Selling Price (₹) *</label>
+            <input id="f-price" type="number" min="0" step="0.01" required value="399" />
+          </div>
+          <div>
+            <label for="f-hsn">HSN Code</label>
+            <input id="f-hsn" maxlength="24" placeholder="8471" />
+          </div>
+          <div>
+            <label for="f-gst">GST Slab (%)</label>
+            <select id="f-gst">
+              <option value="0">0%</option>
+              <option value="5">5%</option>
+              <option value="12">12%</option>
+              <option value="18" selected>18%</option>
+              <option value="28">28%</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="delete-sku-btn" class="btn btn-danger btn-sm" type="button" style="margin-right: auto; display: none;" onclick="deleteEditingSku()">Delete SKU</button>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeSkuModal()">Cancel</button>
+          <button id="save-sku-submit" class="btn btn-primary btn-sm" type="submit">Save to Cloud</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Hub Modal -->
+  <div id="hub-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hub-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="hub-modal-title">Add Warehouse Hub</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeHubModal()">Close</button>
+      </div>
+      <form onsubmit="saveHubFromModal(event)">
+        <div style="display: grid; gap: 12px;">
+          <div>
+            <label for="h-name">Warehouse Name *</label>
+            <input id="h-name" required maxlength="100" placeholder="Pune Chakan Hub" />
+          </div>
+          <div>
+            <label for="h-code">Short Code</label>
+            <input id="h-code" maxlength="24" placeholder="PNQ-01" />
+          </div>
+          <div>
+            <label for="h-bins">Rack Bins (comma-separated)</label>
+            <input id="h-bins" maxlength="400" value="A1, A2, B1, C1" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeHubModal()">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Create Hub</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      onAuthStateChanged,
+      signInWithPopup,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      addDoc,
+      collection,
+      deleteDoc,
+      doc,
+      getFirestore,
+      onSnapshot,
+      serverTimestamp,
+      setDoc,
+      updateDoc
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBjoDyMX6eKHmBRSiigV96tjvFVuXMWeAQ",
+      authDomain: "gen-lang-client-0628677415.firebaseapp.com",
+      projectId: "gen-lang-client-0628677415",
+      storageBucket: "gen-lang-client-0628677415.firebasestorage.app"
+    };
+    const FIRESTORE_DB_ID = "ai-studio-android-stockpul-eecf6bc7-73ee-442c-9378-b23e705faac9";
+
+    function createDemoSkus() {
+      return [
+        { docId: "demo-1", sku: "SP-IND-101", name: "4G Smart GPS Tracker", category: "Electronics", supplier: "NavTech India", hub: "Mumbai Hub", bin: "A1", qty: 84, min: 30, orderQty: 40, leadTimeDays: 3, gst: 18, hsnCode: "8526", unitCost: 2000, sellingPrice: 2899, rate: 4, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Mumbai Hub": 84 }, warehouseBins: { "Mumbai Hub": "A1" } },
+        { docId: "demo-2", sku: "SP-IND-204", name: "Thermal Barcode Printer", category: "Hardware", supplier: "PrintFast Pvt", hub: "Delhi NCR Hub", bin: "B2", qty: 11, min: 20, orderQty: 25, leadTimeDays: 4, gst: 18, hsnCode: "8443", unitCost: 5600, sellingPrice: 7499, rate: 3.5, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Delhi NCR Hub": 11 }, warehouseBins: { "Delhi NCR Hub": "B2" } },
+        { docId: "demo-3", sku: "SP-IND-309", name: "RF Handheld Scanner Pro", category: "Hardware", supplier: "ScanGrid", hub: "Bengaluru Hub", bin: "C1", qty: 0, min: 15, orderQty: 20, leadTimeDays: 3, gst: 18, hsnCode: "8471", unitCost: 4200, sellingPrice: 5900, rate: 2, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Bengaluru Hub": 0 }, warehouseBins: { "Bengaluru Hub": "C1" } },
+        { docId: "demo-4", sku: "SP-IND-412", name: "Corrugated Shipping Roll", category: "Packaging", supplier: "PackKraft", hub: "Mumbai Hub", bin: "A2", qty: 140, min: 40, orderQty: 60, leadTimeDays: 2, gst: 12, hsnCode: "4808", unitCost: 420, sellingPrice: 650, rate: 10, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Mumbai Hub": 140 }, warehouseBins: { "Mumbai Hub": "A2" } }
+      ];
+    }
+
+    function createDemoOrders() {
+      return [
+        { docId: "po-1", itemDocId: "demo-2", itemName: "Thermal Barcode Printer", sku: "SP-IND-204", supplier: "PrintFast Pvt", orderQuantity: 25, estimatedCost: 140000, status: "PENDING", autoGenerated: true, rationale: "Stock below reorder point (11 <= 20)." },
+        { docId: "po-2", itemDocId: "demo-4", itemName: "Corrugated Shipping Roll", sku: "SP-IND-412", supplier: "PackKraft", orderQuantity: 50, estimatedCost: 21000, status: "APPROVED", autoGenerated: false, rationale: "Weekly packaging refill." }
+      ];
+    }
+
+    function createDemoHubs() {
+      return [
+        { docId: "hub-1", name: "Mumbai Hub", code: "MUM-01", binsCsv: "A1, A2, B1" },
+        { docId: "hub-2", name: "Delhi NCR Hub", code: "DEL-01", binsCsv: "B1, B2, C1" },
+        { docId: "hub-3", name: "Bengaluru Hub", code: "BLR-01", binsCsv: "C1, C2, D1" }
+      ];
+    }
+
+    let app, auth, db;
+    let firebaseReady = false;
+    try {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app, FIRESTORE_DB_ID);
+      firebaseReady = true;
+    } catch (err) {
+      console.warn("Firebase Web init fallback to demo mode:", err);
+    }
+
+    let currentUser = null;
+    let activeTab = "overview";
+    let selectedHub = "All";
+    let searchFilter = "";
+    let unsubscribes = [];
+    let liveSkus = createDemoSkus();
+    let liveOrders = createDemoOrders();
+    let liveHubs = createDemoHubs();
+
+    function applyTheme(theme) {
+      const clean = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", clean);
+      localStorage.setItem("stockpulse_theme", clean);
+      const btn = document.getElementById("theme-toggle-btn");
+      if (btn) btn.textContent = clean === "dark" ? "Light Mode" : "Dark Mode";
+    }
+
+    window.toggleTheme = function () {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    };
+
+    applyTheme(localStorage.getItem("stockpulse_theme") || "dark");
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatInr(amount) {
+      return "₹" + Math.round(amount).toLocaleString("en-IN");
+    }
+
+    function formatInrCompact(amount) {
+      if (amount >= 10000000) return "₹" + (amount / 10000000).toFixed(2) + " Cr";
+      if (amount >= 100000) return "₹" + (amount / 100000).toFixed(2) + " L";
+      return formatInr(amount);
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById("auth-error-box");
+      if (!msg) {
+        box.style.display = "none";
+        box.textContent = "";
+      } else {
+        box.style.display = "block";
+        box.innerHTML = msg;
+      }
+    }
+
+    function clearListeners() {
+      unsubscribes.forEach((fn) => { try { fn(); } catch (_) {} });
+      unsubscribes = [];
+    }
+
+    function updateAuthUi(user) {
+      const navBtn = document.getElementById("nav-google-btn");
+      const heroBtn = document.getElementById("hero-google-btn");
+      const cardBtn = document.getElementById("card-google-btn");
+      const badge = document.getElementById("mode-badge");
+      const subtitle = document.getElementById("preview-subtitle");
+      const avatar = document.getElementById("user-avatar");
+      const nameEl = document.getElementById("user-display-name");
+      const emailEl = document.getElementById("user-email-label");
+
+      if (user) {
+        navBtn.textContent = "Sign Out";
+        heroBtn.textContent = "Signed In: " + (user.displayName || "Google User") + " (Sign Out)";
+        cardBtn.textContent = "Sign Out";
+        badge.className = "live-tag";
+        badge.textContent = "Live Cloud Sync";
+        subtitle.textContent = "Editing saves live to your Android Cloud Firestore workspace";
+        nameEl.textContent = user.displayName || "Warehouse Owner";
+        emailEl.textContent = user.email || user.uid;
+        if (user.photoURL) {
+          avatar.innerHTML = `<img src="${escapeHtml(user.photoURL)}" alt="Profile" />`;
+        } else {
+          avatar.textContent = (user.displayName || user.email || "U").charAt(0).toUpperCase();
+        }
+      } else {
+        navBtn.textContent = "Sign in with Google";
+        heroBtn.textContent = "Continue with Google (Sync & Edit Live)";
+        cardBtn.textContent = "Google Sign-In";
+        badge.className = "demo-tag";
+        badge.textContent = "Demo Mode";
+        subtitle.textContent = "Sign in with Google to edit and save your live Android cloud stock";
+        nameEl.textContent = "Not signed in";
+        emailEl.textContent = "Changes stay in browser Demo Mode until Google Sign-In";
+        avatar.textContent = "G";
+      }
+    }
+
+    async function subscribeCloudWorkspace(user) {
+      if (!db || !user) return;
+      clearListeners();
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          {
+            uid: user.uid,
+            displayName: (user.displayName || "Warehouse Owner").slice(0, 120),
+            email: (user.email || "").slice(0, 160),
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.warn("User profile sync note:", err);
+      }
+
+      const handleSnapshotError = (err) => {
+        console.error("Firestore snapshot error:", err);
+        showAuthError("Cloud sync error: " + escapeHtml(err.message));
+      };
+
+      unsubscribes.push(
+        onSnapshot(
+          collection(db, "users", user.uid, "items"),
+          (snap) => {
+            liveSkus = snap.docs.map((dSnap) => {
+              const d = dSnap.data();
+              const whMap = d.warehouseQuantities || {};
+              const binMap = d.warehouseBins || {};
+              const topHub = Object.keys(whMap)[0] || "Mumbai Hub";
+              return {
+                docId: dSnap.id,
+                sku: d.sku || dSnap.id,
+                name: d.name || "Unnamed SKU",
+                category: d.category || "General",
+                supplier: d.supplier || "Supplier",
+                hub: topHub,
+                bin: binMap[topHub] || d.binLocation || "A1",
+                qty: Number(d.quantity || 0),
+                min: Math.max(1, Number(d.reorderPoint || 10)),
+                orderQty: Math.max(1, Number(d.reorderQuantity || 25)),
+                leadTimeDays: Math.max(1, Number(d.leadTimeDays || 3)),
+                gst: Number(d.gstRatePercent ?? 18),
+                hsnCode: d.hsnCode || "",
+                unitCost: Number(d.unitCost || 0),
+                sellingPrice: Number(d.sellingPrice || d.unitCost || 0),
+                rate: Math.max(0.1, Number(d.dailyUsageRate || 1)),
+                reserveQuantity: Number(d.reserveQuantity || 0),
+                batchCode: d.batchCode || "",
+                expiryDateMillis: d.expiryDateMillis ?? null,
+                autoReorderEnabled: d.autoReorderEnabled !== false,
+                warehouseQuantities: whMap,
+                warehouseBins: binMap,
+                createdAt: d.createdAt || null
+              };
+            }).sort((a, b) => a.qty - b.qty);
+            showAuthError("");
+            renderTab(activeTab);
+          },
+          handleSnapshotError
+        ),
+        onSnapshot(
+          collection(db, "users", user.uid, "orders"),
+          (snap) => {
+            liveOrders = snap.docs.map((dSnap) => {
+              const d = dSnap.data();
+              return {
+                docId: dSnap.id,
+                itemDocId: d.itemDocId || "",
+                itemName: d.itemName || d.sku || "Purchase Order",
+                sku: d.sku || "",
+                supplier: d.supplier || "Supplier",
+                orderQuantity: Number(d.orderQuantity || 1),
+                estimatedCost: Number(d.estimatedCost || 0),
+                status: d.status || "PENDING",
+                autoGenerated: Boolean(d.autoGenerated),
+                rationale: d.rationale || "",
+                createdAt: d.createdAt || null
+              };
+            });
+            renderTab(activeTab);
+          },
+          handleSnapshotError
+        ),
+        onSnapshot(
+          collection(db, "users", user.uid, "warehouses"),
+          (snap) => {
+            liveHubs = snap.docs.map((dSnap) => {
+              const d = dSnap.data();
+              return {
+                docId: dSnap.id,
+                name: d.name || dSnap.id,
+                code: d.code || "",
+                binsCsv: d.binsCsv || "A1, A2"
+              };
+            });
+            renderTab(activeTab);
+          },
+          handleSnapshotError
+        )
+      );
+    }
+
+    window.handleGoogleAuthAction = async function () {
+      showAuthError("");
+      if (!firebaseReady) {
+        showAuthError("Firebase Web SDK could not load. Please check your internet connection.");
+        return;
+      }
+      if (currentUser) {
+        await signOut(auth);
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        if (err && err.code === "auth/unauthorized-domain") {
+          const host = window.location.hostname || "this domain";
+          showAuthError(
+            `Google Login is blocked for <strong>${escapeHtml(host)}</strong> until allowed in Firebase:<br/>` +
+            `Open <strong>Firebase Console → Authentication → Settings → Authorized domains</strong> and add <code>${escapeHtml(host)}</code>.`
+          );
+        } else if (err && err.code !== "auth/popup-closed-by-user") {
+          showAuthError("Google Sign-In failed: " + escapeHtml(err.message || "Unknown error"));
+        }
+      }
+    };
+
+    window.switchTab = function (tab, btn) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderTab(tab);
+    };
+
+    window.setHub = function (hub) {
+      selectedHub = hub;
+      renderTab("hubs");
+    };
+
+    window.onSearchInput = function (val) {
+      searchFilter = val;
+      renderTab(activeTab);
+    };
+
+    window.adjustSkuQty = async function (docId, delta) {
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item) return;
+      const newQty = Math.max(0, Math.round(item.qty + delta));
+      const actualDelta = newQty - item.qty;
+      if (actualDelta === 0) return;
+
+      const nextWhMap = { ...(item.warehouseQuantities || {}) };
+      const primaryHub = item.hub || Object.keys(nextWhMap)[0] || "Mumbai Hub";
+      nextWhMap[primaryHub] = Math.max(0, (Number(nextWhMap[primaryHub] || 0) + actualDelta));
+
+      if (!currentUser || !db) {
+        item.qty = newQty;
+        item.warehouseQuantities = nextWhMap;
+        showToast(`${item.sku}: ${newQty} units (Demo)`);
+        renderTab(activeTab);
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, "users", currentUser.uid, "items", item.docId), {
+          quantity: newQty,
+          warehouseQuantities: nextWhMap,
+          updatedAt: serverTimestamp()
+        });
+        await addDoc(collection(db, "users", currentUser.uid, "movements"), {
+          itemDocId: item.docId,
+          itemName: item.name.slice(0, 140),
+          sku: item.sku.slice(0, 64),
+          type: actualDelta > 0 ? "RECEIVE" : "SALE",
+          delta: actualDelta,
+          resultingQuantity: newQty,
+          reason: "Web console quick adjust",
+          actor: (currentUser.displayName || "Web User").split(" ")[0].slice(0, 100),
+          warehouseName: primaryHub.slice(0, 100),
+          createdAt: serverTimestamp()
+        });
+        showToast(`Saved ${item.sku}: ${newQty} units`);
+      } catch (err) {
+        showToast("Save failed: " + err.message);
+      }
+    };
+
+    window.openSkuModal = function (docId = "") {
+      const existing = docId ? liveSkus.find((s) => s.docId === docId) : null;
+      document.getElementById("sku-modal-title").textContent = existing ? `Edit ${existing.sku}` : "Add Inventory SKU";
+      document.getElementById("f-doc-id").value = existing ? existing.docId : "";
+      document.getElementById("f-sku").value = existing ? existing.sku : "";
+      document.getElementById("f-name").value = existing ? existing.name : "";
+      document.getElementById("f-category").value = existing ? existing.category : "Packaging";
+      document.getElementById("f-supplier").value = existing ? existing.supplier : "";
+      document.getElementById("f-hub").value = existing ? existing.hub : (liveHubs[0]?.name || "Mumbai Hub");
+      document.getElementById("f-bin").value = existing ? existing.bin : "A1";
+      document.getElementById("f-qty").value = existing ? existing.qty : 25;
+      document.getElementById("f-min").value = existing ? existing.min : 10;
+      document.getElementById("f-order-qty").value = existing ? existing.orderQty : 30;
+      document.getElementById("f-rate").value = existing ? existing.rate : 2;
+      document.getElementById("f-cost").value = existing ? existing.unitCost : 250;
+      document.getElementById("f-price").value = existing ? existing.sellingPrice : 399;
+      document.getElementById("f-hsn").value = existing ? existing.hsnCode : "";
+      document.getElementById("f-gst").value = String(existing ? existing.gst : 18);
+      document.getElementById("delete-sku-btn").style.display = existing ? "inline-flex" : "none";
+      document.getElementById("save-sku-submit").textContent = currentUser ? "Save to Cloud" : "Save (Demo)";
+      document.getElementById("sku-modal").classList.add("open");
+    };
+
+    window.closeSkuModal = function () {
+      document.getElementById("sku-modal").classList.remove("open");
+    };
+
+    window.saveSkuFromModal = async function (ev) {
+      ev.preventDefault();
+      const docId = document.getElementById("f-doc-id").value.trim();
+      const existing = docId ? liveSkus.find((s) => s.docId === docId) : null;
+      const sku = document.getElementById("f-sku").value.trim().toUpperCase().slice(0, 64);
+      const name = document.getElementById("f-name").value.trim().slice(0, 140);
+      const category = (document.getElementById("f-category").value.trim() || "General").slice(0, 64);
+      const supplier = document.getElementById("f-supplier").value.trim().slice(0, 100);
+      const hub = (document.getElementById("f-hub").value.trim() || "Mumbai Hub").slice(0, 100);
+      const bin = (document.getElementById("f-bin").value.trim().toUpperCase() || "A1").slice(0, 64);
+      const qty = Math.max(0, Math.round(Number(document.getElementById("f-qty").value) || 0));
+      const min = Math.max(1, Math.round(Number(document.getElementById("f-min").value) || 10));
+      const orderQty = Math.max(1, Math.round(Number(document.getElementById("f-order-qty").value) || 25));
+      const rate = Math.max(0.1, Number(document.getElementById("f-rate").value) || 1);
+      const unitCost = Math.max(0, Number(document.getElementById("f-cost").value) || 0);
+      const sellingPrice = Math.max(0, Number(document.getElementById("f-price").value) || 0);
+      const hsnCode = document.getElementById("f-hsn").value.trim().toUpperCase().slice(0, 24);
+      const gst = Math.min(28, Math.max(0, Math.round(Number(document.getElementById("f-gst").value) || 0)));
+
+      if (!sku || !name || !supplier) return;
+
+      const whMap = existing ? { ...(existing.warehouseQuantities || {}) } : {};
+      whMap[hub] = qty;
+      const binMap = existing ? { ...(existing.warehouseBins || {}) } : {};
+      if (bin) binMap[hub] = bin;
+
+      if (!currentUser || !db) {
+        const demoObj = {
+          docId: docId || ("demo-" + Date.now()),
+          sku, name, category, supplier, hub, bin, qty, min, orderQty,
+          leadTimeDays: existing?.leadTimeDays || 3, gst, hsnCode, unitCost,
+          sellingPrice, rate, reserveQuantity: 0, batchCode: "", expiryDateMillis: null,
+          autoReorderEnabled: true, warehouseQuantities: whMap, warehouseBins: binMap
+        };
+        if (existing) Object.assign(existing, demoObj);
+        else liveSkus.unshift(demoObj);
+        closeSkuModal();
+        showToast(`Saved ${sku} in Demo Mode`);
+        renderTab(activeTab);
+        return;
+      }
+
+      const commonFields = {
+        sku,
+        name,
+        category,
+        supplier,
+        quantity: qty,
+        reorderPoint: min,
+        reorderQuantity: orderQty,
+        dailyUsageRate: rate,
+        leadTimeDays: existing ? Math.max(1, Math.round(existing.leadTimeDays)) : 3,
+        unitCost,
+        sellingPrice,
+        reserveQuantity: existing ? Math.max(0, Math.round(existing.reserveQuantity)) : 0,
+        batchCode: existing ? (existing.batchCode || "") : "",
+        expiryDateMillis: existing ? (existing.expiryDateMillis ?? null) : null,
+        binLocation: bin,
+        warehouseQuantities: whMap,
+        warehouseBins: binMap,
+        autoReorderEnabled: existing ? Boolean(existing.autoReorderEnabled) : true,
+        hsnCode,
+        gstRatePercent: gst,
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        if (existing && docId) {
+          await updateDoc(doc(db, "users", currentUser.uid, "items", docId), commonFields);
+        } else {
+          const targetId = sku.replace(/[^A-Z0-9_-]/g, "_");
+          await setDoc(doc(db, "users", currentUser.uid, "items", targetId), {
+            ...commonFields,
+            createdAt: serverTimestamp()
+          });
+        }
+        closeSkuModal();
+        showToast(`Saved ${sku} to Cloud Firestore`);
+      } catch (err) {
+        showToast("Cloud save failed: " + err.message);
+      }
+    };
+
+    window.deleteEditingSku = async function () {
+      const docId = document.getElementById("f-doc-id").value.trim();
+      if (!docId) return;
+      if (!currentUser || !db) {
+        liveSkus = liveSkus.filter((s) => s.docId !== docId);
+        closeSkuModal();
+        showToast("Removed SKU (Demo Mode)");
+        renderTab(activeTab);
+        return;
+      }
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "items", docId));
+        closeSkuModal();
+        showToast("Deleted SKU from Cloud Firestore");
+      } catch (err) {
+        showToast("Delete failed: " + err.message);
+      }
+    };
+
+    window.openHubModal = function () {
+      document.getElementById("h-name").value = "";
+      document.getElementById("h-code").value = "";
+      document.getElementById("h-bins").value = "A1, A2, B1";
+      document.getElementById("hub-modal").classList.add("open");
+    };
+
+    window.closeHubModal = function () {
+      document.getElementById("hub-modal").classList.remove("open");
+    };
+
+    window.saveHubFromModal = async function (ev) {
+      ev.preventDefault();
+      const name = document.getElementById("h-name").value.trim().slice(0, 100);
+      const code = document.getElementById("h-code").value.trim().toUpperCase().slice(0, 24);
+      const binsCsv = document.getElementById("h-bins").value.trim().slice(0, 400);
+      if (!name) return;
+
+      if (!currentUser || !db) {
+        liveHubs.push({ docId: "hub-" + Date.now(), name, code, binsCsv });
+        closeHubModal();
+        showToast(`Added hub ${name} (Demo)`);
+        renderTab("hubs");
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, "users", currentUser.uid, "warehouses"), {
+          name,
+          code,
+          binsCsv,
+          primaryLocation: liveHubs.length === 0,
+          createdAt: serverTimestamp()
+        });
+        closeHubModal();
+        showToast(`Saved hub ${name} to Cloud`);
+      } catch (err) {
+        showToast("Could not add hub: " + err.message);
+      }
+    };
+
+    window.createQuickPo = async function (docId) {
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item) return;
+      const qty = Math.max(1, item.orderQty || 20);
+      const cost = Math.round(qty * item.unitCost * (1 + item.gst / 100));
+
+      if (!currentUser || !db) {
+        liveOrders.unshift({
+          docId: "po-" + Date.now(),
+          itemDocId: item.docId,
+          itemName: item.name,
+          sku: item.sku,
+          supplier: item.supplier,
+          orderQuantity: qty,
+          estimatedCost: cost,
+          status: "PENDING",
+          autoGenerated: false,
+          rationale: "Created from Web Console"
+        });
+        showToast(`Queued PO for ${qty}x ${item.sku} (Demo)`);
+        renderTab("gst");
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, "users", currentUser.uid, "orders"), {
+          itemDocId: item.docId,
+          itemName: item.name.slice(0, 140),
+          sku: item.sku.slice(0, 64),
+          supplier: item.supplier.slice(0, 100),
+          orderQuantity: qty,
+          estimatedCost: cost,
+          status: "PENDING",
+          autoGenerated: false,
+          rationale: "Requested from StockPulse Web Console",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        showToast(`Created PO for ${qty}x ${item.sku}`);
+        switchTab("gst", document.querySelectorAll(".tab-btn")[2]);
+      } catch (err) {
+        showToast("PO creation failed: " + err.message);
+      }
+    };
+
+    window.advanceOrderStatus = async function (orderDocId, nextStatus) {
+      const order = liveOrders.find((o) => o.docId === orderDocId);
+      if (!order) return;
+
+      if (!currentUser || !db) {
+        order.status = nextStatus;
+        if (nextStatus === "RECEIVED") {
+          const item = liveSkus.find((s) => s.docId === order.itemDocId || s.sku === order.sku);
+          if (item) item.qty += order.orderQuantity;
+        }
+        showToast(`Order marked ${nextStatus} (Demo)`);
+        renderTab("gst");
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, "users", currentUser.uid, "orders", order.docId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp()
+        });
+        if (nextStatus === "RECEIVED") {
+          const item = liveSkus.find((s) => s.docId === order.itemDocId || s.sku === order.sku);
+          if (item) await adjustSkuQty(item.docId, order.orderQuantity);
+        }
+        showToast(`Purchase order marked ${nextStatus}`);
+      } catch (err) {
+        showToast("Order update failed: " + err.message);
+      }
+    };
+
+    function renderSkuRow(s) {
+      const badge = s.qty === 0
+        ? '<span class="status-badge status-crit">Out</span>'
+        : s.qty <= s.min
+          ? '<span class="status-badge status-warn">Low</span>'
+          : '<span class="status-badge status-ok">Healthy</span>';
+      return `
+        <div class="sku-row">
+          <div class="sku-info">
+            <strong>${escapeHtml(s.name)} ${badge}</strong>
+            <span>${escapeHtml(s.sku)} · ${escapeHtml(s.hub)} · <b>${s.qty} u</b> · ${s.gst}% GST</span>
+          </div>
+          <div class="sku-actions">
+            <button class="qty-pill-btn" type="button" title="Decrease stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', -1)">-</button>
+            <button class="qty-pill-btn" type="button" title="Increase stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', 1)">+</button>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="openSkuModal('${escapeHtml(s.docId)}')">Edit</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTab(tab) {
+      const el = document.getElementById("tab-content");
+      const totalValue = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost, 0);
+      const lowCount = liveSkus.filter((s) => s.qty <= s.min).length;
+      const healthyCount = Math.max(0, liveSkus.length - lowCount);
+      const openPos = liveOrders.filter((o) => o.status === "PENDING" || o.status === "APPROVED" || o.status === "SENT").length;
+      const q = searchFilter.trim().toLowerCase();
+
+      if (tab === "overview") {
+        const filtered = q
+          ? liveSkus.filter((s) =>
+              s.name.toLowerCase().includes(q) ||
+              s.sku.toLowerCase().includes(q) ||
+              s.hub.toLowerCase().includes(q)
+            )
+          : liveSkus;
+        const listHtml = filtered.length
+          ? filtered.map(renderSkuRow).join("")
+          : `<div class="sku-row"><div class="sku-info"><strong>No matching SKUs</strong><span>Click "+ Add SKU" to create your first inventory item.</span></div></div>`;
+        el.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi emerald"><small>Total Value</small><strong>${formatInrCompact(totalValue)}</strong></div>
+            <div class="kpi orange"><small>Low / Out Alerts</small><strong>${lowCount} SKUs</strong></div>
+            <div class="kpi amber"><small>Well Stocked</small><strong>${healthyCount} / ${liveSkus.length}</strong></div>
+            <div class="kpi teal"><small>Open Orders</small><strong>${openPos} POs</strong></div>
+          </div>
+          <div class="console-toolbar">
+            <input class="console-search" type="search" value="${escapeHtml(searchFilter)}" placeholder="Search SKU, name, or hub..." oninput="onSearchInput(this.value)" />
+            <button class="btn btn-primary btn-sm" type="button" onclick="openSkuModal()">+ Add SKU</button>
+          </div>
+          <div class="sku-list">${listHtml}</div>
+        `;
+      } else if (tab === "hubs") {
+        const hubNames = new Set(liveHubs.map((h) => h.name));
+        liveSkus.forEach((s) => { if (s.hub) hubNames.add(s.hub); });
+        const hubs = ["All", ...Array.from(hubNames)];
+        const filtered = selectedHub === "All" ? liveSkus : liveSkus.filter((s) => s.hub === selectedHub);
+        const listHtml = filtered.length
+          ? filtered.map(renderSkuRow).join("")
+          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs in ${escapeHtml(selectedHub)}</strong><span>Add or edit an SKU to assign stock to this hub.</span></div></div>`;
+        el.innerHTML = `
+          <div class="console-toolbar">
+            <div class="hub-chips" style="margin-bottom: 0; flex: 1;">
+              ${hubs.map((h) => `<button class="chip ${selectedHub === h ? "active" : ""}" onclick="setHub('${escapeHtml(h)}')">${escapeHtml(h)}</button>`).join("")}
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" onclick="openHubModal()">+ Hub</button>
+          </div>
+          <div class="sku-list">${listHtml}</div>
+        `;
+      } else if (tab === "gst") {
+        const listHtml = liveOrders.length
+          ? liveOrders.map((o) => {
+              const nextBtn = o.status === "PENDING"
+                ? `<button class="btn btn-secondary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'APPROVED')">Approve</button>`
+                : (o.status === "APPROVED" || o.status === "SENT")
+                  ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'RECEIVED')">Receive</button>`
+                  : "";
+              return `
+                <div class="sku-row">
+                  <div class="sku-info">
+                    <strong>${escapeHtml(o.itemName)} · ${escapeHtml(o.supplier)}</strong>
+                    <span>Qty ${o.orderQuantity} · ${formatInr(o.estimatedCost)} · <b>${escapeHtml(o.status)}</b></span>
+                  </div>
+                  <div class="sku-actions">
+                    <span class="status-badge ${o.estimatedCost >= 50000 ? "status-warn" : "status-ok"}">
+                      ${o.estimatedCost >= 50000 ? "e-Way Bill Req." : "Under ₹50k"}
+                    </span>
+                    ${nextBtn}
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="sku-row"><div class="sku-info"><strong>No purchase orders yet</strong><span>Queue a quick PO from the Runway Math tab or Android app.</span></div></div>`;
+        el.innerHTML = `<div class="sku-list">${listHtml}</div>`;
+      } else {
+        const risky = liveSkus
+          .map((s) => ({ ...s, daysLeft: s.rate > 0 ? Math.floor(s.qty / s.rate) : 99 }))
+          .sort((a, b) => a.daysLeft - b.daysLeft);
+        const listHtml = risky.length
+          ? risky.map((s) => `
+              <div class="sku-row">
+                <div class="sku-info">
+                  <strong>${escapeHtml(s.name)}</strong>
+                  <span>${s.qty} left · ~${s.daysLeft}d runway (${s.rate}/day)</span>
+                </div>
+                <div class="sku-actions">
+                  <span class="status-badge ${s.qty === 0 || s.daysLeft <= 3 ? "status-crit" : s.daysLeft <= 7 ? "status-warn" : "status-ok"}">
+                    ${s.qty === 0 ? "Out" : s.daysLeft <= 7 ? "Reorder Soon" : "Covered"}
+                  </span>
+                  <button class="btn btn-secondary btn-sm" type="button" onclick="createQuickPo('${escapeHtml(s.docId)}')">+ Order</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs yet</strong><span>Add SKUs first to see deterministic runway alerts.</span></div></div>`;
+        el.innerHTML = `<div class="sku-list">${listHtml}</div>`;
+      }
+    }
+
+    window.updateCalc = function () {
+      const qty = Math.max(0, Number(document.getElementById("calc-qty").value) || 0);
+      const rate = Math.max(0.1, Number(document.getElementById("calc-rate").value) || 0.1);
+      const orderQty = Math.max(1, Number(document.getElementById("calc-order").value) || 1);
+      const price = Math.max(0, Number(document.getElementById("calc-price").value) || 0);
+      const gst = Number(document.getElementById("calc-gst").value) || 0;
+
+      const runwayDays = (qty / rate).toFixed(1);
+      const subtotal = orderQty * price;
+      const gstAmount = subtotal * (gst / 100);
+      const grandTotal = subtotal + gstAmount;
+      const ewayRequired = grandTotal >= 50000;
+
+      document.getElementById("calc-output").innerHTML = `
+        <div class="calc-line"><span>Estimated Stock Runway</span><strong style="color: var(--mint);">${runwayDays} days</strong></div>
+        <div class="calc-line"><span>PO Subtotal</span><strong>${formatInr(subtotal)}</strong></div>
+        <div class="calc-line"><span>GST Input Credit (${gst}%)</span><strong>${formatInr(gstAmount)}</strong></div>
+        <div class="calc-line" style="font-size: 1.05rem;"><span>Total PO Value</span><strong style="color: var(--amber-bright);">${formatInr(grandTotal)}</strong></div>
+        <div class="eway-banner" style="background: ${ewayRequired ? "var(--status-warn-bg)" : "var(--status-ok-bg)"}; color: ${ewayRequired ? "var(--status-warn-fg)" : "var(--status-ok-fg)"}; border: 1px solid ${ewayRequired ? "rgba(249,115,22,0.4)" : "rgba(34,197,94,0.35)"};">
+          ${ewayRequired ? "⚠ ₹50,000+ GST e-Way Bill Required before dispatch" : "✓ Under ₹50,000 GST e-Way Bill limit"}
+        </div>
+      `;
+    };
+
+    if (firebaseReady) {
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        updateAuthUi(user);
+        if (user) {
+          subscribeCloudWorkspace(user);
+        } else {
+          clearListeners();
+          liveSkus = createDemoSkus();
+          liveOrders = createDemoOrders();
+          liveHubs = createDemoHubs();
+          selectedHub = "All";
+          renderTab(activeTab);
+        }
+      });
+    }
+
+    renderTab("overview");
+    updateCalc();
+  </script>
+</body>
+</html>

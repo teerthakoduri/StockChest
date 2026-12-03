@@ -2,37 +2,37 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// StockPulse AI — Futuristic Midnight Cyber-Logistics Palette
-val ObsidianVoid = Color(0xFF060A14)
-val ObsidianSurface = Color(0xFF0E1629)
-val ObsidianSurfaceElevated = Color(0xFF15203B)
-val ObsidianOutline = Color(0xFF263659)
+// StockPulse AI — Fresh Carbon Graphite, Mint Emerald & Warm Amber Palette
+val ObsidianVoid = Color(0xFF090D0C)
+val ObsidianSurface = Color(0xFF121917)
+val ObsidianSurfaceElevated = Color(0xFF192421)
+val ObsidianOutline = Color(0xFF2A3B35)
 
-val NeonCyan = Color(0xFF00E5FF)
-val CobaltPrimary = Color(0xFF3B82F6)
-val CobaltBright = Color(0xFF60A5FA)
-val CobaltContainerLight = Color(0xFFEEF2FF)
-val CobaltContainerDark = Color(0xFF172554)
+val NeonCyan = Color(0xFF2EE6A6)
+val CobaltPrimary = Color(0xFF14B8A6)
+val CobaltBright = Color(0xFF5EEAD4)
+val CobaltContainerLight = Color(0xFFE6FFFA)
+val CobaltContainerDark = Color(0xFF0F2E2A)
 
-val OrangeSecondary = Color(0xFFFF7A1A)
-val OrangeBright = Color(0xFFFFA94D)
+val OrangeSecondary = Color(0xFFF97316)
+val OrangeBright = Color(0xFFFB923C)
 val OrangeContainerLight = Color(0xFFFFEDD5)
-val OrangeContainerDark = Color(0xFF5A250A)
+val OrangeContainerDark = Color(0xFF4A1F0A)
 
-val PurpleTertiary = Color(0xFF8B5CF6)
-val PurpleBright = Color(0xFFA78BFA)
-val CyanAccent = Color(0xFF06B6D4)
+val PurpleTertiary = Color(0xFFF59E0B)
+val PurpleBright = Color(0xFFFBBF24)
+val CyanAccent = Color(0xFF10B981)
 
-val BgLight = Color(0xFFF3F6FF)
+val BgLight = Color(0xFFF4FBF8)
 val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceVariantLight = Color(0xFFE6ECF9)
-val InkDark = Color(0xFF0B132B)
-val MutedLight = Color(0xFF526082)
+val SurfaceVariantLight = Color(0xFFE2F1EB)
+val InkDark = Color(0xFF0D1B17)
+val MutedLight = Color(0xFF4C635B)
 
 val BgDark = ObsidianVoid
 val SurfaceDark = ObsidianSurface
 val SurfaceVariantDark = ObsidianSurfaceElevated
 
-val StatusHealthy = Color(0xFF10B981)
+val StatusHealthy = Color(0xFF22C55E)
 val StatusWarning = Color(0xFFF59E0B)
-val StatusCritical = Color(0xFFF43F5E)
+val StatusCritical = Color(0xFFEF4444)

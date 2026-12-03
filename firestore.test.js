@@ -177,6 +177,10 @@ test("allows owner CRUD across items, warehouses, movements, orders, batches, ve
       createdAt: serverTimestamp(),
     })
   );
+
+  const bobDb = testEnv.authenticatedContext("bob").firestore(DB_ID);
+  await assertFails(deleteDoc(doc(bobDb, "users/alice")));
+  await assertSucceeds(deleteDoc(doc(aliceDb, "users/alice")));
 });
 
 test("rejects negative quantity, invalid order status, and client-forged future timestamps", async () => {

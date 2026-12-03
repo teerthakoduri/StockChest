@@ -217,7 +217,7 @@ fun WarehousesHubScreen(
                 Text(
                   text = "${uiState.warehouses.size} hubs · $totalBins rack bins · $distributedUnits allocated units",
                   style = MaterialTheme.typography.bodySmall,
-                  color = Color(0xFFCBD5E1),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -250,7 +250,11 @@ fun WarehousesHubScreen(
           Button(
             onClick = { showAddHubForm = !showAddHubForm },
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = ObsidianVoid),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
             modifier = Modifier.weight(1f).testTag("toggle_add_hub_button"),
           ) {
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -276,11 +280,11 @@ fun WarehousesHubScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.35f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Apartment, contentDescription = null, tint = NeonCyan)
+                Icon(Icons.Filled.Apartment, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Register Warehouse Facility", style = MaterialTheme.typography.titleMedium)
               }
               LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -371,7 +375,7 @@ fun WarehousesHubScreen(
                     )
                   }
                 }
-                Text("Source Hub:", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                Text("Source Hub:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                   items(uiState.warehouses, key = { "from_${it.id}" }) { wh ->
                     FilterChip(
@@ -451,7 +455,7 @@ fun WarehousesHubScreen(
           Text(
             text = "Tap hub to inspect SKUs",
             style = MaterialTheme.typography.labelSmall,
-            color = NeonCyan,
+            color = MaterialTheme.colorScheme.primary,
           )
         }
       }
@@ -501,10 +505,11 @@ fun WarehousesHubScreen(
           val bins = wh.parsedBins()
           val isExpanded = expandedWarehouseId == wh.id
 
+          val primary = MaterialTheme.colorScheme.primary
           Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, if (isExpanded) NeonCyan.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            border = BorderStroke(1.dp, if (isExpanded) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
             modifier =
               Modifier
                 .fillMaxWidth()
@@ -531,11 +536,11 @@ fun WarehousesHubScreen(
                       overflow = TextOverflow.Ellipsis,
                     )
                     if (wh.code.isNotBlank()) {
-                      Surface(shape = RoundedCornerShape(6.dp), color = NeonCyan.copy(alpha = 0.16f)) {
+                      Surface(shape = RoundedCornerShape(6.dp), color = primary.copy(alpha = 0.14f)) {
                         Text(
                           text = wh.code,
                           style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                          color = NeonCyan,
+                          color = primary,
                           modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                           maxLines = 1,
                         )
@@ -564,7 +569,7 @@ fun WarehousesHubScreen(
                   Icon(
                     imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                     contentDescription = if (isExpanded) "Collapse hub" else "Expand hub",
-                    tint = NeonCyan,
+                    tint = primary,
                   )
                 }
               }
@@ -576,7 +581,7 @@ fun WarehousesHubScreen(
                     .fillMaxWidth()
                     .height(7.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(ObsidianSurfaceElevated)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
               ) {
                 Box(
                   modifier =
@@ -584,7 +589,7 @@ fun WarehousesHubScreen(
                       .fillMaxWidth(share.coerceAtLeast(if (unitCount > 0) 0.04f else 0f))
                       .height(7.dp)
                       .clip(RoundedCornerShape(4.dp))
-                      .background(Brush.horizontalGradient(listOf(CobaltBright, NeonCyan)))
+                      .background(Brush.horizontalGradient(listOf(CobaltBright, primary)))
                 )
               }
 
@@ -593,13 +598,13 @@ fun WarehousesHubScreen(
                   items(bins) { bin ->
                     Surface(
                       shape = RoundedCornerShape(7.dp),
-                      color = CobaltBright.copy(alpha = 0.14f),
+                      color = primary.copy(alpha = 0.12f),
                     ) {
                       Text(
                         text = "Bin $bin",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = CobaltBright,
+                        color = primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         maxLines = 1,
                       )
@@ -645,7 +650,7 @@ fun WarehousesHubScreen(
                           Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(ObsidianSurfaceElevated)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -668,7 +673,7 @@ fun WarehousesHubScreen(
                           text = "$qty u",
                           style = MaterialTheme.typography.titleSmall,
                           fontWeight = FontWeight.Bold,
-                          color = NeonCyan,
+                          color = primary,
                         )
                       }
                     }
@@ -801,7 +806,7 @@ fun WarehousesHubScreen(
                   }
                 Surface(
                   shape = RoundedCornerShape(10.dp),
-                  color = ObsidianSurfaceElevated,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Row(
@@ -888,7 +893,7 @@ fun WarehousesHubScreen(
                 val hasOpenPo = item.id in openOrderItemIds
                 Surface(
                   shape = RoundedCornerShape(10.dp),
-                  color = ObsidianSurfaceElevated,
+                  color = MaterialTheme.colorScheme.surfaceVariant,
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Row(

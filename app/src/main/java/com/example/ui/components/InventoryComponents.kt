@@ -1,10 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -31,6 +36,8 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -74,9 +81,10 @@ import com.example.data.local.StockHealth
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalToggleDarkTheme
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.ObsidianSurfaceElevated
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.OrangeBright
 import com.example.ui.theme.OrangeSecondary
@@ -97,6 +105,9 @@ fun UserIdentityBanner(
   onSignOut: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isDarkTheme = LocalIsDarkTheme.current
+  val onToggleTheme = LocalToggleDarkTheme.current
+  val primary = MaterialTheme.colorScheme.primary
   val shortUid = remember(userId) {
     if (userId.length > 10) "${userId.take(6)}...${userId.takeLast(4)}" else userId
   }
@@ -105,19 +116,19 @@ fun UserIdentityBanner(
     onClick = onOpenProfile,
     modifier = modifier.fillMaxWidth().testTag("user_identity_banner"),
     shape = RoundedCornerShape(16.dp),
-    color = ObsidianSurface,
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.28f)),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, primary.copy(alpha = 0.28f)),
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Box(contentAlignment = Alignment.BottomEnd) {
         Icon(
           imageVector = Icons.Filled.AccountCircle,
           contentDescription = "Account Profile",
-          tint = NeonCyan,
+          tint = primary,
           modifier = Modifier.size(32.dp),
         )
         PulsingTelemetryDot(color = StatusHealthy, size = 7.dp)
@@ -137,13 +148,13 @@ fun UserIdentityBanner(
         ) {
           Surface(
             shape = RoundedCornerShape(6.dp),
-            color = NeonCyan.copy(alpha = 0.14f),
+            color = primary.copy(alpha = 0.14f),
           ) {
             Text(
               text = "UID: $shortUid",
               style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
               fontWeight = FontWeight.Bold,
-              color = NeonCyan,
+              color = primary,
               modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
               maxLines = 1,
             )
@@ -157,6 +168,18 @@ fun UserIdentityBanner(
               overflow = TextOverflow.Ellipsis,
             )
           }
+        }
+      }
+      if (onToggleTheme != null) {
+        IconButton(
+          onClick = onToggleTheme,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("banner_theme_toggle_button"),
+        ) {
+          Icon(
+            imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+            contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode",
+            tint = primary,
+          )
         }
       }
       IconButton(
@@ -209,7 +232,7 @@ fun GradientKpiGrid(
         label = "Stock Value",
         value = IndiaFormat.formatInrCompact(animValue.toDouble()),
         subtitle = "$totalItemCount active SKUs",
-        gradient = listOf(Color(0xFF0E2954), CobaltPrimary),
+        gradient = listOf(Color(0xFF0E3B30), CobaltPrimary),
         accent = NeonCyan,
         modifier = Modifier.weight(1f),
       )
@@ -217,7 +240,7 @@ fun GradientKpiGrid(
         label = "Low / Out Alerts",
         value = animLow.toString(),
         subtitle = "Need reorder check",
-        gradient = listOf(Color(0xFF4A1811), OrangeSecondary),
+        gradient = listOf(Color(0xFF4A1E0E), OrangeSecondary),
         accent = OrangeBright,
         modifier = Modifier.weight(1f),
       )
@@ -227,7 +250,7 @@ fun GradientKpiGrid(
         label = "Well Stocked",
         value = "$animHealthy / $totalItemCount",
         subtitle = "Above reorder level",
-        gradient = listOf(Color(0xFF281654), PurpleTertiary),
+        gradient = listOf(Color(0xFF3E2908), PurpleTertiary),
         accent = PurpleBright,
         modifier = Modifier.weight(1f),
       )
@@ -235,8 +258,8 @@ fun GradientKpiGrid(
         label = "Open Orders",
         value = animOpen.toString(),
         subtitle = "Pending / Sent POs",
-        gradient = listOf(Color(0xFF0A3B42), CyanAccent),
-        accent = Color(0xFF34D6B0),
+        gradient = listOf(Color(0xFF0D382B), CyanAccent),
+        accent = Color(0xFF6EE7B7),
         modifier = Modifier.weight(1f),
       )
     }
@@ -252,53 +275,66 @@ private fun GradientKpiCard(
   accent: Color,
   modifier: Modifier = Modifier,
 ) {
-  Surface(
+  var visible by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) { visible = true }
+
+  AnimatedVisibility(
+    visible = visible,
+    enter =
+      fadeIn(tween(240)) +
+        slideInVertically(
+          animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+        ) { it / 6 },
     modifier = modifier,
-    shape = RoundedCornerShape(18.dp),
-    color = ObsidianSurface,
-    border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
   ) {
-    Box(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .background(Brush.linearGradient(gradient))
-          .padding(14.dp)
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(18.dp),
+      color = ObsidianSurface,
+      border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
     ) {
       Box(
         modifier =
           Modifier
-            .size(64.dp)
-            .align(Alignment.TopEnd)
-            .offset(x = 20.dp, y = (-20).dp)
-            .clip(CircleShape)
-            .background(accent.copy(alpha = 0.18f))
-      )
-      Column {
-        Text(
-          text = label,
-          style = MaterialTheme.typography.labelMedium,
-          color = Color.White.copy(alpha = 0.9f),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
+            .fillMaxWidth()
+            .background(Brush.linearGradient(gradient))
+            .padding(14.dp)
+      ) {
+        Box(
+          modifier =
+            Modifier
+              .size(64.dp)
+              .align(Alignment.TopEnd)
+              .offset(x = 20.dp, y = (-20).dp)
+              .clip(CircleShape)
+              .background(accent.copy(alpha = 0.18f))
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-          text = value,
-          style = MaterialTheme.typography.headlineSmall,
-          fontWeight = FontWeight.ExtraBold,
-          color = Color.White,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-          text = subtitle,
-          style = MaterialTheme.typography.labelSmall,
-          color = accent.copy(alpha = 0.95f),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        Column {
+          Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.9f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Spacer(Modifier.height(4.dp))
+          Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Spacer(Modifier.height(2.dp))
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = accent.copy(alpha = 0.95f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
     }
   }
@@ -313,8 +349,8 @@ fun LiveBulletinBar(
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = RoundedCornerShape(14.dp),
-    color = ObsidianSurface,
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.30f)),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Row(
@@ -442,7 +478,7 @@ fun StockHealthDonutCard(
               text = if (total == 0) "--" else "$healthyPct%",
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.ExtraBold,
-              color = NeonCyan,
+              color = MaterialTheme.colorScheme.primary,
             )
             Text(
               text = if (total == 0) "no SKUs" else "healthy",
@@ -508,7 +544,7 @@ fun WarehouseZoneGrid(
             Modifier
               .fillMaxSize()
               .background(
-                Brush.verticalGradient(listOf(ObsidianVoid.copy(alpha = 0.35f), ObsidianSurface))
+                Brush.verticalGradient(listOf(ObsidianVoid.copy(alpha = 0.35f), ObsidianVoid.copy(alpha = 0.90f)))
               )
               .padding(horizontal = 16.dp, vertical = 12.dp),
           contentAlignment = Alignment.BottomStart,
@@ -612,10 +648,10 @@ fun WarehouseZoneGrid(
               modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(10.dp),
               color =
-                if (busy) NeonCyan.copy(alpha = 0.14f)
+                if (busy) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                 else MaterialTheme.colorScheme.surfaceVariant,
               border =
-                if (busy) BorderStroke(1.dp, NeonCyan.copy(alpha = 0.6f)) else null,
+                if (busy) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else null,
             ) {
               Column(
                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -625,7 +661,7 @@ fun WarehouseZoneGrid(
                   text = dockName,
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.Bold,
-                  color = if (busy) NeonCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = if (busy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                 )
                 Text(
@@ -688,7 +724,7 @@ fun InventoryItemCard(
             Modifier
               .size(52.dp)
               .clip(RoundedCornerShape(12.dp))
-              .background(ObsidianSurfaceElevated),
+              .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Column(modifier = Modifier.weight(1f)) {
           Row(
@@ -697,12 +733,12 @@ fun InventoryItemCard(
           ) {
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = ObsidianSurfaceElevated,
+              color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
               Text(
                 text = item.sku,
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = NeonCyan,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
               )
@@ -719,7 +755,7 @@ fun InventoryItemCard(
               Icon(
                 imageVector = Icons.Filled.Bolt,
                 contentDescription = "Auto-reorder enabled",
-                tint = NeonCyan,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(14.dp),
               )
             }
@@ -783,13 +819,13 @@ fun InventoryItemCard(
           if (item.warehouseQuantities.isEmpty()) {
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = CobaltPrimary.copy(alpha = 0.16f),
+              color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
             ) {
               Text(
                 text = "Bin ${item.binLocation}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = CobaltBright,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 maxLines = 1,
               )
@@ -802,13 +838,13 @@ fun InventoryItemCard(
                 else "$wh: $qty"
               Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = CobaltPrimary.copy(alpha = 0.16f),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
               ) {
                 Text(
                   text = label,
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.SemiBold,
-                  color = CobaltBright,
+                  color = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                   maxLines = 1,
                 )
@@ -877,7 +913,7 @@ fun InventoryItemCard(
           Text(
             text = "MRP ${IndiaFormat.formatInr(item.sellingPrice)} · GST ${item.gstRatePercent}% · ${item.marginPercent}% margin",
             style = MaterialTheme.typography.labelSmall,
-            color = NeonCyan,
+            color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -905,8 +941,8 @@ fun InventoryItemCard(
             modifier = Modifier.minimumInteractiveComponentSize().testTag("inc_${item.sku}"),
             colors =
               IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = NeonCyan.copy(alpha = 0.2f),
-                contentColor = NeonCyan,
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                contentColor = MaterialTheme.colorScheme.primary,
               ),
           ) {
             Icon(
@@ -926,7 +962,7 @@ fun DemandTrajectoryChart(
   modifier: Modifier = Modifier,
 ) {
   if (series.isEmpty()) return
-  val primary = NeonCyan
+  val primary = MaterialTheme.colorScheme.primary
   val secondary = OrangeBright
   val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
   val labels = listOf("D1", "D2", "D3", "D4", "D5", "D6", "D7")
@@ -943,7 +979,7 @@ fun DemandTrajectoryChart(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.28f)),
+    border = BorderStroke(1.dp, primary.copy(alpha = 0.28f)),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
       Row(
@@ -1067,7 +1103,7 @@ fun WarehouseHeroIllustration(
             .height(98.dp)
             .background(
               Brush.linearGradient(
-                listOf(Color(0xFF060B18), Color(0xFF132A5E), Color(0xFF0A4B61))
+                listOf(Color(0xFF070C0B), Color(0xFF0F2E26), Color(0xFF124E42))
               )
             )
       ) {
@@ -1076,7 +1112,7 @@ fun WarehouseHeroIllustration(
         val groundY = h * 0.80f
 
         drawRect(
-          color = Color(0xFF060A14),
+          color = Color(0xFF070B0A),
           topLeft = Offset(0f, groundY),
           size = Size(w, h - groundY),
         )
@@ -1095,7 +1131,7 @@ fun WarehouseHeroIllustration(
         val bWidth = w * 0.52f
         val bTop = h * 0.22f
         drawRoundRect(
-          color = Color(0xFF15203B),
+          color = Color(0xFF152823),
           topLeft = Offset(bLeft, bTop),
           size = Size(bWidth, groundY - bTop),
           cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
@@ -1111,7 +1147,7 @@ fun WarehouseHeroIllustration(
           val bx = bLeft + bWidth * (0.08f + idx * 0.30f)
           val by = groundY - bayH
           drawRoundRect(
-            color = if (idx < todayVehicleCount) NeonCyan.copy(alpha = 0.35f) else Color(0xFF243354),
+            color = if (idx < todayVehicleCount) NeonCyan.copy(alpha = 0.35f) else Color(0xFF213D36),
             topLeft = Offset(bx, by),
             size = Size(bayW, bayH),
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
@@ -1135,7 +1171,7 @@ fun WarehouseHeroIllustration(
         val cargoH = h * 0.32f
         val cargoTop = groundY - cargoH - 8.dp.toPx()
         drawRoundRect(
-          color = Color(0xFFE2E8F0),
+          color = Color(0xFFE6F4F0),
           topLeft = Offset(truckX, cargoTop),
           size = Size(cargoW, cargoH),
           cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -1156,15 +1192,15 @@ fun WarehouseHeroIllustration(
           cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
         )
         drawRoundRect(
-          color = Color(0xFFBAE6FD),
+          color = Color(0xFFA7F3D0),
           topLeft = Offset(cabX + cabW * 0.35f, cabTop + 4.dp.toPx()),
           size = Size(cabW * 0.52f, cabH * 0.38f),
           cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
         )
         val wheelR = 6.dp.toPx()
         listOf(truckX + cargoW * 0.25f, truckX + cargoW * 0.8f, cabX + cabW * 0.55f).forEach { wx ->
-          drawCircle(color = Color(0xFF020617), radius = wheelR, center = Offset(wx, groundY - 4.dp.toPx()))
-          drawCircle(color = Color(0xFF94A3B8), radius = wheelR * 0.45f, center = Offset(wx, groundY - 4.dp.toPx()))
+          drawCircle(color = Color(0xFF090D0C), radius = wheelR, center = Offset(wx, groundY - 4.dp.toPx()))
+          drawCircle(color = Color(0xFF8FB5A8), radius = wheelR * 0.45f, center = Offset(wx, groundY - 4.dp.toPx()))
         }
       }
       Row(
@@ -1185,7 +1221,7 @@ fun WarehouseHeroIllustration(
           text = "$todayVehicleCount arrival(s) today",
           style = MaterialTheme.typography.labelSmall,
           fontWeight = FontWeight.SemiBold,
-          color = NeonCyan,
+          color = MaterialTheme.colorScheme.primary,
           maxLines = 1,
         )
       }
@@ -1198,6 +1234,7 @@ fun WeeklySalesAreaCard(
   items: List<InventoryItem>,
   modifier: Modifier = Modifier,
 ) {
+  val chartPrimary = MaterialTheme.colorScheme.primary
   val multipliers = remember { listOf(0.82, 0.90, 0.95, 1.05, 1.20, 1.35, 1.10) }
   val dayLabels = remember { listOf("D-6", "D-5", "D-4", "D-3", "D-2", "Peak", "Today") }
   val dailyBase = remember(items) { items.sumOf { it.dailyUsageRate * it.sellingPrice } }
@@ -1239,7 +1276,7 @@ fun WeeklySalesAreaCard(
           text = "${IndiaFormat.formatInrCompact(dailyBase)}/day",
           style = MaterialTheme.typography.labelLarge,
           fontWeight = FontWeight.Bold,
-          color = NeonCyan,
+          color = chartPrimary,
           maxLines = 1,
         )
       }
@@ -1266,17 +1303,17 @@ fun WeeklySalesAreaCard(
           }
           drawPath(
             path = areaPath,
-            brush = Brush.verticalGradient(listOf(NeonCyan.copy(alpha = 0.28f), Color.Transparent)),
+            brush = Brush.verticalGradient(listOf(chartPrimary.copy(alpha = 0.28f), Color.Transparent)),
           )
           drawPath(
             path = linePath,
-            color = NeonCyan,
+            color = chartPrimary,
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
           )
         }
         coords.forEachIndexed { idx, pt ->
           drawCircle(
-            color = if (idx == 5) OrangeBright else NeonCyan,
+            color = if (idx == 5) OrangeBright else chartPrimary,
             radius = if (idx == 5) 5.dp.toPx() else 3.5.dp.toPx(),
             center = pt,
           )

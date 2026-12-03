@@ -1,6 +1,6 @@
 {
   "name": "StockPulse AI",
-  "description": "Real-time inventory tracking with AI demand forecasting and automated reordering.",
+  "description": "Open-source India multi-warehouse inventory command center with GST/HSN/e-Way alerts, Cloud Firestore sync, Dark/Light themes, optional BYOK Gemini AI or 0-token Built-in Math, and an editable companion website.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

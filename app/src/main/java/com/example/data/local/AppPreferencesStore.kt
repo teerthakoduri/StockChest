@@ -17,18 +17,31 @@ fun interface UserGeminiKeyProvider {
   fun getApiKey(): String?
 }
 
+enum class AiForecastMode(val storageKey: String, val label: String) {
+  BOTH_OPTIONAL("both_optional", "Both (Flexible)"),
+  BUILTIN_MATH("builtin_math", "Built-in Math"),
+  GEMINI_BYOK("gemini_byok", "Own Gemini Key");
+
+  companion object {
+    fun fromKey(raw: String?): AiForecastMode =
+      entries.firstOrNull { it.storageKey == raw } ?: BOTH_OPTIONAL
+  }
+}
+
 object TermsLegalCopy {
   const val CURRENT_TERMS_VERSION = 1
   const val GEMINI_AI_STUDIO_URL = "https://aistudio.google.com/apikey"
+  const val GITHUB_REPO_URL =
+    "https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house"
 
   val sections: List<Pair<String, String>> =
     listOf(
       "1. Vibe-Coded & Zero-Liability Disclaimer" to
-        "StockPulse AI is an experimental, vibe-coded open-source application provided strictly \"AS IS\" without any warranty of any kind. The original creator takes zero responsibility or liability if the app fails, breaks, crashes, loses inventory data, or causes any financial or operational loss. By using this app, you agree not to pursue any legal claims or proceedings against the creator.",
+        "StockPulse AI is an experimental, vibe-coded open-source application created by Teertha Koduri ($GITHUB_REPO_URL) and provided strictly \"AS IS\" without any warranty of any kind. The creator (Teertha Koduri) takes zero responsibility or liability if the app fails, breaks, crashes, loses inventory data, or causes any financial or operational loss. By using this app, you agree not to pursue any legal claims or proceedings against Teertha Koduri.",
       "2. Open-Source Authority to Rebuild (MIT)" to
-        "Everyone who downloads this app or its source code has complete authority under the MIT License to inspect, modify, customize, fork, and rebuild it freely for personal or business use, at their own discretion and risk.",
+        "Everyone who downloads this app or its source code has complete authority under the MIT License (Copyright (c) 2026 Teertha Koduri) to inspect, modify, customize, fork, and rebuild it freely for personal or business use, at their own discretion and risk.",
       "3. Your Own Gemini AI Tokens (Chat Box & Forecasts)" to
-        "All Gemini AI features—including the AI chat box and neural demand forecasts—are completely optional. If you choose to use the AI chat box or forecasts, you must provide your own Google AI Studio Gemini API key, and your own Gemini tokens/quota will be consumed. Your key is encrypted locally on your device and never sent to the developer or Firestore. You can skip AI setup and use every inventory, GST/HSN, scanner, and warehouse feature without an API key.",
+        "All Gemini AI features—including the AI chat box and neural demand forecasts—are completely optional. Users can choose Built-in Math Only (0 tokens), Own Gemini Key, or Both inside the AI tab. If you use Gemini AI, your own Google AI Studio key is encrypted locally on your device and never sent to the developer or Firestore.",
       "4. Cloud Storage & App Permissions" to
         "• Google Sign-In & Cloud Firestore: Your SKUs, warehouse bins, purchase orders, and stock logs are synced to your personal authenticated workspace (users/{uid}) with offline caching.\n" +
           "• Camera Permission (Optional): Requested only at runtime when you open the live barcode/QR scanner.\n" +
@@ -52,6 +65,14 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
     MutableStateFlow(appPrefs.getBoolean(KEY_AI_SKIPPED, false))
   val aiSetupSkipped: StateFlow<Boolean> = _aiSetupSkipped.asStateFlow()
 
+  private val _darkThemeEnabled =
+    MutableStateFlow(appPrefs.getBoolean(KEY_DARK_THEME, true))
+  val darkThemeEnabled: StateFlow<Boolean> = _darkThemeEnabled.asStateFlow()
+
+  private val _aiForecastMode =
+    MutableStateFlow(AiForecastMode.fromKey(appPrefs.getString(KEY_AI_MODE, null)))
+  val aiForecastMode: StateFlow<AiForecastMode> = _aiForecastMode.asStateFlow()
+
   private val _maskedKeyPreview = MutableStateFlow(computeMaskedPreview())
   val maskedKeyPreview: StateFlow<String?> = _maskedKeyPreview.asStateFlow()
 
@@ -70,6 +91,16 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
   fun markAiSkipped(skipped: Boolean) {
     appPrefs.edit().putBoolean(KEY_AI_SKIPPED, skipped).apply()
     _aiSetupSkipped.value = skipped
+  }
+
+  fun setDarkThemeEnabled(enabled: Boolean) {
+    appPrefs.edit().putBoolean(KEY_DARK_THEME, enabled).apply()
+    _darkThemeEnabled.value = enabled
+  }
+
+  fun setAiForecastMode(mode: AiForecastMode) {
+    appPrefs.edit().putString(KEY_AI_MODE, mode.storageKey).apply()
+    _aiForecastMode.value = mode
   }
 
   fun saveUserGeminiKey(rawKey: String): Boolean {
@@ -149,6 +180,8 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
     private const val KEY_TERMS_VERSION = "terms_accepted_version"
     private const val KEY_TERMS_ACCEPTED_AT = "terms_accepted_at"
     private const val KEY_AI_SKIPPED = "ai_setup_skipped"
+    private const val KEY_DARK_THEME = "dark_theme_enabled"
+    private const val KEY_AI_MODE = "ai_forecast_mode"
     private const val KEY_GEMINI_ENCRYPTED = "gemini_api_key_enc"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEYSTORE_ALIAS = "stockpulse_gemini_key_aes"
