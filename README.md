@@ -1,6 +1,6 @@
 # StockPulse AI (India Edition)
 
-[![Build Android APK](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions/workflows/android-ci.yml/badge.svg)](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions/workflows/android-ci.yml)
+[![Build Android APK](https://github.com/teerthakoduri/StockPulse_Ai/actions/workflows/android-ci.yml/badge.svg)](https://github.com/teerthakoduri/StockPulse_Ai/actions/workflows/android-ci.yml)
 ![Platform](https://img.shields.io/badge/Platform-Android%20(API%2024--36)-3DDC84?logo=android&logoColor=white)
 ![Language](https://img.shields.io/badge/Kotlin-Jetpack%20Compose%20M3-7F52FF?logo=kotlin&logoColor=white)
 ![Web](https://img.shields.io/badge/Companion%20Web-GitHub%20Pages-0F766E?logo=firebase&logoColor=white)
@@ -9,7 +9,7 @@
 
 Open-source multi-warehouse inventory command center for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
 
-[Live Web Console](https://teerthakoduri.github.io/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/) • [Download Latest APK](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions/workflows/android-ci.yml) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
+[Live Web Console](https://teerthakoduri.github.io/StockPulse_Ai/) • [Download Latest APK](https://github.com/teerthakoduri/StockPulse_Ai/actions/workflows/android-ci.yml) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
 
 ---
 
@@ -32,7 +32,7 @@ Open-source multi-warehouse inventory command center for Android & Web built by 
 
 Every push to `main` runs [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml), executes unit tests, builds the debug APK, and uploads it automatically:
 
-1. Open the [**Actions**](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house/actions) tab in GitHub.
+1. Open the [**Actions**](https://github.com/teerthakoduri/StockPulse_Ai/actions) tab in GitHub.
 2. Click the latest green **Build Android APK** run.
 3. Scroll to **Artifacts** and download **`StockPulse-AI-debug-apk`**.
 
@@ -90,7 +90,7 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
 
 ## Disclaimer & Open-Source License
 
-This is an experimental, open-source student project created by **Teertha Koduri** ([GitHub Repository](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house)) and provided strictly **"AS IS"** under the [MIT License](LICENSE), without warranty of any kind. The author (**Teertha Koduri**) takes **no responsibility or liability** if the app fails, breaks, crashes, or loses data, and no legal claims may be brought against the author. Anyone downloading this app or repository has full authority to inspect, modify, and rebuild it.
+This is an experimental, open-source student project created by **Teertha Koduri** ([GitHub Repository](https://github.com/teerthakoduri/StockPulse_Ai)) and provided strictly **"AS IS"** under the [MIT License](LICENSE), without warranty of any kind. The author (**Teertha Koduri**) takes **no responsibility or liability** if the app fails, breaks, crashes, or loses data, and no legal claims may be brought against the author. Anyone downloading this app or repository has full authority to inspect, modify, and rebuild it.
 
 ---
 

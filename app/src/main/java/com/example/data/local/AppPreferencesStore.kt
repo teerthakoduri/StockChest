@@ -32,7 +32,7 @@ object TermsLegalCopy {
   const val CURRENT_TERMS_VERSION = 1
   const val GEMINI_AI_STUDIO_URL = "https://aistudio.google.com/apikey"
   const val GITHUB_REPO_URL =
-    "https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house"
+    "https://github.com/teerthakoduri/StockPulse_Ai"
 
   val sections: List<Pair<String, String>> =
     listOf(

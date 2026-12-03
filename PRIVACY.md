@@ -1,6 +1,6 @@
 # Privacy Policy & Data Safety Summary — StockPulse AI
 
-_Last updated: December 3, 2026_ · _Creator: Teertha Koduri ([GitHub Repository](https://github.com/teerthakoduri/ai-chat-box-assisted-inventory-management-for-multipple-whare-house))_
+_Last updated: December 3, 2026_ · _Creator: Teertha Koduri ([GitHub Repository](https://github.com/teerthakoduri/StockPulse_Ai))_
 
 This document describes how **StockPulse AI** (Android app and optional GitHub Pages companion website) collects, stores, uses, and deletes data so users and reviewers can verify runtime behavior against the source code.
 
