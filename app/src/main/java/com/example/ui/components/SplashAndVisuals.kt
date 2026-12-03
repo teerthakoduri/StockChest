@@ -120,7 +120,7 @@ fun StockPulseSplashScreen(
       ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
           Image(
-            painter = painterResource(id = R.drawable.img_futuristic_splash_core),
+            painter = painterResource(id = R.drawable.img_stockchest_logo),
             contentDescription = "StockChest Core Logo",
             contentScale = ContentScale.Crop,
             modifier =
@@ -446,7 +446,7 @@ fun EmptyStateShowcaseCard(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Image(
-        painter = painterResource(id = R.drawable.img_empty_catalog_art),
+        painter = painterResource(id = R.drawable.img_empty_catalog_clean),
         contentDescription = title,
         contentScale = ContentScale.Crop,
         modifier =

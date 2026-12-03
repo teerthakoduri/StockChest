@@ -124,7 +124,7 @@ class AuthViewModel : ViewModel() {
     if (clientId == null) {
       _authState.value =
         AuthUiState.SignedOut(
-          "Firebase Google Sign-In config (google-services.json) is missing in this build."
+          "Google Sign-In is not configured in this GitHub CI build yet. Download the APK directly from AI Studio, or add GOOGLE_SERVICES_JSON in your GitHub Actions Secrets."
         )
       return
     }

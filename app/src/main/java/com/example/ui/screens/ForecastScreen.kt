@@ -130,10 +130,10 @@ fun ForecastScreen(
         ) {
           Box(modifier = Modifier.fillMaxWidth().height(148.dp)) {
             Image(
-              painter = painterResource(id = R.drawable.img_inventory_hero),
-              contentDescription = "Automated warehouse analytics banner",
+              painter = painterResource(id = R.drawable.img_forecast_clean_banner),
+              contentDescription = "Warehouse shelves and inventory stock banner",
               contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxSize().alpha(0.55f),
+              modifier = Modifier.fillMaxSize().alpha(0.75f),
             )
             Box(
               modifier =

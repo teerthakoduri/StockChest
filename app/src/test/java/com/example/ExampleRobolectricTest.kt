@@ -56,10 +56,10 @@ class ExampleRobolectricTest {
         R.drawable.img_html_electronics,
         R.drawable.img_html_electronics_alt,
         R.drawable.img_html_stationery,
-        R.drawable.img_futuristic_splash_core,
-        R.drawable.img_futuristic_command_hero,
-        R.drawable.img_multi_warehouse_hubs,
-        R.drawable.img_empty_catalog_art,
+        R.drawable.img_stockchest_logo,
+        R.drawable.img_forecast_clean_banner,
+        R.drawable.img_hubs_clean_banner,
+        R.drawable.img_empty_catalog_clean,
       )
     drawables.forEach { resId ->
       assertNotNull(context.getDrawable(resId))
@@ -80,7 +80,7 @@ class ExampleRobolectricTest {
       }
     }
     composeTestRule.onNodeWithTag("stockpulse_splash_screen").assertIsDisplayed()
-    composeTestRule.onNodeWithText("STOCKPULSE AI").assertIsDisplayed()
+    composeTestRule.onNodeWithText("StockChest").assertIsDisplayed()
   }
 
   @Test

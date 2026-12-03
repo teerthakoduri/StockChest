@@ -123,7 +123,7 @@ fun AuthScreen(
           modifier = Modifier.fillMaxSize(),
         ) {}
         Image(
-          painter = painterResource(id = R.drawable.img_futuristic_splash_core),
+          painter = painterResource(id = R.drawable.img_stockchest_logo),
           contentDescription = "StockChest Logo",
           contentScale = ContentScale.Crop,
           modifier = Modifier.size(92.dp).clip(CircleShape),

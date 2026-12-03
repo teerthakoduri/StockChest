@@ -164,14 +164,14 @@ fun WarehousesHubScreen(
           modifier = Modifier.fillMaxWidth().testTag("multi_warehouse_hero"),
           shape = RoundedCornerShape(22.dp),
           color = ObsidianSurface,
-          border = BorderStroke(1.5.dp, NeonCyan.copy(alpha = 0.45f)),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         ) {
           Box(modifier = Modifier.fillMaxWidth().height(168.dp)) {
             Image(
-              painter = painterResource(id = R.drawable.img_multi_warehouse_hubs),
-              contentDescription = "Multi-warehouse connected logistics network",
+              painter = painterResource(id = R.drawable.img_hubs_clean_banner),
+              contentDescription = "Multi-warehouse loading bays and vans",
               contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxSize().alpha(0.62f),
+              modifier = Modifier.fillMaxSize().alpha(0.78f),
             )
             Box(
               modifier =
@@ -218,7 +218,7 @@ fun WarehousesHubScreen(
                 Text(
                   text = "${uiState.warehouses.size} hubs · $totalBins rack bins · $distributedUnits allocated units",
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = Color(0xFFCBD5E1),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )

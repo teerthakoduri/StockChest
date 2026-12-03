@@ -36,7 +36,7 @@ Every push to `main` runs [`.github/workflows/android-ci.yml`](.github/workflows
 2. Click the latest green **Build Android APK** run.
 3. Scroll to **Artifacts** and download **`StockChest-debug-apk`**.
 
-> _(Optional for Google Sign-In in CI APKs):_ Add repository secrets `DEBUG_KEYSTORE_BASE64` and `GOOGLE_SERVICES_JSON` under **Settings → Secrets and variables → Actions** so CI builds use your exact Firebase SHA-1 fingerprint.
+> _(Required for Google Sign-In in GitHub CI APKs):_ For security, `google-services.json` and `debug.keystore` are not pushed automatically from AI Studio to GitHub. To sign in with an APK built by GitHub Actions, add **`GOOGLE_SERVICES_JSON`** (paste your `app/google-services.json`) and **`DEBUG_KEYSTORE_BASE64`** under **Settings → Secrets and variables → Actions** (or download the APK directly from AI Studio's menu).
 
 ---
 

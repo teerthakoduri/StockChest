@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/stockpulse_icon_1795621365475"
+        android:drawable="@drawable/ic_launcher_stockchest"
         android:gravity="center" />
 </layer-list>

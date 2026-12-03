@@ -125,7 +125,7 @@ fun TermsConsentScreen(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Image(
-          painter = painterResource(id = R.drawable.img_futuristic_splash_core),
+          painter = painterResource(id = R.drawable.img_stockchest_logo),
           contentDescription = "StockChest Emblem",
           contentScale = ContentScale.Crop,
           modifier = Modifier.size(52.dp).clip(CircleShape),
