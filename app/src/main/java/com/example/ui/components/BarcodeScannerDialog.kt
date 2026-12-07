@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,7 +66,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.ui.theme.ClayBorderDark
+import com.example.ui.theme.ClayBorderLight
 import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.LocalIsDarkTheme
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -105,17 +109,18 @@ fun BarcodeScannerDialog(
     }
   }
 
+  val isDark = LocalIsDarkTheme.current
   Dialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Surface(
-      modifier = Modifier.fillMaxWidth().padding(16.dp),
-      shape = RoundedCornerShape(22.dp),
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 4.dp,
+      modifier = Modifier.fillMaxWidth().padding(16.dp).shadow(18.dp, ClayDialogShape),
+      shape = ClayDialogShape,
+      color = glassDialogContainerColor(),
+      border = BorderStroke(1.dp, if (isDark) ClayBorderDark else ClayBorderLight),
     ) {
-      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -144,15 +149,14 @@ fun BarcodeScannerDialog(
         }
 
         if (isDemoMode) {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth().testTag("demo_scanner_notice"),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            cornerRadius = 20.dp,
+            elevation = 4.dp,
+            accentColor = MaterialTheme.colorScheme.primary,
+            contentPadding = PaddingValues(16.dp),
           ) {
-            Column(
-              modifier = Modifier.padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,6 +183,7 @@ fun BarcodeScannerDialog(
                   items(demoSampleSkus, key = { it.first }) { (sku, label) ->
                     SuggestionChip(
                       onClick = { onCodeScanned(sku) },
+                      shape = ClayPillShape,
                       label = { Text("$sku ($label)", maxLines = 1) },
                       modifier = Modifier.testTag("demo_sample_barcode_$sku"),
                     )
@@ -225,13 +230,14 @@ fun BarcodeScannerDialog(
             )
           }
         } else {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            cornerRadius = 20.dp,
+            elevation = 4.dp,
+            contentPadding = PaddingValues(20.dp),
           ) {
             Column(
-              modifier = Modifier.padding(20.dp),
+              modifier = Modifier.fillMaxWidth(),
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -247,7 +253,7 @@ fun BarcodeScannerDialog(
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
-              Button(
+              GlassClayPillButton(
                 onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                 modifier = Modifier.testTag("grant_camera_permission_button"),
               ) {
@@ -267,9 +273,11 @@ fun BarcodeScannerDialog(
             onValueChange = { manualCode = it },
             label = { Text("Or enter barcode / SKU") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f).testTag("scanner_manual_input"),
           )
-          Button(
+          GlassClayPillButton(
             onClick = { onCodeScanned(manualCode.trim().uppercase()) },
             enabled = manualCode.isNotBlank(),
             modifier = Modifier.testTag("scanner_manual_submit"),

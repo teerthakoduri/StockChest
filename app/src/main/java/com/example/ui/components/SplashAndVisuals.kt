@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -102,7 +103,7 @@ fun StockPulseSplashScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        .background(Color.Transparent)
         .alpha(entranceAlpha)
         .testTag("stockpulse_splash_screen"),
     contentAlignment = Alignment.Center,
@@ -113,10 +114,18 @@ fun StockPulseSplashScreen(
       modifier = Modifier.padding(horizontal = 32.dp),
     ) {
       Surface(
-        modifier = Modifier.size(152.dp),
+        modifier =
+          Modifier
+            .size(156.dp)
+            .shadow(
+              elevation = 14.dp,
+              shape = CircleShape,
+              ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+              spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+            ),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+        color = Color.White.copy(alpha = 0.35f),
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.72f)),
       ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
           Image(
@@ -150,13 +159,12 @@ fun StockPulseSplashScreen(
         )
       }
 
-      Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+      GlassClaySurface(
+        cornerRadius = 999.dp,
+        elevation = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
       ) {
         Row(
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -212,14 +220,15 @@ fun WelcomeHeroBanner(
     userName.trim().substringBefore(" ").ifBlank { "Owner" }
   }
 
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth().testTag("welcome_hero_banner"),
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    cornerRadius = 26.dp,
+    elevation = 12.dp,
+    accentColor = MaterialTheme.colorScheme.primary,
+    contentPadding = PaddingValues(18.dp),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
@@ -227,9 +236,9 @@ fun WelcomeHeroBanner(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Surface(
-          shape = RoundedCornerShape(999.dp),
-          color = MaterialTheme.colorScheme.primaryContainer,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+          shape = ClayPillShape,
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -276,20 +285,18 @@ fun WelcomeHeroBanner(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Button(
+        GlassClayPillButton(
           onClick = onScanClick,
-          shape = RoundedCornerShape(10.dp),
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
           modifier = Modifier.weight(1f).testTag("hero_scan_button"),
         ) {
           Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(5.dp))
           Text("Scan", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         }
-        OutlinedButton(
+        GlassClaySecondaryButton(
           onClick = onOpenHubsClick,
-          shape = RoundedCornerShape(10.dp),
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
           modifier = Modifier.weight(1f).testTag("hero_hubs_button"),
         ) {
           Icon(Icons.Filled.Apartment, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -297,10 +304,9 @@ fun WelcomeHeroBanner(
           Text("Hubs", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (showAutoOrderButton) {
-          OutlinedButton(
+          GlassClaySecondaryButton(
             onClick = onAutoOrderClick,
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
             modifier = Modifier.weight(1f).testTag("hero_auto_order_button"),
           ) {
             Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -357,13 +363,20 @@ fun HtmlVisualShowcaseRow(
     ) {
       items(cards, key = { it.title }) { card ->
         Surface(
-          shape = RoundedCornerShape(14.dp),
+          shape = RoundedCornerShape(22.dp),
           color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+          border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.55f)),
           modifier =
             Modifier
-              .width(146.dp)
-              .height(104.dp)
+              .width(150.dp)
+              .height(106.dp)
+              .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(22.dp),
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+              )
+              .clip(RoundedCornerShape(22.dp))
               .clickable {
                 if (card.categoryFilter == null) onOpenHubs()
                 else onSelectCategory(card.categoryFilter)
@@ -437,14 +450,14 @@ fun EmptyStateShowcaseCard(
   onAction: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 26.dp,
+    elevation = 10.dp,
+    contentPadding = PaddingValues(18.dp),
   ) {
     Column(
-      modifier = Modifier.padding(18.dp),
+      modifier = Modifier.fillMaxWidth(),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -456,7 +469,7 @@ fun EmptyStateShowcaseCard(
           Modifier
             .fillMaxWidth()
             .height(148.dp)
-            .clip(RoundedCornerShape(14.dp)),
+            .clip(RoundedCornerShape(18.dp)),
       )
       Text(
         text = title,
@@ -471,10 +484,7 @@ fun EmptyStateShowcaseCard(
         textAlign = TextAlign.Center,
       )
       if (actionLabel != null && onAction != null) {
-        Button(
-          onClick = onAction,
-          shape = RoundedCornerShape(12.dp),
-        ) {
+        GlassClayPillButton(onClick = onAction) {
           Text(actionLabel, maxLines = 1)
         }
       }

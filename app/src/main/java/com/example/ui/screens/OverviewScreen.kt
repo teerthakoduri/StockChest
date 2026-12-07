@@ -46,6 +46,8 @@ import com.example.data.local.InventoryItem
 import com.example.data.local.ReorderStatus
 import com.example.data.local.StockHealth
 import com.example.ui.InventoryUiState
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.components.GradientKpiGrid
 import com.example.ui.components.HtmlVisualShowcaseRow
 import com.example.ui.components.LiveBulletinBar
@@ -219,15 +221,16 @@ fun OverviewScreen(
           val expDays = item.daysUntilExpiry()
           val isCritical = item.health == StockHealth.CRITICAL
           val borderAccent = if (isCritical) StatusCritical else StatusWarning
-          Surface(
+          GlassClaySurface(
             onClick = { onSelectItem(item) },
+            cornerRadius = 22.dp,
+            elevation = 8.dp,
+            accentColor = borderAccent,
+            contentPadding = PaddingValues(14.dp),
             modifier = Modifier.fillMaxWidth().testTag("attention_item_${item.sku}"),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, borderAccent.copy(alpha = 0.45f)),
           ) {
             Row(
-              modifier = Modifier.padding(14.dp),
+              modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -259,9 +262,9 @@ fun OverviewScreen(
                 )
               }
               if (uiState.effectiveRole.canManageCatalog && item.quantity <= 0 && item.reserveQuantity > 0) {
-                Button(
+                GlassClayPillButton(
                   onClick = { onReleaseReserve(item) },
-                  shape = RoundedCornerShape(10.dp),
+                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                   modifier = Modifier.testTag("release_reserve_${item.sku}"),
                 ) {
                   Text("Release ${item.reserveQuantity}", maxLines = 1)
@@ -281,13 +284,15 @@ private fun MultiWarehousePulseCard(
   onOpenHubs: () -> Unit,
 ) {
   val primary = MaterialTheme.colorScheme.primary
-  Surface(
-    modifier = Modifier.fillMaxWidth().clickable { onOpenHubs() },
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, primary.copy(alpha = 0.35f)),
+  GlassClaySurface(
+    onClick = onOpenHubs,
+    modifier = Modifier.fillMaxWidth(),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = primary,
+    contentPadding = PaddingValues(14.dp),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -367,14 +372,15 @@ private fun CommandModulesRow(
     )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       items(shortcuts, key = { it.title }) { shortcut ->
-        Surface(
+        GlassClaySurface(
           onClick = { onOpenOpsSection(shortcut.section) },
-          shape = RoundedCornerShape(14.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, shortcut.accent.copy(alpha = 0.35f)),
-          modifier = Modifier.width(142.dp),
+          cornerRadius = 22.dp,
+          elevation = 8.dp,
+          accentColor = shortcut.accent,
+          contentPadding = PaddingValues(12.dp),
+          modifier = Modifier.width(148.dp),
         ) {
-          Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(shortcut.icon, contentDescription = null, tint = shortcut.accent, modifier = Modifier.size(20.dp))
             Text(shortcut.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(shortcut.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -420,13 +426,14 @@ private fun WhatIsGoingWellCard(uiState: InventoryUiState) {
       }
     }
 
-  Surface(
+  GlassClaySurface(
     modifier = Modifier.fillMaxWidth().testTag("what_is_going_well_card"),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, StatusHealthy.copy(alpha = 0.40f)),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = StatusHealthy,
+    contentPadding = PaddingValues(14.dp),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = StatusHealthy, modifier = Modifier.size(18.dp))
         Text("Operational Highlights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

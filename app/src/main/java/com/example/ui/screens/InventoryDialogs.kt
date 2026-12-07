@@ -34,14 +34,12 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -69,6 +67,13 @@ import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
 import com.example.data.local.WorkspaceMembership
 import com.example.data.local.WorkspaceRole
+import com.example.ui.components.ClayDialogShape
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.glassDialogContainerColor
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.StatusCritical
 import com.example.ui.theme.StatusHealthy
 import com.example.ui.theme.StatusWarning
@@ -156,6 +161,8 @@ fun AddEditItemDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Text(
         text = if (existing == null) "Add Inventory SKU" else "Edit ${existing.sku}",
@@ -176,6 +183,8 @@ fun AddEditItemDialog(
             onValueChange = { sku = it },
             label = { Text("SKU / Barcode") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f).testTag("input_sku"),
           )
           FilledTonalIconButton(
@@ -193,6 +202,8 @@ fun AddEditItemDialog(
           onValueChange = { name = it },
           label = { Text("Item Name") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_name"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,6 +212,8 @@ fun AddEditItemDialog(
             onValueChange = { category = it },
             label = { Text("Category") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -208,6 +221,8 @@ fun AddEditItemDialog(
             onValueChange = { supplier = it },
             label = { Text("Supplier") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f).testTag("input_supplier"),
           )
         }
@@ -221,6 +236,7 @@ fun AddEditItemDialog(
                   val knownBin = existing?.binForWarehouse(wh.name).orEmpty()
                   if (knownBin.isNotBlank()) binLocation = knownBin
                 },
+                shape = ClayPillShape,
                 label = { Text(if (wh.code.isNotBlank()) "${wh.name} (${wh.code})" else wh.name) },
               )
             }
@@ -232,6 +248,8 @@ fun AddEditItemDialog(
             onValueChange = { selectedWarehouse = it },
             label = { Text("Warehouse") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1.2f).testTag("input_warehouse"),
           )
           OutlinedTextField(
@@ -240,6 +258,8 @@ fun AddEditItemDialog(
             label = { Text("Bin / Rack") },
             placeholder = { Text("A1") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(0.8f).testTag("input_bin"),
           )
         }
@@ -249,6 +269,7 @@ fun AddEditItemDialog(
               FilterChip(
                 selected = binLocation.equals(bin, ignoreCase = true),
                 onClick = { binLocation = bin },
+                shape = ClayPillShape,
                 label = { Text("Bin $bin") },
               )
             }
@@ -261,6 +282,8 @@ fun AddEditItemDialog(
             label = { Text("Stock Qty") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f).testTag("input_quantity"),
           )
           OutlinedTextField(
@@ -269,6 +292,8 @@ fun AddEditItemDialog(
             label = { Text("Reorder At") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -279,6 +304,8 @@ fun AddEditItemDialog(
             label = { Text("Order Qty") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -287,6 +314,8 @@ fun AddEditItemDialog(
             label = { Text("Lead Days") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -297,6 +326,8 @@ fun AddEditItemDialog(
             label = { Text("Unit Cost (₹)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -305,6 +336,8 @@ fun AddEditItemDialog(
             label = { Text("MRP / Price (₹)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -314,6 +347,8 @@ fun AddEditItemDialog(
           label = { Text("HSN Code (opt.)") },
           placeholder = { Text("e.g. 8471") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_hsn"),
         )
         Text(
@@ -326,6 +361,7 @@ fun AddEditItemDialog(
             FilterChip(
               selected = gstRatePercent == slab,
               onClick = { gstRatePercent = slab },
+              shape = ClayPillShape,
               label = { Text("$slab%") },
               modifier = Modifier.testTag("gst_slab_$slab"),
             )
@@ -338,6 +374,8 @@ fun AddEditItemDialog(
             label = { Text("Daily Sales") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -346,6 +384,8 @@ fun AddEditItemDialog(
             label = { Text("Reserve Qty") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -355,6 +395,8 @@ fun AddEditItemDialog(
             onValueChange = { batchCode = it },
             label = { Text("Batch (opt.)") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -363,6 +405,8 @@ fun AddEditItemDialog(
             label = { Text("Expires (days)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -392,7 +436,7 @@ fun AddEditItemDialog(
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = {
           val cost = unitCostText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 1.0
           val price = sellingPriceText.toDoubleOrNull()?.coerceAtLeast(cost) ?: (cost * 1.35)
@@ -486,6 +530,8 @@ fun AdjustStockDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Column {
         Text(item.name, style = MaterialTheme.typography.titleLarge)
@@ -512,6 +558,7 @@ fun AdjustStockDialog(
               FilterChip(
                 selected = selectedWarehouse == wh,
                 onClick = { selectedWarehouse = wh },
+                shape = ClayPillShape,
                 label = { Text(label) },
               )
             }
@@ -536,6 +583,7 @@ fun AdjustStockDialog(
                   }
                 if (type == MovementType.DISCREPANCY) amountText = item.quantity.toString()
               },
+              shape = ClayPillShape,
               label = { Text(type.label) },
               modifier = Modifier.testTag("tx_type_${type.name}"),
             )
@@ -552,6 +600,8 @@ fun AdjustStockDialog(
           },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("adjust_units_input"),
         )
         OutlinedTextField(
@@ -559,6 +609,8 @@ fun AdjustStockDialog(
           onValueChange = { reason = it },
           label = { Text("Reason") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
@@ -578,7 +630,7 @@ fun AdjustStockDialog(
         if (canManageReserve && (item.reserveQuantity > 0 || item.quantity >= 10)) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.reserveQuantity > 0) {
-              OutlinedButton(
+              GlassClaySecondaryButton(
                 onClick = onReleaseReserve,
                 modifier = Modifier.weight(1f).testTag("dialog_release_reserve"),
               ) {
@@ -586,7 +638,7 @@ fun AdjustStockDialog(
               }
             }
             if (item.quantity >= 10) {
-              OutlinedButton(
+              GlassClaySecondaryButton(
                 onClick = onHoldReserve,
                 modifier = Modifier.weight(1f).testTag("dialog_hold_reserve"),
               ) {
@@ -597,18 +649,18 @@ fun AdjustStockDialog(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           if (canEditSku) {
-            OutlinedButton(onClick = onEditItem, modifier = Modifier.weight(1f)) {
+            GlassClaySecondaryButton(onClick = onEditItem, modifier = Modifier.weight(1f)) {
               Text("Edit SKU")
             }
           }
-          OutlinedButton(onClick = onManualReorder, modifier = Modifier.weight(1f)) {
+          GlassClaySecondaryButton(onClick = onManualReorder, modifier = Modifier.weight(1f)) {
             Text(if (canEditSku) "Order +${item.reorderQuantity}" else "Request PO +${item.reorderQuantity}")
           }
         }
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = { onConfirmTransaction(selectedType, amount, reason, selectedWarehouse) },
         enabled = isValid,
         modifier = Modifier.testTag("confirm_adjust_button"),
@@ -629,6 +681,8 @@ fun StockMovementLogDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = { Text("Real-Time Stock Movements") },
     text = {
       if (movements.isEmpty()) {
@@ -729,6 +783,8 @@ fun UserProfileDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -754,7 +810,7 @@ fun UserProfileDialog(
         }
         Surface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(10.dp),
+          shape = RoundedCornerShape(18.dp),
           color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
         ) {
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -777,14 +833,14 @@ fun UserProfileDialog(
           }
         }
         if (isDemoMode) {
-          Button(
+          GlassClayPillButton(
             onClick = onSwitchToGoogleSignIn,
             modifier = Modifier.fillMaxWidth().testTag("profile_demo_google_signin"),
           ) {
             Text("Continue with Google (Live Sync)", maxLines = 1)
           }
         }
-        Button(
+        GlassClayPillButton(
           onClick = onOpenTeamAccess,
           modifier = Modifier.fillMaxWidth().testTag("profile_team_access_button"),
         ) {
@@ -795,7 +851,7 @@ fun UserProfileDialog(
         }
         Surface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(10.dp),
+          shape = RoundedCornerShape(18.dp),
           color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         ) {
           Row(
@@ -834,7 +890,7 @@ fun UserProfileDialog(
           }
         }
         if (!isDemoMode) {
-          OutlinedButton(
+          GlassClaySecondaryButton(
             onClick = onCopyUid,
             modifier = Modifier.fillMaxWidth().testTag("copy_uid_button"),
           ) {
@@ -842,7 +898,7 @@ fun UserProfileDialog(
             Spacer(Modifier.width(6.dp))
             Text("Copy User ID")
           }
-          OutlinedButton(
+          GlassClaySecondaryButton(
             onClick = onOpenGeminiKeySetup,
             modifier = Modifier.fillMaxWidth().testTag("profile_gemini_key_button"),
           ) {
@@ -854,7 +910,7 @@ fun UserProfileDialog(
             )
           }
         }
-        OutlinedButton(
+        GlassClaySecondaryButton(
           onClick = onOpenGitHubRepo,
           modifier = Modifier.fillMaxWidth().testTag("profile_github_button"),
         ) {
@@ -862,7 +918,7 @@ fun UserProfileDialog(
           Spacer(Modifier.width(6.dp))
           Text("Open-Source Repo • Teertha Koduri", maxLines = 1)
         }
-        OutlinedButton(
+        GlassClaySecondaryButton(
           onClick = onOpenTerms,
           modifier = Modifier.fillMaxWidth().testTag("profile_terms_button"),
         ) {
@@ -884,9 +940,9 @@ fun UserProfileDialog(
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = onSignOut,
-        colors = ButtonDefaults.buttonColors(containerColor = StatusCritical),
+        containerColor = StatusCritical,
         modifier = Modifier.testTag("profile_sign_out_button"),
       ) {
         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -908,6 +964,8 @@ fun DeleteAccountConfirmDialog(
 ) {
   AlertDialog(
     onDismissRequest = { if (!isDeleting) onDismiss() },
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = StatusCritical)
@@ -923,10 +981,10 @@ fun DeleteAccountConfirmDialog(
       )
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = onConfirmDelete,
         enabled = !isDeleting,
-        colors = ButtonDefaults.buttonColors(containerColor = StatusCritical),
+        containerColor = StatusCritical,
         modifier = Modifier.testTag("confirm_delete_account_button"),
       ) {
         Text(if (isDeleting) "Deleting..." else "Permanently Delete")
@@ -951,6 +1009,8 @@ fun AddWarehouseDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = { Text("Add Warehouse & Bins") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -968,6 +1028,7 @@ fun AddWarehouseDialog(
                 code = preset.code
                 binsCsv = preset.binsCsv
               },
+              shape = ClayPillShape,
               label = { Text(preset.shortLabel) },
             )
           }
@@ -978,6 +1039,8 @@ fun AddWarehouseDialog(
           label = { Text("Warehouse Name") },
           placeholder = { Text("Mumbai Bhiwandi Hub") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("dialog_wh_name"),
         )
         OutlinedTextField(
@@ -986,6 +1049,8 @@ fun AddWarehouseDialog(
           label = { Text("Short Code (opt.)") },
           placeholder = { Text("MUM-01") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("dialog_wh_code"),
         )
         OutlinedTextField(
@@ -994,12 +1059,14 @@ fun AddWarehouseDialog(
           label = { Text("Bin / Rack Zones (comma-separated)") },
           placeholder = { Text("A1, A2, B1, C1") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("dialog_wh_bins"),
         )
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = {
           onAdd(name.trim(), code.trim(), binsCsv.trim())
           onDismiss()
@@ -1029,6 +1096,8 @@ fun SendPoEmailDialog(
   val poCode = order.docId.take(6).uppercase(Locale.US).ifBlank { "NEW" }
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = { Text("Dispatch Purchase Order #$poCode") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1044,7 +1113,7 @@ fun SendPoEmailDialog(
         )
         if (order.requiresEWayBill) {
           Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = ClayPillShape,
             color = StatusWarning.copy(alpha = 0.16f),
           ) {
             Text(
@@ -1052,7 +1121,7 @@ fun SendPoEmailDialog(
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
               color = StatusWarning,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
           }
         }
@@ -1062,12 +1131,14 @@ fun SendPoEmailDialog(
           label = { Text("Supplier Email") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("po_email_input"),
         )
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = { onSend(recipientEmail.trim()) },
         enabled = recipientEmail.contains("@"),
         modifier = Modifier.testTag("confirm_send_po_email"),
@@ -1105,6 +1176,8 @@ fun TeamAccessDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1118,7 +1191,7 @@ fun TeamAccessDialog(
       ) {
         if (isDemoMode) {
           Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(18.dp),
             color = StatusWarning.copy(alpha = 0.14f),
             border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.45f)),
             modifier = Modifier.fillMaxWidth(),
@@ -1127,13 +1200,13 @@ fun TeamAccessDialog(
               text = "DEMO SIMULATION: Switch Owner/Manager/Employee or edit teammates below without sending real invitations or modifying Firebase.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.padding(10.dp),
+              modifier = Modifier.padding(12.dp),
             )
           }
         }
         // Active Role Matrix Info
         Surface(
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(18.dp),
           color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
           modifier = Modifier.fillMaxWidth(),
@@ -1169,6 +1242,7 @@ fun TeamAccessDialog(
                 FilterChip(
                   selected = effectiveRole == mode,
                   onClick = { onSetOwnerPreviewRole(mode) },
+                  shape = ClayPillShape,
                   label = { Text(mode.label, maxLines = 1) },
                   modifier = Modifier.testTag("dialog_demo_role_${mode.name}"),
                 )
@@ -1185,10 +1259,10 @@ fun TeamAccessDialog(
           }
           Surface(
             onClick = { onSelectWorkspace(ownUid) },
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(18.dp),
             color =
               if (activeWorkspaceId == ownUid) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-              else MaterialTheme.colorScheme.surfaceVariant,
+              else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
             border =
               if (activeWorkspaceId == ownUid) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
               else null,
@@ -1234,10 +1308,10 @@ fun TeamAccessDialog(
               val selected = activeWorkspaceId == ws.ownerUid
               Surface(
                 onClick = { onSelectWorkspace(ws.ownerUid) },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(18.dp),
                 color =
                   if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                  else MaterialTheme.colorScheme.surfaceVariant,
+                  else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                 border =
                   if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                 modifier = Modifier.fillMaxWidth().testTag("workspace_shared_${ws.ownerUid}"),
@@ -1292,6 +1366,7 @@ fun TeamAccessDialog(
                   FilterChip(
                     selected = ownerPreviewRole == mode,
                     onClick = { onSetOwnerPreviewRole(mode) },
+                    shape = ClayPillShape,
                     label = { Text(mode.label, maxLines = 1) },
                     modifier = Modifier.testTag("preview_role_${mode.name}"),
                   )
@@ -1309,9 +1384,11 @@ fun TeamAccessDialog(
                 onValueChange = { orgDraft = it },
                 label = { Text("Store / Institution") },
                 singleLine = true,
+                shape = ClayInputShape,
+                colors = glassOutlinedTextFieldColors(),
                 modifier = Modifier.weight(1f).testTag("org_name_input"),
               )
-              Button(
+              GlassClayPillButton(
                 onClick = { onSaveOrganizationName(orgDraft) },
                 enabled = orgDraft.isNotBlank(),
                 modifier = Modifier.testTag("save_org_name_button"),
@@ -1334,6 +1411,8 @@ fun TeamAccessDialog(
               placeholder = { Text("manager@company.com") },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.fillMaxWidth().testTag("invite_email_input"),
             )
             OutlinedTextField(
@@ -1342,23 +1421,27 @@ fun TeamAccessDialog(
               label = { Text("Display Name (opt.)") },
               placeholder = { Text("Raj Sharma") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.fillMaxWidth().testTag("invite_name_input"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
               FilterChip(
                 selected = inviteRole == WorkspaceRole.MANAGER,
                 onClick = { inviteRole = WorkspaceRole.MANAGER },
+                shape = ClayPillShape,
                 label = { Text("Manager", maxLines = 1) },
                 modifier = Modifier.testTag("invite_role_manager"),
               )
               FilterChip(
                 selected = inviteRole == WorkspaceRole.EMPLOYEE,
                 onClick = { inviteRole = WorkspaceRole.EMPLOYEE },
+                shape = ClayPillShape,
                 label = { Text("Employee", maxLines = 1) },
                 modifier = Modifier.testTag("invite_role_employee"),
               )
               Spacer(Modifier.weight(1f))
-              Button(
+              GlassClayPillButton(
                 onClick = {
                   onGrantMember(inviteEmail, inviteName, inviteRole)
                   inviteEmail = ""
@@ -1392,11 +1475,11 @@ fun TeamAccessDialog(
               teamMembers.forEach { member ->
                 val statusColor = if (member.isActive) StatusHealthy else StatusCritical
                 Surface(
-                  shape = RoundedCornerShape(10.dp),
-                  color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                  shape = RoundedCornerShape(18.dp),
+                  color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                   modifier = Modifier.fillMaxWidth().testTag("team_member_${member.email}"),
                 ) {
-                  Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                       modifier = Modifier.fillMaxWidth(),
                       horizontalArrangement = Arrangement.SpaceBetween,
@@ -1430,7 +1513,7 @@ fun TeamAccessDialog(
                         val altRole =
                           if (member.role == WorkspaceRole.MANAGER) WorkspaceRole.EMPLOYEE
                           else WorkspaceRole.MANAGER
-                        OutlinedButton(
+                        GlassClaySecondaryButton(
                           onClick = { onGrantMember(member.email, member.displayName, altRole) },
                           modifier = Modifier.weight(1f),
                         ) {
@@ -1477,6 +1560,8 @@ fun DemoResetConfirmDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = { Text("Reset Demo Data?") },
     text = {
       Text(
@@ -1486,7 +1571,7 @@ fun DemoResetConfirmDialog(
       )
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = onConfirmReset,
         modifier = Modifier.testTag("confirm_demo_reset_button"),
       ) {
@@ -1508,6 +1593,8 @@ fun SimulatedPoEmailPreviewDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = { Text("Simulated Email Preview (Demo Mode)") },
     text = {
       Column(
@@ -1515,7 +1602,7 @@ fun SimulatedPoEmailPreviewDialog(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Surface(
-          shape = RoundedCornerShape(8.dp),
+          shape = RoundedCornerShape(14.dp),
           color = StatusWarning.copy(alpha = 0.14f),
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1524,7 +1611,7 @@ fun SimulatedPoEmailPreviewDialog(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = StatusWarning,
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(10.dp),
           )
         }
         Text("To: $recipient", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -1538,7 +1625,7 @@ fun SimulatedPoEmailPreviewDialog(
       }
     },
     confirmButton = {
-      Button(
+      GlassClayPillButton(
         onClick = onDismiss,
         modifier = Modifier.testTag("close_simulated_email_preview"),
       ) {

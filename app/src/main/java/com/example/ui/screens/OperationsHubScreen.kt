@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.InventoryItem
 import com.example.data.local.ReorderOrder
 import com.example.ui.InventoryUiState
+import com.example.ui.components.ClayPillShape
 import com.example.ui.components.UserIdentityBanner
 
 enum class OrdersOpsSection(val label: String) {
@@ -98,6 +99,7 @@ fun OperationsHubScreen(
             FilterChip(
               selected = selectedSection == section,
               onClick = { onSelectSection(section) },
+              shape = ClayPillShape,
               label = { Text(section.label, maxLines = 1) },
               modifier = Modifier.testTag("ops_section_${section.name}"),
             )

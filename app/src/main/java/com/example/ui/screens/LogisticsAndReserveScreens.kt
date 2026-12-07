@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,12 +24,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +51,12 @@ import com.example.data.ai.InventoryAnalyticsCalculator
 import com.example.data.local.InventoryItem
 import com.example.data.local.ReorderStatus
 import com.example.ui.InventoryUiState
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.OrangeSecondary
@@ -120,13 +124,12 @@ fun LogisticsFlowSection(
     }
 
     // Schedule Inbound Vehicle card
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -137,7 +140,7 @@ fun LogisticsFlowSection(
             Text("Inbound Delivery Schedule", style = MaterialTheme.typography.titleMedium)
           }
           if (canManageOps) {
-            FilledTonalButton(
+            GlassClaySecondaryButton(
               onClick = { showAddVehicle = !showAddVehicle },
               modifier = Modifier.testTag("toggle_add_vehicle_button"),
             ) {
@@ -154,6 +157,7 @@ fun LogisticsFlowSection(
               FilterChip(
                 selected = vehicleType.equals(preset, ignoreCase = true),
                 onClick = { vehicleType = preset },
+                shape = ClayPillShape,
                 label = { Text(preset, maxLines = 1) },
               )
             }
@@ -165,6 +169,8 @@ fun LogisticsFlowSection(
               label = { Text("Vehicle No.") },
               placeholder = { Text("MH 12 AB 4521") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -172,6 +178,8 @@ fun LogisticsFlowSection(
               onValueChange = { vehicleType = it },
               label = { Text("Type") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
           }
@@ -181,6 +189,8 @@ fun LogisticsFlowSection(
               onValueChange = { supplier = it },
               label = { Text("Supplier") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1.2f),
             )
             OutlinedTextField(
@@ -188,6 +198,8 @@ fun LogisticsFlowSection(
               onValueChange = { dock = it },
               label = { Text("Dock") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(0.6f),
             )
           }
@@ -198,6 +210,8 @@ fun LogisticsFlowSection(
               label = { Text("Day Offset (0=Today)") },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -206,6 +220,8 @@ fun LogisticsFlowSection(
               label = { Text("Hour (0-23)") },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
           }
@@ -215,6 +231,8 @@ fun LogisticsFlowSection(
             label = { Text("Cargo Summary") },
             placeholder = { Text("Restock pallet") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.fillMaxWidth(),
           )
           OutlinedTextField(
@@ -223,9 +241,11 @@ fun LogisticsFlowSection(
             label = { Text("SKU:Qty Pairs (opt.)") },
             placeholder = { Text("SKU-1:20;SKU-2:15") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.fillMaxWidth(),
           )
-          Button(
+          GlassClayPillButton(
             onClick = {
               onAddVehicle(
                 plate,
@@ -260,11 +280,11 @@ fun LogisticsFlowSection(
         } else {
           vehicles.forEach { v ->
             Surface(
-              shape = RoundedCornerShape(10.dp),
+              shape = RoundedCornerShape(16.dp),
               color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Column(modifier = Modifier.padding(10.dp)) {
+              Column(modifier = Modifier.padding(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                   Text("${dayLabel(v.dayOffset)}, ${v.formattedTime()}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                   Text("Dock ${v.dock}", style = MaterialTheme.typography.labelSmall, color = CobaltPrimary, fontWeight = FontWeight.Bold)
@@ -281,13 +301,12 @@ fun LogisticsFlowSection(
     }
 
     // Vehicles per day horizontal bar chart
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Vehicles per Day", style = MaterialTheme.typography.titleMedium)
         perDay.forEachIndexed { dayOffset, count ->
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -325,13 +344,12 @@ fun LogisticsFlowSection(
     }
 
     // Hourly arrivals chart (06:00 to 19:00)
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp)) {
+      Column {
         Text("Arrivals by Hour (06:00–19:00)", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(10.dp))
         Canvas(modifier = Modifier.fillMaxWidth().height(84.dp)) {
@@ -358,23 +376,22 @@ fun LogisticsFlowSection(
     }
 
     if (todayVehicles.isNotEmpty()) {
-      Surface(
+      GlassClaySurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        cornerRadius = 24.dp,
+        contentPadding = PaddingValues(16.dp),
       ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("Today's Arrivals", style = MaterialTheme.typography.titleMedium)
           todayVehicles.forEach { v ->
             val arrived = v.hour * 60 + v.minute <= nowMins
             val badgeColor = if (arrived) StatusHealthy else StatusWarning
             Surface(
-              shape = RoundedCornerShape(10.dp),
-              color = badgeColor.copy(alpha = 0.09f),
+              shape = RoundedCornerShape(16.dp),
+              color = badgeColor.copy(alpha = 0.10f),
               border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f)),
             ) {
-              Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+              Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
@@ -405,13 +422,12 @@ fun LogisticsFlowSection(
     }
 
     // 14-day flow forecast
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("14-Day Stockout vs. Delivery Flow", style = MaterialTheme.typography.titleMedium)
         val okCount = (flowList.size - gapItems.size).coerceAtLeast(0)
         Text(
@@ -423,12 +439,12 @@ fun LogisticsFlowSection(
         )
         gapItems.take(8).forEach { gap ->
           Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = StatusWarning.copy(alpha = 0.08f),
+            shape = RoundedCornerShape(16.dp),
+            color = StatusWarning.copy(alpha = 0.10f),
             border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.3f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(gap.itemName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text("Out ${dayLabel(gap.runsOutDayOffset ?: 0)}", style = MaterialTheme.typography.labelSmall, color = StatusCritical, fontWeight = FontWeight.Bold)
@@ -442,7 +458,7 @@ fun LogisticsFlowSection(
             }
           }
         }
-        Button(
+        GlassClayPillButton(
           onClick = onAskAiCloseGaps,
           enabled = uiState.items.isNotEmpty(),
           modifier = Modifier.fillMaxWidth().testTag("ask_ai_close_gaps_button"),
@@ -489,10 +505,12 @@ fun ReserveAndBackupSection(
       SmallMetricCard("Backup Suppliers", uiState.backupSuppliers.size.toString(), OrangeSecondary, Modifier.weight(1f))
     }
 
-    Surface(
-      shape = RoundedCornerShape(12.dp),
-      color = (if (outWithReserve > 0) StatusCritical else StatusHealthy).copy(alpha = 0.1f),
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
+      cornerRadius = 20.dp,
+      elevation = 6.dp,
+      accentColor = if (outWithReserve > 0) StatusCritical else StatusHealthy,
+      contentPadding = PaddingValues(14.dp),
     ) {
       Text(
         text =
@@ -501,17 +519,15 @@ fun ReserveAndBackupSection(
         style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.SemiBold,
         color = if (outWithReserve > 0) StatusCritical else StatusHealthy,
-        modifier = Modifier.padding(12.dp),
       )
     }
 
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Filled.Shield, contentDescription = null, tint = PurpleTertiary)
           Text("Reserve Stock Vault", style = MaterialTheme.typography.titleMedium)
@@ -529,11 +545,11 @@ fun ReserveAndBackupSection(
                 "${"%.1f".format(item.reserveQuantity / item.dailyUsageRate)}d cover"
               } else "No reserve"
             Surface(
-              shape = RoundedCornerShape(10.dp),
+              shape = RoundedCornerShape(16.dp),
               color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                   Text("${item.name} (${item.sku})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                   Text("Rsv: ${item.reserveQuantity}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = PurpleTertiary)
@@ -541,14 +557,14 @@ fun ReserveAndBackupSection(
                 Text("Main: ${item.quantity} · $coverDays", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (canManageOps) {
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    GlassClayPillButton(
                       onClick = { onReleaseReserve(item) },
                       enabled = item.reserveQuantity > 0,
                       modifier = Modifier.weight(1f),
                     ) {
                       Text("Release", maxLines = 1)
                     }
-                    OutlinedButton(
+                    GlassClaySecondaryButton(
                       onClick = { onHoldReserve(item) },
                       enabled = item.quantity >= 10,
                       modifier = Modifier.weight(1f),
@@ -570,13 +586,12 @@ fun ReserveAndBackupSection(
       }
     }
 
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = CobaltPrimary)
           Text("Backup Suppliers", style = MaterialTheme.typography.titleMedium)
@@ -588,6 +603,8 @@ fun ReserveAndBackupSection(
               onValueChange = { mainSupplier = it },
               label = { Text("Main Supplier") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -595,6 +612,8 @@ fun ReserveAndBackupSection(
               onValueChange = { backupName = it },
               label = { Text("Backup Name") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
           }
@@ -605,6 +624,8 @@ fun ReserveAndBackupSection(
               label = { Text("Lead Days") },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -612,9 +633,11 @@ fun ReserveAndBackupSection(
               onValueChange = { priceDelta = it },
               label = { Text("Cost Delta") },
               singleLine = true,
+              shape = ClayInputShape,
+              colors = glassOutlinedTextFieldColors(),
               modifier = Modifier.weight(1f),
             )
-            Button(
+            GlassClayPillButton(
               onClick = {
                 onAddBackupSupplier(mainSupplier, backupName, leadTimeText.toIntOrNull() ?: 3, priceDelta)
                 mainSupplier = ""
@@ -640,12 +663,12 @@ fun ReserveAndBackupSection(
                 (it.statusEnum == ReorderStatus.PENDING || it.statusEnum == ReorderStatus.APPROVED)
             }
           Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Row(
-              modifier = Modifier.padding(10.dp),
+              modifier = Modifier.padding(12.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -658,7 +681,7 @@ fun ReserveAndBackupSection(
                 )
               }
               if (canManageOps) {
-                FilledTonalButton(
+                GlassClaySecondaryButton(
                   onClick = { onSwitchSupplierToBackup(bk.mainSupplier) },
                   enabled = openCount > 0,
                   modifier = Modifier.testTag("switch_backup_${bk.mainSupplier}"),
@@ -681,13 +704,14 @@ fun SmallMetricCard(
   accent: Color,
   modifier: Modifier = Modifier,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = modifier,
-    shape = RoundedCornerShape(14.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+    cornerRadius = 22.dp,
+    elevation = 8.dp,
+    accentColor = accent,
+    contentPadding = PaddingValues(14.dp),
   ) {
-    Column(modifier = Modifier.padding(12.dp)) {
+    Column {
       Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
       Spacer(Modifier.height(2.dp))
       Text(

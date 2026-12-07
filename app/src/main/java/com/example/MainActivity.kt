@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -69,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -94,6 +96,7 @@ import com.example.firebase.configureAppCheck
 import com.example.ui.InventoryViewModel
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.DemoModeBanner
+import com.example.ui.components.GlassClayBackdrop
 import com.example.ui.components.StockPulseSplashScreen
 import com.example.ui.screens.AddEditItemDialog
 import com.example.ui.screens.AddWarehouseDialog
@@ -200,6 +203,9 @@ fun StockPulseRoot(
     darkTheme = darkThemeEnabled,
     onToggleDarkTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
   ) {
+
+  Box(modifier = Modifier.fillMaxSize()) {
+  GlassClayBackdrop(isDarkTheme = darkThemeEnabled)
 
   Crossfade(
     targetState =
@@ -351,6 +357,7 @@ fun StockPulseRoot(
     TermsViewerDialog(onDismiss = { showAuthTermsDialog = false })
   }
   }
+  }
 }
 
 @Composable
@@ -479,8 +486,14 @@ fun StockPulseApp(
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useRail = maxWidth >= 600.dp
 
+    val navGlassColor =
+      if (isDarkTheme) Color(0xCC121B36) else Color(0xDBFFFFFF)
+    val railGlassColor =
+      if (isDarkTheme) Color(0xBF121B36) else Color(0xCCFFFFFF)
+    val fabShadowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+
     Scaffold(
-      containerColor = MaterialTheme.colorScheme.background,
+      containerColor = Color.Transparent,
       contentWindowInsets = WindowInsets.safeDrawing,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       floatingActionButton = {
@@ -491,9 +504,18 @@ fun StockPulseApp(
               prefilledSkuForAdd = ""
               showAddEditDialog = true
             },
+            shape = RoundedCornerShape(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.testTag("add_item_fab"),
+            modifier =
+              Modifier
+                .shadow(
+                  elevation = 10.dp,
+                  shape = RoundedCornerShape(20.dp),
+                  ambientColor = fabShadowColor,
+                  spotColor = fabShadowColor,
+                )
+                .testTag("add_item_fab"),
           ) {
             Icon(
               imageVector = Icons.Filled.Add,
@@ -504,7 +526,7 @@ fun StockPulseApp(
       },
       bottomBar = {
         if (!useRail) {
-          NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+          NavigationBar(containerColor = navGlassColor, tonalElevation = 0.dp) {
             AppTab.entries.forEach { tab ->
               val selected = currentTab == tab
               NavigationBarItem(
@@ -546,7 +568,7 @@ fun StockPulseApp(
         }
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
           if (useRail) {
-            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationRail(containerColor = railGlassColor) {
               AppTab.entries.forEach { tab ->
                 val selected = currentTab == tab
                 NavigationRailItem(

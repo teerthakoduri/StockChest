@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,13 +32,9 @@ import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +52,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -70,6 +68,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.NeonCyan
@@ -103,7 +104,7 @@ fun AuthScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        .background(Color.Transparent)
         .windowInsetsPadding(WindowInsets.safeDrawing),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -118,12 +119,20 @@ fun AuthScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+      Box(modifier = Modifier.size(108.dp), contentAlignment = Alignment.Center) {
         Surface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-          border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-          modifier = Modifier.fillMaxSize(),
+          color = Color.White.copy(alpha = 0.38f),
+          border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.72f)),
+          modifier =
+            Modifier
+              .fillMaxSize()
+              .shadow(
+                elevation = 12.dp,
+                shape = CircleShape,
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+              ),
         ) {}
         Image(
           painter = painterResource(id = R.drawable.img_stockchest_logo),
@@ -156,13 +165,13 @@ fun AuthScreen(
         visible = showFeatures,
         enter = fadeIn() + slideInVertically { it / 6 },
       ) {
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(18.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+          cornerRadius = 26.dp,
+          elevation = 12.dp,
+          contentPadding = PaddingValues(18.dp),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureRow(
               icon = Icons.Filled.Apartment,
               accent = MaterialTheme.colorScheme.primary,
@@ -201,25 +210,24 @@ fun AuthScreen(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       if (!errorMessage.isNullOrBlank()) {
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(12.dp),
-          color = StatusCritical.copy(alpha = 0.14f),
-          border = BorderStroke(1.dp, StatusCritical.copy(alpha = 0.45f)),
+          cornerRadius = 20.dp,
+          elevation = 6.dp,
+          accentColor = StatusCritical,
+          contentPadding = PaddingValues(12.dp),
         ) {
           Text(
             text = errorMessage,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(12.dp),
           )
         }
       }
 
-      FilledTonalButton(
+      GlassClaySecondaryButton(
         onClick = onDemoModeClick,
         enabled = !isLoading,
-        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth().height(52.dp).testTag("demo_mode_button"),
       ) {
         Icon(
@@ -243,17 +251,9 @@ fun AuthScreen(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
       )
 
-      Button(
+      GlassClayPillButton(
         onClick = onSignInClick,
         enabled = !isLoading,
-        shape = RoundedCornerShape(12.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-            disabledContentColor = MaterialTheme.colorScheme.onPrimary,
-          ),
         modifier = Modifier.fillMaxWidth().height(54.dp).testTag("google_sign_in_button"),
       ) {
         if (isLoading) {

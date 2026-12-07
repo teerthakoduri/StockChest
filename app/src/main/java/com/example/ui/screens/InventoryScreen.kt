@@ -56,8 +56,13 @@ import com.example.data.local.MovementType
 import com.example.ui.InventoryUiState
 import com.example.ui.StockFilter
 import com.example.ui.StockSort
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
 import com.example.ui.components.EmptyStateShowcaseCard
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.components.InventoryItemCard
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianVoid
 
@@ -186,7 +191,8 @@ fun InventoryScreen(
             }
           },
           singleLine = true,
-          shape = RoundedCornerShape(14.dp),
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("search_inventory_input"),
         )
       }
@@ -197,6 +203,7 @@ fun InventoryScreen(
             FilterChip(
               selected = uiState.activeFilter == filter,
               onClick = { onSelectFilter(filter) },
+              shape = ClayPillShape,
               label = { Text(filter.label, maxLines = 1) },
               modifier = Modifier.testTag("filter_${filter.name}"),
             )
@@ -210,6 +217,7 @@ fun InventoryScreen(
             FilterChip(
               selected = uiState.selectedWarehouseFilter == null,
               onClick = { onSelectWarehouseFilter(null) },
+              shape = ClayPillShape,
               label = { Text("All Hubs", maxLines = 1) },
             )
           }
@@ -219,6 +227,7 @@ fun InventoryScreen(
               onClick = {
                 onSelectWarehouseFilter(if (uiState.selectedWarehouseFilter == wh.name) null else wh.name)
               },
+              shape = ClayPillShape,
               label = {
                 Text(if (wh.code.isNotBlank()) "${wh.name} (${wh.code})" else wh.name, maxLines = 1)
               },
@@ -228,6 +237,7 @@ fun InventoryScreen(
             item {
               AssistChip(
                 onClick = onOpenAddWarehouse,
+                shape = ClayPillShape,
                 label = { Text("Add Hub", maxLines = 1) },
                 leadingIcon = {
                   Icon(Icons.Filled.Add, contentDescription = "Add warehouse", modifier = Modifier.size(16.dp))
@@ -246,6 +256,7 @@ fun InventoryScreen(
               FilterChip(
                 selected = uiState.selectedCategory == null,
                 onClick = { onSelectCategory(null) },
+                shape = ClayPillShape,
                 label = { Text("All Categories", maxLines = 1) },
               )
             }
@@ -253,6 +264,7 @@ fun InventoryScreen(
               FilterChip(
                 selected = uiState.selectedCategory == cat,
                 onClick = { onSelectCategory(if (uiState.selectedCategory == cat) null else cat) },
+                shape = ClayPillShape,
                 label = { Text(cat, maxLines = 1) },
               )
             }
@@ -274,6 +286,7 @@ fun InventoryScreen(
             FilterChip(
               selected = selected,
               onClick = { onSelectSort(sort) },
+              shape = ClayPillShape,
               label = { Text(sort.label, maxLines = 1) },
               trailingIcon =
                 if (selected && sort != StockSort.DEFAULT) {
@@ -328,13 +341,14 @@ private fun QuickScanEntryCard(
 ) {
   val types = listOf(MovementType.SALE, MovementType.RECEIVE, MovementType.DAMAGED, MovementType.LOST)
 
-  Surface(
+  GlassClaySurface(
     modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(14.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.35f)),
+    cornerRadius = 22.dp,
+    elevation = 8.dp,
+    accentColor = NeonCyan,
+    contentPadding = PaddingValues(14.dp),
   ) {
-    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -354,6 +368,7 @@ private fun QuickScanEntryCard(
           FilterChip(
             selected = selectedType == t,
             onClick = { onSelectType(t) },
+            shape = ClayPillShape,
             label = { Text(t.label, maxLines = 1) },
           )
         }
@@ -364,6 +379,8 @@ private fun QuickScanEntryCard(
           onValueChange = onSkuChange,
           label = { Text("SKU or name") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.weight(1f).testTag("quick_scan_sku_input"),
         )
         OutlinedTextField(
@@ -372,11 +389,14 @@ private fun QuickScanEntryCard(
           label = { Text("Qty") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.widthIn(min = 66.dp, max = 80.dp).testTag("quick_scan_qty_input"),
         )
-        Button(
+        GlassClayPillButton(
           onClick = onSubmit,
           enabled = skuInput.isNotBlank() && (qtyText.toIntOrNull() ?: 0) > 0,
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           modifier = Modifier.testTag("quick_scan_submit_button"),
         ) {
           Text("Log", maxLines = 1)

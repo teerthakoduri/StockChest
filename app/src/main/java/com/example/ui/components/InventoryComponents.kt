@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,8 +43,6 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -132,15 +131,16 @@ fun UserIdentityBanner(
     if (userId.length > 10) "${userId.take(6)}...${userId.takeLast(4)}" else userId
   }
 
-  Surface(
+  GlassClaySurface(
     onClick = onOpenProfile,
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = primary,
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     modifier = modifier.fillMaxWidth().testTag("user_identity_banner"),
-    shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, primary.copy(alpha = 0.28f)),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+      modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -168,9 +168,9 @@ fun UserIdentityBanner(
             modifier = Modifier.weight(1f, fill = false),
           )
           Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = roleColor.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, roleColor.copy(alpha = 0.4f)),
+            shape = ClayPillShape,
+            color = roleColor.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, roleColor.copy(alpha = 0.45f)),
           ) {
             Text(
               text = roleTagText,
@@ -258,9 +258,11 @@ fun DemoModeBanner(
   modifier: Modifier = Modifier,
 ) {
   val accent = StatusWarning
+  val isDark = LocalIsDarkTheme.current
   Surface(
     modifier = modifier.fillMaxWidth().testTag("demo_mode_banner"),
-    color = accent.copy(alpha = 0.13f),
+    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+    color = if (isDark) Color(0xCC2A1D08) else Color(0xD9FFF5DC),
     border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
   ) {
     Column(
@@ -350,6 +352,7 @@ fun DemoModeBanner(
           FilterChip(
             selected = activeRole == role,
             onClick = { onSelectRole(role) },
+            shape = ClayPillShape,
             label = { Text(role.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
             modifier = Modifier.testTag("demo_role_chip_${role.name}"),
           )
@@ -438,13 +441,14 @@ private fun GradientKpiCard(
   accent: Color,
   modifier: Modifier = Modifier,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = accent,
+    contentPadding = PaddingValues(14.dp),
   ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -486,18 +490,17 @@ fun LiveBulletinBar(
   modifier: Modifier = Modifier,
 ) {
   if (items.isEmpty()) return
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(12.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 22.dp,
+    elevation = 8.dp,
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Row(
         modifier =
           Modifier
             .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
       ) {
@@ -560,13 +563,13 @@ fun StockHealthDonutCard(
     label = "donut_sweep",
   )
 
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    contentPadding = PaddingValues(16.dp),
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
       Text(
         text = "Stock Health Distribution",
         style = MaterialTheme.typography.titleMedium,
@@ -664,11 +667,10 @@ fun WarehouseZoneGrid(
   val grouped = remember(items) { items.groupBy { it.category }.entries.toList() }
   val todayVehicles = remember(vehicles) { vehicles.filter { it.dayOffset == 0 } }
 
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 26.dp,
+    elevation = 10.dp,
   ) {
     Column {
       Box(modifier = Modifier.fillMaxWidth().height(92.dp)) {
@@ -730,9 +732,9 @@ fun WarehouseZoneGrid(
                     }
                   Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    color = accent.copy(alpha = 0.12f),
-                    border = BorderStroke(1.2.dp, accent.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
                   ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                       Text(
@@ -842,14 +844,15 @@ fun InventoryItemCard(
   val daysToExpiry = item.daysUntilExpiry()
   val thumbRes = remember(item.category, item.sku) { categoryThumbnailRes(item.category, item.sku) }
 
-  Card(
+  GlassClaySurface(
     onClick = onCardClick,
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = statusColor,
+    contentPadding = PaddingValues(14.dp),
     modifier = modifier.fillMaxWidth().animateContentSize().testTag("inventory_card_${item.sku}"),
-    shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.28f)),
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1114,13 +1117,14 @@ fun DemandTrajectoryChart(
     label = "demand_reveal",
   )
 
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, primary.copy(alpha = 0.28f)),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    accentColor = primary,
+    contentPadding = PaddingValues(16.dp),
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1228,11 +1232,10 @@ fun WarehouseHeroIllustration(
   totalUnits: Int,
   modifier: Modifier = Modifier,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 26.dp,
+    elevation = 10.dp,
   ) {
     Column {
       Canvas(
@@ -1388,13 +1391,13 @@ fun WeeklySalesAreaCard(
     label = "sales_reveal",
   )
 
-  Surface(
+  GlassClaySurface(
     modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 24.dp,
+    elevation = 10.dp,
+    contentPadding = PaddingValues(16.dp),
   ) {
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

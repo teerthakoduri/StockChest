@@ -70,8 +70,14 @@ import com.example.R
 import com.example.data.local.InventoryItem
 import com.example.data.local.ReorderStatus
 import com.example.ui.InventoryUiState
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.components.PulsingTelemetryDot
 import com.example.ui.components.UserIdentityBanner
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianSurface
@@ -166,13 +172,12 @@ fun WarehousesHubScreen(
         )
       }
 
-      // Futuristic Multi-Warehouse Hero Banner
+      // Glass-Clay Multi-Warehouse Hero Banner
       item {
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth().testTag("multi_warehouse_hero"),
-          shape = RoundedCornerShape(22.dp),
-          color = ObsidianSurface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+          cornerRadius = 26.dp,
+          elevation = 12.dp,
         ) {
           Box(modifier = Modifier.fillMaxWidth().height(168.dp)) {
             Image(
@@ -257,23 +262,16 @@ fun WarehousesHubScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Button(
+            GlassClayPillButton(
               onClick = { showAddHubForm = !showAddHubForm },
-              shape = RoundedCornerShape(12.dp),
-              colors =
-                ButtonDefaults.buttonColors(
-                  containerColor = MaterialTheme.colorScheme.primary,
-                  contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
               modifier = Modifier.weight(1f).testTag("toggle_add_hub_button"),
             ) {
               Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text(if (showAddHubForm) "Hide Hub Form" else "New Hub", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            FilledTonalButton(
+            GlassClaySecondaryButton(
               onClick = { showTransferForm = !showTransferForm },
-              shape = RoundedCornerShape(12.dp),
               modifier = Modifier.weight(1f).testTag("toggle_transfer_form_button"),
             ) {
               Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -287,13 +285,14 @@ fun WarehousesHubScreen(
       // Collapsible Add Warehouse Card
       item {
         AnimatedVisibility(visible = canManageOps && showAddHubForm) {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            accentColor = MaterialTheme.colorScheme.primary,
+            contentPadding = PaddingValues(14.dp),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Apartment, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Register Warehouse Facility", style = MaterialTheme.typography.titleMedium)
@@ -307,6 +306,7 @@ fun WarehousesHubScreen(
                       newWarehouseCode = preset.code
                       newWarehouseBins = preset.binsCsv
                     },
+                    shape = ClayPillShape,
                     label = { Text(preset.shortLabel, maxLines = 1) },
                   )
                 }
@@ -318,6 +318,8 @@ fun WarehousesHubScreen(
                   label = { Text("Hub name") },
                   placeholder = { Text("Mumbai Bhiwandi Hub") },
                   singleLine = true,
+                  shape = ClayInputShape,
+                  colors = glassOutlinedTextFieldColors(),
                   modifier = Modifier.weight(1.3f).testTag("new_warehouse_input"),
                 )
                 OutlinedTextField(
@@ -326,6 +328,8 @@ fun WarehousesHubScreen(
                   label = { Text("Code") },
                   placeholder = { Text("MUM-01") },
                   singleLine = true,
+                  shape = ClayInputShape,
+                  colors = glassOutlinedTextFieldColors(),
                   modifier = Modifier.weight(0.7f).testTag("new_warehouse_code"),
                 )
               }
@@ -336,9 +340,11 @@ fun WarehousesHubScreen(
                   label = { Text("Rack bins CSV") },
                   placeholder = { Text("A1, A2, B1") },
                   singleLine = true,
+                  shape = ClayInputShape,
+                  colors = glassOutlinedTextFieldColors(),
                   modifier = Modifier.weight(1f).testTag("new_warehouse_bins"),
                 )
-                Button(
+                GlassClayPillButton(
                   onClick = {
                     onAddWarehouse(newWarehouseName, newWarehouseCode, newWarehouseBins)
                     newWarehouseName = ""
@@ -359,13 +365,14 @@ fun WarehousesHubScreen(
       // Collapsible Stock Transfer Card
       item {
         AnimatedVisibility(visible = canManageOps && showTransferForm) {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, CobaltBright.copy(alpha = 0.4f)),
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            accentColor = CobaltBright,
+            contentPadding = PaddingValues(14.dp),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = CobaltBright)
                 Text("Inter-Warehouse Transfer", style = MaterialTheme.typography.titleMedium)
@@ -382,6 +389,7 @@ fun WarehousesHubScreen(
                     FilterChip(
                       selected = selectedTransferItemId == item.id,
                       onClick = { selectedTransferItemId = item.id },
+                      shape = ClayPillShape,
                       label = { Text(item.sku, maxLines = 1) },
                     )
                   }
@@ -392,6 +400,7 @@ fun WarehousesHubScreen(
                     FilterChip(
                       selected = fromWarehouse == wh.name,
                       onClick = { fromWarehouse = wh.name },
+                      shape = ClayPillShape,
                       label = { Text(wh.name, maxLines = 1) },
                     )
                   }
@@ -402,6 +411,7 @@ fun WarehousesHubScreen(
                     FilterChip(
                       selected = toWarehouse == wh.name,
                       onClick = { toWarehouse = wh.name },
+                      shape = ClayPillShape,
                       label = { Text(wh.name, maxLines = 1) },
                     )
                   }
@@ -412,6 +422,7 @@ fun WarehousesHubScreen(
                       FilterChip(
                         selected = toBin.equals(bin, ignoreCase = true),
                         onClick = { toBin = bin },
+                        shape = ClayPillShape,
                         label = { Text("Bin $bin", maxLines = 1) },
                       )
                     }
@@ -424,6 +435,8 @@ fun WarehousesHubScreen(
                     label = { Text("Target Bin") },
                     placeholder = { Text("B2") },
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.weight(1f),
                   )
                   OutlinedTextField(
@@ -432,9 +445,11 @@ fun WarehousesHubScreen(
                     label = { Text("Qty") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.width(80.dp),
                   )
-                  Button(
+                  GlassClayPillButton(
                     onClick = {
                       val qty = transferQtyText.toIntOrNull() ?: 0
                       onTransferStock(selectedTransferItemId, fromWarehouse, toWarehouse, toBin, qty)
@@ -473,18 +488,18 @@ fun WarehousesHubScreen(
 
       if (uiState.warehouses.isEmpty()) {
         item {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            contentPadding = PaddingValues(16.dp),
           ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Image(
                 painter = painterResource(id = R.drawable.img_html_warehouse_banner),
                 contentDescription = "Warehouse facility racks",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)),
               )
               Text(
                 text = "No warehouse hubs configured yet",
@@ -517,18 +532,19 @@ fun WarehousesHubScreen(
           val isExpanded = expandedWarehouseId == wh.id
 
           val primary = MaterialTheme.colorScheme.primary
-          Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, if (isExpanded) primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+          GlassClaySurface(
+            onClick = { expandedWarehouseId = if (isExpanded) null else wh.id },
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            accentColor = if (isExpanded) primary else null,
+            contentPadding = PaddingValues(14.dp),
             modifier =
               Modifier
                 .fillMaxWidth()
                 .animateContentSize()
-                .clickable { expandedWarehouseId = if (isExpanded) null else wh.id }
                 .testTag("warehouse_hub_card_${wh.name}"),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -633,9 +649,11 @@ fun WarehousesHubScreen(
                     onValueChange = { editingBinsCsv = it },
                     label = { Text("Bins CSV") },
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.weight(1f),
                   )
-                  Button(
+                  GlassClayPillButton(
                     onClick = {
                       onUpdateWarehouseBins(wh.docId, editingBinsCsv)
                       editingBinsWarehouseId = null
@@ -690,7 +708,7 @@ fun WarehousesHubScreen(
                         )
                       }
                     }
-                    OutlinedButton(
+                    GlassClaySecondaryButton(
                       onClick = { onOpenStockForWarehouse(wh.name) },
                       modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -706,17 +724,16 @@ fun WarehousesHubScreen(
 
       // Collapsible FIFO Batches & Lead-Time Reorders
       item {
-        Surface(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .clickable { showBatchSection = !showBatchSection },
-          shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, PurpleBright.copy(alpha = 0.35f)),
+        GlassClaySurface(
+          onClick = { showBatchSection = !showBatchSection },
+          cornerRadius = 22.dp,
+          elevation = 8.dp,
+          accentColor = PurpleBright,
+          contentPadding = PaddingValues(14.dp),
+          modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -742,13 +759,13 @@ fun WarehousesHubScreen(
 
       item {
         AnimatedVisibility(visible = showBatchSection) {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            contentPadding = PaddingValues(14.dp),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Text(
                 "Oldest lots are drawn first (FIFO) on sales.",
                 style = MaterialTheme.typography.bodySmall,
@@ -760,6 +777,7 @@ fun WarehousesHubScreen(
                     FilterChip(
                       selected = batchItemId == item.id,
                       onClick = { batchItemId = item.id },
+                      shape = ClayPillShape,
                       label = { Text(item.sku, maxLines = 1) },
                     )
                   }
@@ -771,6 +789,8 @@ fun WarehousesHubScreen(
                     label = { Text("Batch code") },
                     placeholder = { Text("LOT-2026") },
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.weight(1f),
                   )
                   OutlinedTextField(
@@ -779,6 +799,8 @@ fun WarehousesHubScreen(
                     label = { Text("Qty") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.width(80.dp),
                   )
                 }
@@ -789,9 +811,11 @@ fun WarehousesHubScreen(
                     label = { Text("Expires in days") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = ClayInputShape,
+                    colors = glassOutlinedTextFieldColors(),
                     modifier = Modifier.weight(1f),
                   )
-                  Button(
+                  GlassClayPillButton(
                     onClick = {
                       val qty = batchQtyText.toIntOrNull() ?: 0
                       val expDays = batchExpiryDaysText.toIntOrNull()
@@ -891,13 +915,14 @@ fun WarehousesHubScreen(
 
       if (suggestions.isNotEmpty()) {
         item {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, OrangeBright.copy(alpha = 0.35f)),
+            cornerRadius = 24.dp,
+            elevation = 10.dp,
+            accentColor = OrangeBright,
+            contentPadding = PaddingValues(14.dp),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.ShoppingBag, contentDescription = null, tint = OrangeSecondary)
                 Text("Lead-Time Reorder Suggestions", style = MaterialTheme.typography.titleMedium)

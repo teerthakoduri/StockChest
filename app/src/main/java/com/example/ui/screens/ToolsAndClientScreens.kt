@@ -2,10 +2,10 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,14 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +32,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.InventoryItem
 import com.example.ui.InventoryUiState
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.StatusHealthy
 
@@ -54,13 +56,12 @@ fun ToolsSection(
 
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // Physical Stocktake
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Filled.FactCheck, contentDescription = null, tint = CobaltPrimary)
           Text("Physical Stocktake / Count", style = MaterialTheme.typography.titleMedium)
@@ -78,6 +79,7 @@ fun ToolsSection(
                 stocktakeSku = item.sku
                 stocktakeCount = item.quantity.toString()
               },
+              shape = ClayPillShape,
               label = { Text("${item.sku} (${item.quantity})") },
             )
           }
@@ -88,6 +90,8 @@ fun ToolsSection(
             onValueChange = { stocktakeSku = it },
             label = { Text("SKU") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
@@ -96,6 +100,8 @@ fun ToolsSection(
             label = { Text("Counted qty") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             modifier = Modifier.weight(1f),
           )
         }
@@ -104,10 +110,12 @@ fun ToolsSection(
           onValueChange = { stocktakeReason = it },
           label = { Text("Bin / Reason") },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.fillMaxWidth(),
         )
         val matchedItem = uiState.items.firstOrNull { it.sku.equals(stocktakeSku.trim(), ignoreCase = true) }
-        Button(
+        GlassClayPillButton(
           onClick = {
             val count = stocktakeCount.toIntOrNull()
             if (matchedItem != null && count != null) {
@@ -123,13 +131,12 @@ fun ToolsSection(
     }
 
     // Backup, Restore & CSV Exports (zero-permission Android SAF)
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 1.dp,
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Filled.Backup, contentDescription = null, tint = StatusHealthy)
           Text("Backup, Restore & CSV Exports", style = MaterialTheme.typography.titleMedium)
@@ -140,13 +147,13 @@ fun ToolsSection(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Button(onClick = onExportBackupJson, modifier = Modifier.weight(1f).testTag("backup_json_button")) {
+          GlassClayPillButton(onClick = onExportBackupJson, modifier = Modifier.weight(1f).testTag("backup_json_button")) {
             Icon(Icons.Filled.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text("Save JSON", maxLines = 1)
           }
           if (uiState.effectiveRole.canRestoreBackup) {
-            FilledTonalButton(onClick = onImportBackupJson, modifier = Modifier.weight(1f).testTag("restore_json_button")) {
+            GlassClaySecondaryButton(onClick = onImportBackupJson, modifier = Modifier.weight(1f).testTag("restore_json_button")) {
               Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text("Restore JSON", maxLines = 1)
@@ -161,10 +168,10 @@ fun ToolsSection(
           )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = onExportInventoryCsv, modifier = Modifier.weight(1f)) {
+          GlassClaySecondaryButton(onClick = onExportInventoryCsv, modifier = Modifier.weight(1f)) {
             Text("Inventory CSV", maxLines = 1)
           }
-          OutlinedButton(onClick = onExportMovementsCsv, modifier = Modifier.weight(1f)) {
+          GlassClaySecondaryButton(onClick = onExportMovementsCsv, modifier = Modifier.weight(1f)) {
             Text("Movements CSV", maxLines = 1)
           }
         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,16 +41,13 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,11 +82,16 @@ import com.example.R
 import com.example.data.ai.GeminiAiForecastRepository
 import com.example.data.local.TermsLegalCopy
 import com.example.ui.ApiKeyVerificationState
+import com.example.ui.components.ClayDialogShape
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
+import com.example.ui.components.GlassClayBackdrop
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
+import com.example.ui.components.glassDialogContainerColor
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.ObsidianSurfaceElevated
-import com.example.ui.theme.ObsidianVoid
-import com.example.ui.theme.PurpleBright
 import com.example.ui.theme.StatusCritical
 import com.example.ui.theme.StatusHealthy
 
@@ -106,7 +109,7 @@ fun TermsConsentScreen(
     modifier =
       modifier
         .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
+        .background(Color.Transparent)
         .windowInsetsPadding(WindowInsets.safeDrawing),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -158,16 +161,12 @@ fun TermsConsentScreen(
       }
 
       TermsLegalCopy.sections.forEach { (title, body) ->
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+          cornerRadius = 24.dp,
+          contentPadding = PaddingValues(16.dp),
         ) {
-          Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
               text = title,
               style = MaterialTheme.typography.titleSmall,
@@ -183,16 +182,13 @@ fun TermsConsentScreen(
         }
       }
 
-      Surface(
+      GlassClaySurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        cornerRadius = 24.dp,
+        accentColor = MaterialTheme.colorScheme.primary,
+        contentPadding = PaddingValues(14.dp),
       ) {
-        Column(
-          modifier = Modifier.padding(12.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           ConsentCheckboxRow(
             checked = acceptedDisclaimer,
             onToggle = { acceptedDisclaimer = !acceptedDisclaimer },
@@ -219,24 +215,15 @@ fun TermsConsentScreen(
           .padding(horizontal = 20.dp, vertical = 14.dp),
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      OutlinedButton(
+      GlassClaySecondaryButton(
         onClick = onDecline,
-        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.weight(0.9f).height(52.dp).testTag("decline_terms_button"),
       ) {
         Text("Decline", maxLines = 1)
       }
-      Button(
+      GlassClayPillButton(
         onClick = onAccept,
         enabled = canContinue,
-        shape = RoundedCornerShape(12.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-          ),
         modifier = Modifier.weight(1.4f).height(52.dp).testTag("accept_terms_button"),
       ) {
         Text("Accept & Continue", fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -285,6 +272,8 @@ fun TermsViewerDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = ClayDialogShape,
+    containerColor = glassDialogContainerColor(),
     title = {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -374,14 +363,15 @@ fun GeminiKeySetupDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .background(MaterialTheme.colorScheme.background)
-          .windowInsetsPadding(WindowInsets.safeDrawing),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+      GlassClayBackdrop()
+      Column(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
       // Top Header Bar
       Row(
         modifier =
@@ -443,8 +433,8 @@ fun GeminiKeySetupDialog(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Surface(
-          shape = RoundedCornerShape(999.dp),
-          color = MaterialTheme.colorScheme.primaryContainer,
+          shape = ClayPillShape,
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
         ) {
           Text(
@@ -457,14 +447,14 @@ fun GeminiKeySetupDialog(
         }
 
         if (hasExistingKey && !maskedExistingKey.isNullOrBlank()) {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = StatusHealthy.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, StatusHealthy.copy(alpha = 0.45f)),
+            cornerRadius = 20.dp,
+            elevation = 6.dp,
+            accentColor = StatusHealthy,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -497,7 +487,7 @@ fun GeminiKeySetupDialog(
           title = "Open Google AI Studio",
           subtitle = "Tap below to open aistudio.google.com/apikey in your browser.",
         ) {
-          OutlinedButton(
+          GlassClaySecondaryButton(
             onClick = {
               try {
                 context.startActivity(
@@ -508,7 +498,6 @@ fun GeminiKeySetupDialog(
                 linkError = "Open ${TermsLegalCopy.GEMINI_AI_STUDIO_URL} in your browser."
               }
             },
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth().testTag("open_ai_studio_key_link"),
           ) {
             Icon(
@@ -550,7 +539,7 @@ fun GeminiKeySetupDialog(
                 pasteFeedback = "Gemini key pasted from clipboard."
                 onResetVerification()
               },
-              shape = RoundedCornerShape(10.dp),
+              shape = ClayInputShape,
               color = NeonCyan.copy(alpha = 0.16f),
               border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
               modifier = Modifier.fillMaxWidth().testTag("detected_clipboard_key_banner"),
@@ -586,6 +575,8 @@ fun GeminiKeySetupDialog(
             label = { Text("Gemini API Key") },
             placeholder = { Text("AIza...") },
             singleLine = true,
+            shape = ClayInputShape,
+            colors = glassOutlinedTextFieldColors(),
             visualTransformation =
               if (showPlaintext) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
@@ -600,7 +591,7 @@ fun GeminiKeySetupDialog(
             modifier = Modifier.fillMaxWidth().testTag("gemini_key_input"),
           )
 
-          FilledTonalButton(
+          GlassClaySecondaryButton(
             onClick = {
               val clip = readClipboardText()?.trim().orEmpty()
               val extracted = GeminiAiForecastRepository.extractKeyCandidate(clip)
@@ -704,17 +695,9 @@ fun GeminiKeySetupDialog(
             }
           }
 
-          Button(
+          GlassClayPillButton(
             onClick = { onVerifyAndSaveKey(keyInput.trim()) },
             enabled = keyInput.trim().length >= 10 && !isChecking,
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-              ),
             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("save_gemini_key_button"),
           ) {
             Text(
@@ -732,6 +715,7 @@ fun GeminiKeySetupDialog(
           )
         }
       }
+      }
     }
   }
 }
@@ -743,14 +727,12 @@ private fun GuideStepCard(
   subtitle: String,
   content: @Composable (() -> Unit)? = null,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+    cornerRadius = 24.dp,
+    contentPadding = PaddingValues(16.dp),
   ) {
     Column(
-      modifier = Modifier.padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(

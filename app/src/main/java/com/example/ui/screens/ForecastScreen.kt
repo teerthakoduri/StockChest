@@ -29,17 +29,11 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -68,9 +62,15 @@ import com.example.data.ai.ForecastRisk
 import com.example.data.local.AiForecastMode
 import com.example.ui.ForecastUiState
 import com.example.ui.InventoryUiState
+import com.example.ui.components.ClayInputShape
+import com.example.ui.components.ClayPillShape
 import com.example.ui.components.DemandTrajectoryChart
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.components.PulsingTelemetryDot
 import com.example.ui.components.UserIdentityBanner
+import com.example.ui.components.glassOutlinedTextFieldColors
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PurpleBright
@@ -127,13 +127,13 @@ fun ForecastScreen(
       }
 
       item {
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(20.dp),
-          color = ObsidianVoid,
-          border = BorderStroke(1.dp, PurpleBright.copy(alpha = 0.45f)),
+          cornerRadius = 26.dp,
+          elevation = 12.dp,
+          accentColor = PurpleBright,
         ) {
-          Box(modifier = Modifier.fillMaxWidth().height(148.dp)) {
+          Box(modifier = Modifier.fillMaxWidth().height(152.dp).background(ObsidianVoid)) {
             Image(
               painter = painterResource(id = R.drawable.img_forecast_clean_banner),
               contentDescription = "Warehouse shelves and inventory stock banner",
@@ -144,9 +144,9 @@ fun ForecastScreen(
               modifier =
                 Modifier.fillMaxSize()
                   .background(
-                    Brush.verticalGradient(listOf(ObsidianVoid.copy(alpha = 0.28f), ObsidianVoid.copy(alpha = 0.94f)))
+                    Brush.verticalGradient(listOf(ObsidianVoid.copy(alpha = 0.25f), ObsidianVoid.copy(alpha = 0.92f)))
                   )
-                  .padding(16.dp),
+                  .padding(18.dp),
               contentAlignment = Alignment.BottomStart,
             ) {
               Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -181,13 +181,13 @@ fun ForecastScreen(
 
       // 3-Choice Forecast Engine Selector
       item {
-        Surface(
+        GlassClaySurface(
           modifier = Modifier.fillMaxWidth().testTag("ai_mode_selector_card"),
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+          cornerRadius = 24.dp,
+          accentColor = MaterialTheme.colorScheme.primary,
+          contentPadding = PaddingValues(16.dp),
         ) {
-          Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
               text = "Choose Forecast Mode",
               style = MaterialTheme.typography.titleSmall,
@@ -198,6 +198,7 @@ fun ForecastScreen(
                 FilterChip(
                   selected = uiState.aiForecastMode == mode,
                   onClick = { onSetAiMode(mode) },
+                  shape = ClayPillShape,
                   label = { Text(mode.label, maxLines = 1) },
                   modifier = Modifier.testTag("ai_mode_${mode.storageKey}"),
                 )
@@ -226,14 +227,14 @@ fun ForecastScreen(
 
       if (uiState.isDemoMode && uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
         item {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth().testTag("demo_ai_notice_card"),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, StatusHealthy.copy(alpha = 0.45f)),
+            cornerRadius = 22.dp,
+            elevation = 8.dp,
+            accentColor = StatusHealthy,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -262,19 +263,14 @@ fun ForecastScreen(
       } else if (!uiState.isDemoMode && uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
         // BYOK Token Ownership Card
         item {
-          Surface(
+          GlassClaySurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border =
-              BorderStroke(
-                1.dp,
-                if (uiState.hasUserGeminiKey) StatusHealthy.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
-              ),
+            cornerRadius = 22.dp,
+            elevation = 8.dp,
+            accentColor = if (uiState.hasUserGeminiKey) StatusHealthy else MaterialTheme.colorScheme.primary,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -309,7 +305,7 @@ fun ForecastScreen(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
-              OutlinedButton(
+              GlassClaySecondaryButton(
                 onClick = onOpenGeminiKeySetup,
                 modifier = Modifier.testTag("manage_gemini_key_button"),
               ) {
@@ -324,14 +320,8 @@ fun ForecastScreen(
       item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           if (uiState.aiForecastMode == AiForecastMode.BUILTIN_MATH) {
-            Button(
+            GlassClayPillButton(
               onClick = onRunOfflineAnalytics,
-              shape = RoundedCornerShape(12.dp),
-              colors =
-                ButtonDefaults.buttonColors(
-                  containerColor = MaterialTheme.colorScheme.primary,
-                  contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
               modifier = Modifier.fillMaxWidth().testTag("offline_analytics_button"),
             ) {
               Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -339,17 +329,11 @@ fun ForecastScreen(
               Text("Run Built-in Math Forecast (0 Tokens)", fontWeight = FontWeight.Bold, maxLines = 1)
             }
           } else {
-            Button(
+            GlassClayPillButton(
               onClick = {
                 if (uiState.isDemoMode || uiState.hasUserGeminiKey) onRunForecast()
                 else onOpenGeminiKeySetup()
               },
-              shape = RoundedCornerShape(12.dp),
-              colors =
-                ButtonDefaults.buttonColors(
-                  containerColor = MaterialTheme.colorScheme.primary,
-                  contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
               modifier = Modifier.fillMaxWidth().testTag("run_forecast_button"),
             ) {
               Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -373,18 +357,16 @@ fun ForecastScreen(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               if (uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
-                FilledTonalButton(
+                GlassClaySecondaryButton(
                   onClick = onRunOfflineAnalytics,
-                  shape = RoundedCornerShape(12.dp),
                   modifier = Modifier.weight(1f).testTag("offline_analytics_button"),
                 ) {
                   Text("Built-in Math", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
               }
               if (uiState.effectiveRole.canManageCatalog) {
-                FilledTonalButton(
+                GlassClaySecondaryButton(
                   onClick = onRunAutoReorderSweep,
-                  shape = RoundedCornerShape(12.dp),
                   modifier = Modifier.weight(1f).testTag("auto_reorder_sweep_button"),
                 ) {
                   Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -392,9 +374,8 @@ fun ForecastScreen(
                   Text("Auto-Order", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (uiState.pendingOrderCount > 0) {
-                  FilledTonalButton(
+                  GlassClaySecondaryButton(
                     onClick = onApproveAllPending,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).testTag("ai_approve_all_button"),
                   ) {
                     Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -432,16 +413,12 @@ fun ForecastScreen(
       when (val state = uiState.forecastState) {
         ForecastUiState.Idle -> {
           item {
-            Surface(
+            GlassClaySurface(
               modifier = Modifier.fillMaxWidth(),
-              shape = MaterialTheme.shapes.medium,
-              color = MaterialTheme.colorScheme.surface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+              cornerRadius = 24.dp,
+              contentPadding = PaddingValues(18.dp),
             ) {
-              Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                   text = "Demand & Runway Analytics",
                   style = MaterialTheme.typography.titleSmall,
@@ -468,16 +445,13 @@ fun ForecastScreen(
         }
         ForecastUiState.NeedsApiKey -> {
           item {
-            Surface(
+            GlassClaySurface(
               modifier = Modifier.fillMaxWidth(),
-              shape = MaterialTheme.shapes.medium,
-              color = MaterialTheme.colorScheme.surface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+              cornerRadius = 24.dp,
+              accentColor = MaterialTheme.colorScheme.primary,
+              contentPadding = PaddingValues(16.dp),
             ) {
-              Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                   text = "Your Own Gemini API Key Required for Cloud AI",
                   style = MaterialTheme.typography.titleSmall,
@@ -491,13 +465,13 @@ fun ForecastScreen(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Button(
+                  GlassClayPillButton(
                     onClick = onOpenGeminiKeySetup,
                     modifier = Modifier.weight(1f),
                   ) {
                     Text("Add Gemini Key", maxLines = 1)
                   }
-                  OutlinedButton(
+                  GlassClaySecondaryButton(
                     onClick = onRunOfflineAnalytics,
                     modifier = Modifier.weight(1f),
                   ) {
@@ -520,23 +494,23 @@ fun ForecastScreen(
         }
         is ForecastUiState.Error -> {
           item {
-            Surface(
+            GlassClaySurface(
               modifier = Modifier.fillMaxWidth(),
-              shape = MaterialTheme.shapes.medium,
-              color = StatusCritical.copy(alpha = 0.12f),
-              border = BorderStroke(1.dp, StatusCritical.copy(alpha = 0.4f)),
+              cornerRadius = 22.dp,
+              accentColor = StatusCritical,
+              contentPadding = PaddingValues(16.dp),
             ) {
-              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                   text = state.message,
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.error,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  OutlinedButton(onClick = onRunForecast) {
+                  GlassClaySecondaryButton(onClick = onRunForecast) {
                     Text("Retry Gemini AI")
                   }
-                  OutlinedButton(onClick = onOpenGeminiKeySetup) {
+                  GlassClaySecondaryButton(onClick = onOpenGeminiKeySetup) {
                     Text("Update Key")
                   }
                 }
@@ -580,13 +554,13 @@ private fun AskAiCard(
   onReportAiMessage: (Int) -> Unit,
   onSubmit: (String) -> Unit,
 ) {
-  Surface(
+  GlassClaySurface(
     modifier = Modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+    cornerRadius = 24.dp,
+    accentColor = MaterialTheme.colorScheme.primary,
+    contentPadding = PaddingValues(16.dp),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
           text = if (uiState.isDemoMode) "Ask Simulated Demo AI Assistant" else "Ask Gemini AI Assistant",
@@ -604,7 +578,7 @@ private fun AskAiCard(
         )
       }
       if (!uiState.isDemoMode && !uiState.hasUserGeminiKey) {
-        OutlinedButton(
+        GlassClaySecondaryButton(
           onClick = onOpenGeminiKeySetup,
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -618,14 +592,15 @@ private fun AskAiCard(
         val actualIndex = startOffset + localIdx
         val isUser = msg.sender == "You"
         Surface(
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(16.dp),
           color =
-            if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-            else MaterialTheme.colorScheme.surfaceVariant,
+            if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
-            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.Top,
           ) {
             Text(
@@ -660,9 +635,11 @@ private fun AskAiCard(
           onValueChange = onQuestionChange,
           placeholder = { Text("Ask about reorders, hubs, expiry...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
           singleLine = true,
+          shape = ClayInputShape,
+          colors = glassOutlinedTextFieldColors(),
           modifier = Modifier.weight(1f).testTag("ask_ai_input"),
         )
-        Button(
+        GlassClayPillButton(
           onClick = { onSubmit(questionInput) },
           enabled = questionInput.isNotBlank() && !uiState.isAiAnswering,
           modifier = Modifier.testTag("ask_ai_submit"),
@@ -678,6 +655,7 @@ private fun AskAiCard(
         items(quickPrompts) { prompt ->
           SuggestionChip(
             onClick = { onSubmit(prompt) },
+            shape = ClayPillShape,
             label = { Text(prompt, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
           )
         }
@@ -689,13 +667,13 @@ private fun AskAiCard(
 @Composable
 private fun IntelligenceInsightsRow(summary: AiForecastSummary) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+      cornerRadius = 24.dp,
+      accentColor = if (summary.expiryRisks.isEmpty()) null else StatusWarning,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(
             Icons.Filled.Schedule,
@@ -726,13 +704,13 @@ private fun IntelligenceInsightsRow(summary: AiForecastSummary) {
     }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Surface(
+      GlassClaySurface(
         modifier = Modifier.weight(1f),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        cornerRadius = 22.dp,
+        elevation = 8.dp,
+        contentPadding = PaddingValues(14.dp),
       ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column {
           Text("ABC Value Split", style = MaterialTheme.typography.titleSmall, maxLines = 1)
           Spacer(Modifier.height(4.dp))
           Text(
@@ -749,13 +727,14 @@ private fun IntelligenceInsightsRow(summary: AiForecastSummary) {
           )
         }
       }
-      Surface(
+      GlassClaySurface(
         modifier = Modifier.weight(1f),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        cornerRadius = 22.dp,
+        elevation = 8.dp,
+        accentColor = if (summary.anomalies.isEmpty()) null else StatusCritical,
+        contentPadding = PaddingValues(14.dp),
       ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
               Icons.Filled.WarningAmber,
@@ -809,13 +788,13 @@ private fun ForecastItemCard(
       ForecastRisk.HEALTHY -> "Covered"
     }
 
-  Card(
+  GlassClaySurface(
     modifier = Modifier.fillMaxWidth().testTag("forecast_card_${forecast.sku}"),
-    shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, riskColor.copy(alpha = 0.35f)),
+    cornerRadius = 24.dp,
+    accentColor = riskColor,
+    contentPadding = PaddingValues(16.dp),
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -837,7 +816,7 @@ private fun ForecastItemCard(
           )
         }
         Surface(
-          shape = RoundedCornerShape(999.dp),
+          shape = ClayPillShape,
           color = riskColor.copy(alpha = 0.16f),
         ) {
           Text(
@@ -869,7 +848,7 @@ private fun ForecastItemCard(
       )
       if (canApplyForecast) {
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
+        GlassClaySecondaryButton(
           onClick = onApply,
           modifier = Modifier.fillMaxWidth().testTag("apply_forecast_${forecast.sku}"),
         ) {

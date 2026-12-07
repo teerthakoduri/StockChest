@@ -21,7 +21,7 @@ val LocalToggleDarkTheme = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val DarkColorScheme =
   darkColorScheme(
     primary = CobaltBright,
-    onPrimary = Color(0xFF0B1120),
+    onPrimary = Color.White,
     primaryContainer = CobaltContainerDark,
     onPrimaryContainer = Color(0xFFDBEAFE),
     secondary = OrangeBright,
@@ -31,12 +31,12 @@ private val DarkColorScheme =
     tertiary = PurpleBright,
     onTertiary = ObsidianVoid,
     background = ObsidianVoid,
-    onBackground = Color(0xFFF1F5F9),
-    surface = ObsidianSurface,
+    onBackground = Color(0xFFF8FAFC),
+    surface = SurfaceDark,
     onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = ObsidianSurfaceElevated,
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = ObsidianOutline,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = ClayBorderDark,
     error = StatusCritical,
     errorContainer = Color(0xFF450A0A),
     onErrorContainer = Color(0xFFFEE2E2),
@@ -56,11 +56,11 @@ private val LightColorScheme =
     onTertiary = Color.White,
     background = BgLight,
     onBackground = InkDark,
-    surface = SurfaceLight,
+    surface = Color(0x73FFFFFF),
     onSurface = InkDark,
-    surfaceVariant = SurfaceVariantLight,
+    surfaceVariant = Color(0x66EFF6FF),
     onSurfaceVariant = MutedLight,
-    outline = Color(0xFFCBD5E1),
+    outline = Color(0x8CFFFFFF),
     error = StatusCritical,
     errorContainer = Color(0xFFFEE2E2),
     onErrorContainer = Color(0xFF7F1D1D),
@@ -68,9 +68,9 @@ private val LightColorScheme =
 
 val AppShapes =
   Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(28.dp),
   )
 
 @Composable

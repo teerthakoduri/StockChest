@@ -3,12 +3,12 @@ package com.example.ui.screens
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,11 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.MovementType
 import com.example.ui.InventoryUiState
+import com.example.ui.components.GlassClayPillButton
+import com.example.ui.components.GlassClaySecondaryButton
+import com.example.ui.components.GlassClaySurface
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.OrangeBright
@@ -125,13 +125,13 @@ fun ReportsSection(
       SmallMetricCard("Sales Value", IndiaFormat.formatInrCompact(recordedSalesValue), OrangeBright, Modifier.weight(1f))
     }
 
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, StatusHealthy.copy(alpha = 0.35f)),
+      cornerRadius = 24.dp,
+      accentColor = StatusHealthy,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Valuation, Margin & GST (INR)", style = MaterialTheme.typography.titleMedium)
         Text(
           "Cost: ${IndiaFormat.formatInr(uiState.totalInventoryValue)} · MRP: ${IndiaFormat.formatInr(uiState.totalRetailValue)}",
@@ -154,13 +154,12 @@ fun ReportsSection(
       }
     }
 
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+      cornerRadius = 24.dp,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Retail Value by Category", style = MaterialTheme.typography.titleMedium)
         if (categoryRetailValues.isEmpty()) {
           Text("Add products to see category valuation breakdown.", style = MaterialTheme.typography.bodySmall)
@@ -182,14 +181,14 @@ fun ReportsSection(
                     .clip(RoundedCornerShape(5.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
               ) {
-              Box(
-                modifier =
-                  Modifier
-                    .fillMaxWidth(((value / maxCatVal).toFloat() * animReveal).coerceIn(0.05f, 1f))
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-              )
+                Box(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth(((value / maxCatVal).toFloat() * animReveal).coerceIn(0.05f, 1f))
+                      .height(10.dp)
+                      .clip(RoundedCornerShape(5.dp))
+                      .background(MaterialTheme.colorScheme.primary)
+                )
               }
               Spacer(Modifier.width(8.dp))
               Text(IndiaFormat.formatInrCompact(value), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -200,13 +199,13 @@ fun ReportsSection(
     }
 
     val chartLinePrimary = MaterialTheme.colorScheme.primary
-    Surface(
+    GlassClaySurface(
       modifier = Modifier.fillMaxWidth(),
-      shape = MaterialTheme.shapes.medium,
-      color = MaterialTheme.colorScheme.surface,
-      border = BorderStroke(1.dp, CobaltBright.copy(alpha = 0.35f)),
+      cornerRadius = 24.dp,
+      accentColor = CobaltBright,
+      contentPadding = PaddingValues(16.dp),
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = chartLinePrimary)
           Text("12-Month Sales & 3m Forecast", style = MaterialTheme.typography.titleMedium)
@@ -274,15 +273,15 @@ fun ReportsSection(
           )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Button(onClick = onExportInventoryCsv, modifier = Modifier.weight(1f).testTag("report_export_inv_csv")) {
+          GlassClayPillButton(onClick = onExportInventoryCsv, modifier = Modifier.weight(1f).testTag("report_export_inv_csv")) {
             Text("Inventory CSV", maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
-          OutlinedButton(onClick = onExportMovementsCsv, modifier = Modifier.weight(1f).testTag("report_export_tx_csv")) {
+          GlassClaySecondaryButton(onClick = onExportMovementsCsv, modifier = Modifier.weight(1f).testTag("report_export_tx_csv")) {
             Text("Movements CSV", maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          FilledTonalButton(
+          GlassClaySecondaryButton(
             onClick = onShareExecutiveSummary,
             modifier = Modifier.weight(1f).testTag("report_share_summary_button"),
           ) {
@@ -290,7 +289,7 @@ fun ReportsSection(
             Spacer(Modifier.width(4.dp))
             Text("Share", maxLines = 1)
           }
-          OutlinedButton(
+          GlassClaySecondaryButton(
             onClick = onCopyInventoryCsv,
             modifier = Modifier.weight(1f).testTag("report_copy_csv_button"),
           ) {
@@ -313,14 +312,14 @@ fun ReportsSection(
               }
           }
           Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Text(
               text = previewLines.joinToString("\n"),
               style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-              modifier = Modifier.padding(10.dp),
+              modifier = Modifier.padding(12.dp),
             )
           }
         }

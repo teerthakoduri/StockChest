@@ -2975,7 +2975,7 @@ function renderTeamModal() {
                 const isAct = m.status === "ACTIVE";
                 const alt = m.role === "MANAGER" ? "EMPLOYEE" : "MANAGER";
                 return `
-                  <div class="row-card" style="background:var(--bg);">
+                  <div class="row-card" style="background:var(--glass-subtle);">
                     <div class="row-top">
                       <div>
                         <strong>${escapeHtml(m.displayName || m.email)}</strong>
