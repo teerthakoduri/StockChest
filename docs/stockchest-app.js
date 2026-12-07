@@ -3181,6 +3181,7 @@ window.openSettingsModal = () => {
     ${!demo ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.closeModal('settings-modal');window.openGeminiKeyModal()">${keyPreview ? `Gemini Session Key: ${escapeHtml(keyPreview)}` : "Setup Own Gemini API Key (Optional)"}</button>` : ""}
     <button type="button" class="btn btn-secondary btn-sm" onclick="window.closeModal('settings-modal');window.openTermsModal()">Terms, Privacy &amp; Open Source</button>
     <a class="btn btn-secondary btn-sm" href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">Open-Source GitHub Repo &middot; Teertha Koduri</a>
+    <a class="btn btn-secondary btn-sm" href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer">Creator LinkedIn &middot; Teertha Koduri</a>
     ${currentUser ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.openModal('delete-account-modal')">Delete Account &amp; Cloud Data</button>` : ""}
     ${currentUser ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.handleAuthAction()">Sign Out</button>` : ""}
     ${demo ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.exitDemoMode()">Exit Demo Mode</button>` : ""}`;
@@ -3270,15 +3271,21 @@ function renderSvgHealthDonut(items) {
   const segL = (low / total) * circ;
   const segC = (crit / total) * circ;
   return `
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-      <svg width="96" height="96" viewBox="0 0 96 96" aria-label="Stock health breakdown chart">
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--outline)" stroke-width="10" />
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#16a34a" stroke-width="10" stroke-dasharray="${segH} ${circ}" transform="rotate(-90 48 48)" />
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#d97706" stroke-width="10" stroke-dasharray="${segL} ${circ}" stroke-dashoffset="-${segH}" transform="rotate(-90 48 48)" />
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#dc2626" stroke-width="10" stroke-dasharray="${segC} ${circ}" stroke-dashoffset="-${segH + segL}" transform="rotate(-90 48 48)" />
-        <text x="48" y="52" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${items.length}</text>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <svg width="102" height="102" viewBox="0 0 96 96" aria-label="Stock health breakdown chart">
+        <defs>
+          <linearGradient id="scDonutOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="100%" stop-color="#15803d"/></linearGradient>
+          <linearGradient id="scDonutWarn" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+          <linearGradient id="scDonutCrit" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f87171"/><stop offset="100%" stop-color="#dc2626"/></linearGradient>
+        </defs>
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--outline)" stroke-width="10" opacity="0.55" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="url(#scDonutOk)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${segH} ${circ}" transform="rotate(-90 48 48)" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="url(#scDonutWarn)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${segL} ${circ}" stroke-dashoffset="-${segH}" transform="rotate(-90 48 48)" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="url(#scDonutCrit)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${segC} ${circ}" stroke-dashoffset="-${segH + segL}" transform="rotate(-90 48 48)" />
+        <text x="48" y="49" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${items.length}</text>
+        <text x="48" y="61" text-anchor="middle" font-size="7.5" font-weight="700" fill="var(--muted)">SKUs</text>
       </svg>
-      <div class="small" style="display:grid;gap:4px;">
+      <div class="small" style="display:grid;gap:6px;">
         <div><span class="status-pill status-ok">Healthy</span> <strong>${healthy}</strong> SKUs</div>
         <div><span class="status-pill status-warn">Low</span> <strong>${low}</strong> SKUs</div>
         <div><span class="status-pill status-crit">Critical</span> <strong>${crit}</strong> SKUs</div>
@@ -3290,21 +3297,35 @@ function renderSvg7DayBarChart(series, labelPrefix = "") {
   const vals = (series && series.length ? series : [0, 0, 0, 0, 0, 0, 0]).slice(0, 7);
   const maxVal = Math.max(1, ...vals);
   const w = 320;
-  const h = 110;
-  const bw = 32;
-  const gap = 12;
+  const h = 114;
+  const bw = 30;
+  const gap = 13;
+  const gradId = `scBarGrad_${Math.random().toString(36).slice(2, 7)}`;
   const bars = vals
     .map((v, idx) => {
-      const bh = Math.max(6, Math.round((v / maxVal) * 74));
-      const x = 14 + idx * (bw + gap);
+      const bh = Math.max(8, Math.round((v / maxVal) * 72));
+      const x = 15 + idx * (bw + gap);
       const y = 86 - bh;
+      const delay = (idx * 0.05).toFixed(2);
       return `
-        <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="var(--mint)" opacity="${0.65 + (idx % 3) * 0.12}" />
-        <text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="9" fill="currentColor">${v}</text>
-        <text x="${x + bw / 2}" y="102" text-anchor="middle" font-size="9" fill="var(--muted)">D${idx + 1}</text>`;
+        <rect class="svg-bar-anim" style="animation-delay:${delay}s" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="8" fill="url(#${gradId})" opacity="${0.74 + (idx % 3) * 0.09}" />
+        <text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${v}</text>
+        <text x="${x + bw / 2}" y="103" text-anchor="middle" font-size="9" font-weight="600" fill="var(--muted)">D${idx + 1}</text>`;
     })
     .join("");
-  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:130px;" aria-label="${escapeHtml(labelPrefix)} 7-day chart">${bars}</svg>`;
+  return `
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:136px;" aria-label="${escapeHtml(labelPrefix)} 7-day chart">
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#60a5fa" />
+          <stop offset="100%" stop-color="#2563eb" />
+        </linearGradient>
+      </defs>
+      <line x1="12" y1="24" x2="308" y2="24" stroke="var(--outline)" stroke-dasharray="3 4" />
+      <line x1="12" y1="55" x2="308" y2="55" stroke="var(--outline)" stroke-dasharray="3 4" />
+      <line x1="12" y1="86" x2="308" y2="86" stroke="var(--outline)" />
+      ${bars}
+    </svg>`;
 }
 
 function renderSvg12MonthSalesChart(items) {
@@ -3314,21 +3335,33 @@ function renderSvg12MonthSalesChart(items) {
   const pts = factors.map((f) => Math.round(baseRev * f));
   const maxV = Math.max(1, ...pts);
   const w = 520;
-  const h = 135;
+  const h = 138;
   const stepX = 32;
   const coords = pts.map((v, idx) => ({
     x: 22 + idx * stepX,
-    y: 105 - Math.round((v / maxV) * 82),
+    y: 105 - Math.round((v / maxV) * 80),
     label: labels[idx],
     forecast: idx >= 12,
   }));
-  const histPath = coords.slice(0, 12).map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const histCoords = coords.slice(0, 12);
+  const histPath = histCoords.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const areaPath = `${histPath} L${histCoords[histCoords.length - 1].x},106 L${histCoords[0].x},106 Z`;
   const fcPath = coords.slice(11).map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
   return `
-    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:150px;" aria-label="12-month sales and 3-month forecast">
-      <path d="${histPath}" fill="none" stroke="var(--mint)" stroke-width="3" stroke-linecap="round" />
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:156px;" aria-label="12-month sales and 3-month forecast">
+      <defs>
+        <linearGradient id="scAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(37, 99, 235, 0.28)" />
+          <stop offset="100%" stop-color="rgba(37, 99, 235, 0.0)" />
+        </linearGradient>
+      </defs>
+      <line x1="16" y1="30" x2="494" y2="30" stroke="var(--outline)" stroke-dasharray="3 4" />
+      <line x1="16" y1="68" x2="494" y2="68" stroke="var(--outline)" stroke-dasharray="3 4" />
+      <line x1="16" y1="106" x2="494" y2="106" stroke="var(--outline)" />
+      <path d="${areaPath}" fill="url(#scAreaGrad)" />
+      <path class="svg-line-anim" d="${histPath}" fill="none" stroke="var(--mint)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
       <path d="${fcPath}" fill="none" stroke="var(--amber)" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round" />
-      ${coords.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${p.forecast ? "var(--amber)" : "var(--mint)"}" /><text x="${p.x}" y="125" text-anchor="middle" font-size="9" fill="var(--muted)">${p.label}</text>`).join("")}
+      ${coords.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${p.forecast ? "4" : "3.5"}" fill="${p.forecast ? "var(--amber)" : "var(--mint)"}" stroke="#fff" stroke-width="1.2" /><text x="${p.x}" y="126" text-anchor="middle" font-size="9" font-weight="600" fill="var(--muted)">${p.label}</text>`).join("")}
     </svg>`;
 }
 
@@ -3340,13 +3373,22 @@ function renderCurrentTab() {
     stage.innerHTML = `
       <div class="welcome-gate">
         <div>
-          <span class="pill">Pre-Login &middot; Ready in Seconds</span>
-          <h3 style="font-size:1.35rem;font-weight:800;margin-bottom:8px;">Welcome to StockChest (India Edition)</h3>
+          <span class="pill"><span class="pulse-dot"></span> Pre-Login &middot; Ready in Seconds</span>
+          <h3 style="font-size:1.38rem;font-weight:800;margin-bottom:8px;">Welcome to StockChest (India Edition)</h3>
           <p class="small muted">Explore an active Indian multi-warehouse business in editable Demo Mode before signing in, or connect your Google account to sync with Cloud Firestore.</p>
           <div class="welcome-gate-bullets">
-            <div>&check; <strong>11 Realistic Indian SKUs</strong> (Rice, Atta, Oil, Thermal Printers, Apparel) with HSN codes &amp; 0–28% GST slabs</div>
-            <div>&check; <strong>4 Connected Hubs</strong> (Mumbai, Hyderabad, Bengaluru, Delhi NCR) with bin tracking &amp; transfers</div>
-            <div>&check; <strong>Owner / Manager / Employee RBAC</strong> testable live in Demo Mode and enforced in Firestore</div>
+            <div class="welcome-bullet-item">
+              <span class="welcome-bullet-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              <div><strong>11 Realistic Indian SKUs</strong> (Rice, Atta, Oil, Thermal Printers, Apparel) with HSN codes &amp; 0–28% GST slabs</div>
+            </div>
+            <div class="welcome-bullet-item">
+              <span class="welcome-bullet-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              <div><strong>4 Connected Hubs</strong> (Mumbai, Hyderabad, Bengaluru, Delhi NCR) with bin tracking &amp; transfers</div>
+            </div>
+            <div class="welcome-bullet-item">
+              <span class="welcome-bullet-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              <div><strong>Owner / Manager / Employee RBAC</strong> testable live in Demo Mode and enforced in Firestore</div>
+            </div>
           </div>
           <div class="row-actions">
             <button type="button" class="btn btn-primary" onclick="window.enterDemoMode()">Continue with Demo Mode</button>
@@ -3355,10 +3397,22 @@ function renderCurrentTab() {
           </div>
         </div>
         <div class="welcome-preview-card">
-          <div style="font-weight:800;font-size:0.9rem;">What's Inside Demo Mode?</div>
+          <div class="welcome-banner-frame">
+            <img src="assets/welcome-logistics-3d.jpg" alt="Connected multi-hub Indian distribution network illustration" />
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-weight:800;font-size:0.9rem;">What's Inside Demo Mode?</span>
+            <span class="status-pill status-info">Editable Sandbox</span>
+          </div>
           <div class="kpi-grid-2" style="margin-bottom:0;">
-            <div class="kpi"><span>Hubs &amp; Bins</span><strong>4 Hubs</strong><small>MUM, HYD, BLR, DEL</small></div>
-            <div class="kpi ok"><span>Compliance</span><strong>&#8377;50k+</strong><small>GST &amp; e-Way Alerts</small></div>
+            <div class="kpi">
+              <div class="kpi-head-row"><span>Hubs &amp; Bins</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span></div>
+              <strong>4 Hubs</strong><small>MUM, HYD, BLR, DEL</small>
+            </div>
+            <div class="kpi ok">
+              <div class="kpi-head-row"><span>Compliance</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span></div>
+              <strong>&#8377;50k+</strong><small>GST &amp; e-Way Alerts</small>
+            </div>
           </div>
           <div class="small muted">Every add, edit, stock count, purchase order, vehicle schedule &amp; JSON backup works identically to the Android app.</div>
         </div>
@@ -3366,11 +3420,13 @@ function renderCurrentTab() {
     return;
   }
 
-  if (activeTab === "home") stage.innerHTML = renderHomeTab();
-  else if (activeTab === "hubs") stage.innerHTML = renderHubsTab();
-  else if (activeTab === "stock") stage.innerHTML = renderStockTab();
-  else if (activeTab === "ai") stage.innerHTML = renderAiTab();
-  else stage.innerHTML = renderOrdersOpsTab();
+  let html = "";
+  if (activeTab === "home") html = renderHomeTab();
+  else if (activeTab === "hubs") html = renderHubsTab();
+  else if (activeTab === "stock") html = renderStockTab();
+  else if (activeTab === "ai") html = renderAiTab();
+  else html = renderOrdersOpsTab();
+  stage.innerHTML = `<div class="tab-stage-anim">${html}</div>`;
 }
 
 function renderHomeTab() {
@@ -3411,13 +3467,25 @@ function renderHomeTab() {
       </div>
     </div>
 
-    <div class="ticker-strip">${escapeHtml(tickerText)}</div>
+    <div class="ticker-strip"><span class="pulse-dot"></span><span>${escapeHtml(tickerText)}</span></div>
 
     <div class="kpi-grid-4">
-      <div class="kpi"><span>Stock Valuation (INR)</span><strong>${escapeHtml(formatInrCompact(totalCost))}</strong><small>GST Credit: ${escapeHtml(formatInrCompact(totalGstCredit))}</small></div>
-      <div class="kpi ${lowCount > 0 ? "crit" : "ok"}"><span>Low / Critical SKUs</span><strong>${lowCount}</strong><small>${critItems.length} critical right now</small></div>
-      <div class="kpi ${pendingCount > 0 ? "warn" : "ok"}"><span>Pending POs</span><strong>${pendingCount}</strong><small>${openPos.length} open in pipeline</small></div>
-      <div class="kpi ok"><span>Units On Hand</span><strong>${totalUnits}</strong><small>+ ${liveItems.reduce((s, i) => s + Number(i.reserveQuantity || 0), 0)} reserve units</small></div>
+      <div class="kpi">
+        <div class="kpi-head-row"><span>Stock Valuation (INR)</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg></span></div>
+        <strong>${escapeHtml(formatInrCompact(totalCost))}</strong><small>GST Credit: ${escapeHtml(formatInrCompact(totalGstCredit))}</small>
+      </div>
+      <div class="kpi ${lowCount > 0 ? "crit" : "ok"}">
+        <div class="kpi-head-row"><span>Low / Critical SKUs</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></div>
+        <strong>${lowCount}</strong><small>${critItems.length} critical right now</small>
+      </div>
+      <div class="kpi ${pendingCount > 0 ? "warn" : "ok"}">
+        <div class="kpi-head-row"><span>Pending POs</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span></div>
+        <strong>${pendingCount}</strong><small>${openPos.length} open in pipeline</small>
+      </div>
+      <div class="kpi ok">
+        <div class="kpi-head-row"><span>Units On Hand</span><span class="kpi-icon-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span></div>
+        <strong>${totalUnits}</strong><small>+ ${liveItems.reduce((s, i) => s + Number(i.reserveQuantity || 0), 0)} reserve units</small>
+      </div>
     </div>
 
     <div class="panel" style="margin-bottom:12px;">

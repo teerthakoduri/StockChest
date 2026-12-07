@@ -7,9 +7,9 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Region](https://img.shields.io/badge/India-INR%20%7C%20GST%20%7C%20HSN-FF9933)
 
-Open-source institutional multi-warehouse inventory workspace for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
+Open-source institutional multi-warehouse inventory workspace for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** ([LinkedIn](https://www.linkedin.com/in/teertha-koduri-922333425)) — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
 
-[Live Web Console](https://teerthakoduri.github.io/StockChest/) • [Download Latest APK](https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
+[Live Web Console](https://teerthakoduri.github.io/StockChest/) • [Download Latest APK](https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml) • [Creator LinkedIn](https://www.linkedin.com/in/teertha-koduri-922333425) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
 
 ---
 
