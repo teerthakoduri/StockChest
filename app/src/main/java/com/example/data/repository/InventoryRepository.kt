@@ -123,7 +123,7 @@ class InventoryRepository(
   private val currentUserUid: String = uid,
   private val currentUserEmail: String = "",
   private val currentUserName: String = defaultActor,
-) {
+) : WorkspaceRepository {
 
   private val currentEmailLower = WorkspaceRole.normalizeEmail(currentUserEmail)
 
@@ -167,63 +167,63 @@ class InventoryRepository(
     return info
   }
 
-  val items: Flow<List<InventoryItem>> =
+  override val items: Flow<List<InventoryItem>> =
     observeCollection(
       query = itemsCol().orderBy("quantity", Query.Direction.ASCENDING),
       path = "users/$uid/items",
       mapper = ::docToItem,
     )
 
-  val movements: Flow<List<StockMovement>> =
+  override val movements: Flow<List<StockMovement>> =
     observeCollection(
       query = movementsCol().orderBy("createdAt", Query.Direction.DESCENDING).limit(150),
       path = "users/$uid/movements",
       mapper = ::docToMovement,
     )
 
-  val orders: Flow<List<ReorderOrder>> =
+  override val orders: Flow<List<ReorderOrder>> =
     observeCollection(
       query = ordersCol().orderBy("createdAt", Query.Direction.DESCENDING),
       path = "users/$uid/orders",
       mapper = ::docToOrder,
     )
 
-  val warehouses: Flow<List<WarehouseLocation>> =
+  override val warehouses: Flow<List<WarehouseLocation>> =
     observeCollection(
       query = warehousesCol().orderBy("name", Query.Direction.ASCENDING),
       path = "users/$uid/warehouses",
       mapper = ::docToWarehouse,
     )
 
-  val batches: Flow<List<ProductBatch>> =
+  override val batches: Flow<List<ProductBatch>> =
     observeCollection(
       query = batchesCol().orderBy("createdAt", Query.Direction.DESCENDING),
       path = "users/$uid/batches",
       mapper = ::docToBatch,
     )
 
-  val vehicles: Flow<List<DeliveryVehicle>> =
+  override val vehicles: Flow<List<DeliveryVehicle>> =
     observeCollection(
       query = vehiclesCol().orderBy("dayOffset", Query.Direction.ASCENDING),
       path = "users/$uid/vehicles",
       mapper = ::docToVehicle,
     )
 
-  val backupSuppliers: Flow<List<BackupSupplier>> =
+  override val backupSuppliers: Flow<List<BackupSupplier>> =
     observeCollection(
       query = backupsCol().orderBy("mainSupplier", Query.Direction.ASCENDING),
       path = "users/$uid/backupSuppliers",
       mapper = ::docToBackupSupplier,
     )
 
-  val teamMembers: Flow<List<WorkspaceMembership>> =
+  override val teamMembers: Flow<List<WorkspaceMembership>> =
     observeCollection(
       query = membersCol().orderBy("email", Query.Direction.ASCENDING),
       path = "users/$uid/members",
       mapper = ::docToMembership,
     )
 
-  val sharedWorkspaces: Flow<List<SharedWorkspaceSummary>> =
+  override val sharedWorkspaces: Flow<List<SharedWorkspaceSummary>> =
     if (currentEmailLower.isBlank()) {
       flowOf(emptyList())
     } else {
@@ -234,7 +234,7 @@ class InventoryRepository(
       )
     }
 
-  val workspaceProfile: Flow<Pair<String, String>> =
+  override val workspaceProfile: Flow<Pair<String, String>> =
     callbackFlow {
       val registration =
         userDoc().addSnapshotListener { snapshot, error ->
@@ -257,7 +257,7 @@ class InventoryRepository(
       }
     }
 
-  val currentUserMemberRole: Flow<WorkspaceRole?> =
+  override val currentUserMemberRole: Flow<WorkspaceRole?> =
     when {
       currentUserUid == uid -> flowOf(WorkspaceRole.OWNER)
       currentEmailLower.isBlank() -> flowOf(null)
@@ -288,7 +288,7 @@ class InventoryRepository(
         }
     }
 
-  suspend fun ensureOwnWorkspaceProfile(preferredOrgName: String? = null) {
+  override suspend fun ensureOwnWorkspaceProfile(preferredOrgName: String?) {
     if (currentUserUid != uid) return
     runCatching {
       val snap = userDoc().get().await()
@@ -311,7 +311,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun updateOrganizationName(name: String): TransactionOutcome {
+  override suspend fun updateOrganizationName(name: String): TransactionOutcome {
     if (currentUserUid != uid) {
       return TransactionOutcome(false, "Only the workspace Owner can rename the organization.")
     }
@@ -357,7 +357,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun grantMemberAccess(
+  override suspend fun grantMemberAccess(
     email: String,
     displayName: String,
     role: WorkspaceRole,
@@ -456,7 +456,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun revokeMemberAccess(memberEmail: String): TransactionOutcome {
+  override suspend fun revokeMemberAccess(memberEmail: String): TransactionOutcome {
     if (currentUserUid != uid) {
       return TransactionOutcome(false, "Only the workspace Owner can revoke access.")
     }
@@ -485,7 +485,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun removeMemberAccess(memberEmail: String): TransactionOutcome {
+  override suspend fun removeMemberAccess(memberEmail: String): TransactionOutcome {
     if (currentUserUid != uid) {
       return TransactionOutcome(false, "Only the workspace Owner can remove teammates.")
     }
@@ -530,10 +530,10 @@ class InventoryRepository(
       }
     }
 
-  suspend fun saveItem(
+  override suspend fun saveItem(
     item: InventoryItem,
     selectedWarehouse: String,
-    actor: String = defaultActor,
+    actor: String,
   ): Result<Pair<String, ReorderOrder?>> =
     runCatching {
       val cleanSku = item.sku.trim().uppercase(Locale.US)
@@ -619,7 +619,7 @@ class InventoryRepository(
       handleFirestoreError(OperationType.WRITE, "users/$uid/items", it)
     }
 
-  suspend fun deleteItem(itemDocId: String): Result<Unit> =
+  override suspend fun deleteItem(itemDocId: String): Result<Unit> =
     runCatching {
       val batchSnap = batchesCol().whereEqualTo("itemDocId", itemDocId).get().await()
       val batch = firestore.batch()
@@ -632,23 +632,23 @@ class InventoryRepository(
       handleFirestoreError(OperationType.DELETE, "users/$uid/items/$itemDocId", it)
     }
 
-  suspend fun adjustStock(
+  override suspend fun adjustStock(
     itemDocId: String,
     delta: Int,
     reason: String,
-    actor: String = defaultActor,
+    actor: String,
   ): TransactionOutcome {
     val type = if (delta >= 0) MovementType.RECEIVE else MovementType.SALE
     return recordTransaction(itemDocId, type, kotlin.math.abs(delta), reason, actor)
   }
 
-  suspend fun recordTransaction(
+  override suspend fun recordTransaction(
     itemDocId: String,
     type: MovementType,
     amountOrCount: Int,
     reason: String,
-    actor: String = defaultActor,
-    warehouseName: String = "",
+    actor: String,
+    warehouseName: String,
   ): TransactionOutcome {
     return try {
       if (amountOrCount < 0 || (type != MovementType.DISCREPANCY && amountOrCount == 0)) {
@@ -740,7 +740,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun releaseReserve(itemDocId: String, actor: String = defaultActor): TransactionOutcome {
+  override suspend fun releaseReserve(itemDocId: String, actor: String): TransactionOutcome {
     return try {
       val item = docToItem(itemsCol().document(itemDocId).get().await())
         ?: return TransactionOutcome(false, "Product not found.")
@@ -781,10 +781,10 @@ class InventoryRepository(
     }
   }
 
-  suspend fun holdReserve(
+  override suspend fun holdReserve(
     itemDocId: String,
-    amount: Int = 10,
-    actor: String = defaultActor,
+    amount: Int,
+    actor: String,
   ): TransactionOutcome {
     val doc = runCatching { itemsCol().document(itemDocId).get().await() }.getOrNull()
     val item = doc?.let(::docToItem) ?: return TransactionOutcome(false, "Product not found.")
@@ -795,7 +795,7 @@ class InventoryRepository(
     return recordTransaction(itemDocId, MovementType.RESERVE, safeAmount, "Safety reserve hold", actor)
   }
 
-  suspend fun addWarehouse(name: String, code: String, binsCsv: String): TransactionOutcome {
+  override suspend fun addWarehouse(name: String, code: String, binsCsv: String): TransactionOutcome {
     val cleanName = name.trim()
     if (cleanName.isEmpty()) return TransactionOutcome(false, "Enter a warehouse name.")
     return try {
@@ -825,7 +825,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun updateWarehouseBins(warehouseDocId: String, binsCsv: String): TransactionOutcome {
+  override suspend fun updateWarehouseBins(warehouseDocId: String, binsCsv: String): TransactionOutcome {
     return try {
       warehousesCol().document(warehouseDocId).update("binsCsv", binsCsv.trim().uppercase(Locale.US)).await()
       TransactionOutcome(true, "Updated bin zones")
@@ -837,13 +837,13 @@ class InventoryRepository(
     }
   }
 
-  suspend fun transferWarehouseStock(
+  override suspend fun transferWarehouseStock(
     itemDocId: String,
     fromWarehouse: String,
     toWarehouse: String,
     toBin: String,
     quantity: Int,
-    actor: String = defaultActor,
+    actor: String,
   ): TransactionOutcome {
     if (fromWarehouse == toWarehouse) return TransactionOutcome(false, "Select two different warehouses.")
     if (quantity <= 0) return TransactionOutcome(false, "Enter a positive quantity.")
@@ -897,12 +897,12 @@ class InventoryRepository(
     }
   }
 
-  suspend fun addBatch(
+  override suspend fun addBatch(
     itemDocId: String,
     code: String,
     quantity: Int,
     expiryDateMillis: Long?,
-    actor: String = defaultActor,
+    actor: String,
   ): TransactionOutcome {
     val cleanCode = code.trim().uppercase(Locale.US)
     if (cleanCode.isEmpty() || quantity <= 0) {
@@ -961,7 +961,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun addVehicle(
+  override suspend fun addVehicle(
     plate: String,
     vehicleType: String,
     supplier: String,
@@ -999,7 +999,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun addBackupSupplier(
+  override suspend fun addBackupSupplier(
     mainSupplier: String,
     backupName: String,
     leadTimeDays: Int,
@@ -1027,7 +1027,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun switchSupplierToBackup(mainSupplier: String): TransactionOutcome {
+  override suspend fun switchSupplierToBackup(mainSupplier: String): TransactionOutcome {
     return try {
       val backup =
         backupsCol().get().await().documents.mapNotNull(::docToBackupSupplier)
@@ -1062,7 +1062,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun applyForecastTuning(
+  override suspend fun applyForecastTuning(
     itemDocId: String,
     recommendedReorderPoint: Int,
     recommendedOrderQty: Int,
@@ -1095,7 +1095,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun runAutoReorderSweep(): List<ReorderOrder> {
+  override suspend fun runAutoReorderSweep(): List<ReorderOrder> {
     return try {
       val allItems = itemsCol().get().await().documents.mapNotNull(::docToItem)
       val created = mutableListOf<ReorderOrder>()
@@ -1113,7 +1113,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun createLeadTimeSuggestedPo(itemDocId: String): TransactionOutcome {
+  override suspend fun createLeadTimeSuggestedPo(itemDocId: String): TransactionOutcome {
     return try {
       val item = docToItem(itemsCol().document(itemDocId).get().await())
         ?: return TransactionOutcome(false, "Product not found.")
@@ -1139,7 +1139,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun applyClearanceDiscount(itemDocId: String, discountPercent: Int = 20): TransactionOutcome {
+  override suspend fun applyClearanceDiscount(itemDocId: String, discountPercent: Int): TransactionOutcome {
     return try {
       val item = docToItem(itemsCol().document(itemDocId).get().await())
         ?: return TransactionOutcome(false, "Product not found.")
@@ -1165,7 +1165,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun createManualOrder(item: InventoryItem, quantity: Int, rationale: String): ReorderOrder {
+  override suspend fun createManualOrder(item: InventoryItem, quantity: Int, rationale: String): ReorderOrder {
     val safeQty = quantity.coerceAtLeast(1)
     val docRef = ordersCol().document()
     val estCost = safeQty * item.unitCost
@@ -1198,7 +1198,7 @@ class InventoryRepository(
     )
   }
 
-  suspend fun approveOrder(orderDocId: String) {
+  override suspend fun approveOrder(orderDocId: String) {
     runCatching {
       val order = docToOrder(ordersCol().document(orderDocId).get().await()) ?: return
       if (order.statusEnum == ReorderStatus.PENDING) {
@@ -1212,7 +1212,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun approveAllPending() {
+  override suspend fun approveAllPending() {
     runCatching {
       val pending = ordersCol().whereEqualTo("status", ReorderStatus.PENDING.name).get().await()
       if (pending.isEmpty) return
@@ -1230,7 +1230,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun markOrderSent(orderDocId: String) {
+  override suspend fun markOrderSent(orderDocId: String) {
     runCatching {
       val order = docToOrder(ordersCol().document(orderDocId).get().await()) ?: return
       if (order.statusEnum == ReorderStatus.APPROVED || order.statusEnum == ReorderStatus.PENDING) {
@@ -1244,7 +1244,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun receiveOrder(orderDocId: String, actor: String = defaultActor) {
+  override suspend fun receiveOrder(orderDocId: String, actor: String) {
     runCatching {
       val order = docToOrder(ordersCol().document(orderDocId).get().await()) ?: return
       if (order.statusEnum == ReorderStatus.RECEIVED || order.statusEnum == ReorderStatus.CANCELLED) return
@@ -1259,7 +1259,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun cancelOrder(orderDocId: String) {
+  override suspend fun cancelOrder(orderDocId: String) {
     runCatching {
       val order = docToOrder(ordersCol().document(orderDocId).get().await()) ?: return
       if (
@@ -1277,7 +1277,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun exportInventoryCsv(): String {
+  override suspend fun exportInventoryCsv(): String {
     val allItems = itemsCol().get().await().documents.mapNotNull(::docToItem)
     return buildString {
       appendLine("SKU,Name,Category,HSN,GST%,Supplier,Qty,Reserve,Min,Cost(INR),MRP(INR),Bin,Warehouses")
@@ -1308,7 +1308,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun exportMovementsCsv(): String {
+  override suspend fun exportMovementsCsv(): String {
     val allMovs =
       movementsCol().orderBy("createdAt", Query.Direction.DESCENDING).limit(200).get().await()
         .documents.mapNotNull(::docToMovement)
@@ -1333,7 +1333,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun exportBackupJson(): String {
+  override suspend fun exportBackupJson(): String {
     val backup =
       StockPulseBackup(
         items = itemsCol().get().await().documents.mapNotNull(::docToItem),
@@ -1347,7 +1347,7 @@ class InventoryRepository(
     return backupAdapter.toJson(backup)
   }
 
-  suspend fun restoreBackupJson(json: String): TransactionOutcome {
+  override suspend fun restoreBackupJson(json: String): TransactionOutcome {
     val parsed =
       runCatching { backupAdapter.fromJson(json) }.getOrNull()
         ?: return TransactionOutcome(false, "Invalid StockChest JSON backup file.")
@@ -1432,7 +1432,7 @@ class InventoryRepository(
     }
   }
 
-  suspend fun buildExecutiveSummaryReport(): String {
+  override suspend fun buildExecutiveSummaryReport(): String {
     val allItems = itemsCol().get().await().documents.mapNotNull(::docToItem)
     val allOrders = ordersCol().get().await().documents.mapNotNull(::docToOrder)
     val allVehicles = vehiclesCol().get().await().documents.mapNotNull(::docToVehicle)
@@ -1603,9 +1603,9 @@ class InventoryRepository(
     ).await()
   }
 
-  suspend fun deleteAllUserCloudData(
-    personalUid: String = uid,
-    personalEmail: String = currentUserEmail,
+  override suspend fun deleteAllUserCloudData(
+    personalUid: String,
+    personalEmail: String,
   ): Result<Unit> =
     runCatching {
       val personalDoc = firestore.collection("users").document(personalUid)

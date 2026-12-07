@@ -26,9 +26,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
@@ -78,6 +80,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auth.AuthUiState
 import com.example.auth.AuthViewModel
 import com.example.data.ai.GeminiAiForecastRepository
+import com.example.data.demo.DemoAiForecastRepository
+import com.example.data.demo.DemoInventoryRepository
+import com.example.data.demo.DemoSampleDataProvider
+import com.example.data.demo.SharedPrefsDemoPersistence
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
@@ -87,12 +93,14 @@ import com.example.data.repository.InventoryRepository
 import com.example.firebase.configureAppCheck
 import com.example.ui.InventoryViewModel
 import com.example.ui.components.BarcodeScannerDialog
+import com.example.ui.components.DemoModeBanner
 import com.example.ui.components.StockPulseSplashScreen
 import com.example.ui.screens.AddEditItemDialog
 import com.example.ui.screens.AddWarehouseDialog
 import com.example.ui.screens.AdjustStockDialog
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DeleteAccountConfirmDialog
+import com.example.ui.screens.DemoResetConfirmDialog
 import com.example.ui.screens.ForecastScreen
 import com.example.ui.screens.GeminiKeySetupDialog
 import com.example.ui.screens.InventoryScreen
@@ -100,6 +108,7 @@ import com.example.ui.screens.OperationsHubScreen
 import com.example.ui.screens.OrdersOpsSection
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SendPoEmailDialog
+import com.example.ui.screens.SimulatedPoEmailPreviewDialog
 import com.example.ui.screens.StockMovementLogDialog
 import com.example.ui.screens.TeamAccessDialog
 import com.example.ui.screens.TermsConsentScreen
@@ -151,10 +160,17 @@ fun StockPulseRoot(
   val preferencesStore = remember(appContext) { AppPreferencesStore(appContext) }
   val termsAccepted by preferencesStore.termsAccepted.collectAsStateWithLifecycle()
   val darkThemeEnabled by preferencesStore.darkThemeEnabled.collectAsStateWithLifecycle()
+  val demoModeActive by preferencesStore.isDemoModeActive.collectAsStateWithLifecycle()
   val authState by authViewModel.authState.collectAsStateWithLifecycle()
   val isSigningIn by authViewModel.isSigningIn.collectAsStateWithLifecycle()
   var splashMinElapsed by remember { mutableStateOf(false) }
   var showAuthTermsDialog by remember { mutableStateOf(false) }
+
+  LaunchedEffect(authState) {
+    if (authState is AuthUiState.SignedIn && demoModeActive) {
+      preferencesStore.setDemoModeActive(false)
+    }
+  }
 
   LaunchedEffect(darkThemeEnabled) {
     (context as? ComponentActivity)?.enableEdgeToEdge(
@@ -190,8 +206,9 @@ fun StockPulseRoot(
       when {
         showSplash -> "SPLASH"
         !termsAccepted -> "TERMS"
-        authState is AuthUiState.SignedOut -> "AUTH"
         authState is AuthUiState.SignedIn -> "APP"
+        authState is AuthUiState.SignedOut && demoModeActive -> "DEMO"
+        authState is AuthUiState.SignedOut -> "AUTH"
         else -> "SPLASH"
       },
     animationSpec = tween(420),
@@ -216,9 +233,39 @@ fun StockPulseRoot(
         AuthScreen(
           isLoading = isSigningIn,
           errorMessage = signedOut?.errorMessage,
+          onDemoModeClick = { preferencesStore.setDemoModeActive(true) },
           onSignInClick = { authViewModel.signInWithGoogle(context) },
           onOpenTerms = { showAuthTermsDialog = true },
         )
+      }
+      "DEMO" -> {
+        key("demo_session") {
+          val demoPersistence = remember(appContext) { SharedPrefsDemoPersistence(appContext) }
+          val demoRepository = remember(demoPersistence) { DemoInventoryRepository(demoPersistence) }
+          val demoAiRepo = remember { DemoAiForecastRepository() }
+          val demoViewModel: InventoryViewModel =
+            viewModel(
+              key = "demo_local_vm",
+              factory =
+                InventoryViewModel.Factory(
+                  uid = DemoSampleDataProvider.DEMO_USER_ID,
+                  userName = DemoSampleDataProvider.DEMO_USER_NAME,
+                  userEmail = DemoSampleDataProvider.DEMO_USER_EMAIL,
+                  repository = demoRepository,
+                  aiForecastRepository = demoAiRepo,
+                  preferencesStore = preferencesStore,
+                  activeWorkspaceId = DemoSampleDataProvider.DEMO_USER_ID,
+                  isDemoMode = true,
+                ),
+            )
+          StockPulseApp(
+            viewModel = demoViewModel,
+            isDarkTheme = darkThemeEnabled,
+            onToggleTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
+            onSignOut = { preferencesStore.setDemoModeActive(false) },
+            onSwitchToGoogleSignIn = { authViewModel.signInWithGoogle(context) },
+          )
+        }
       }
       "APP" -> {
         val signedIn = authState as? AuthUiState.SignedIn
@@ -313,6 +360,7 @@ fun StockPulseApp(
   onToggleTheme: () -> Unit = {},
   onSelectWorkspace: (String) -> Unit = {},
   onSignOut: () -> Unit,
+  onSwitchToGoogleSignIn: () -> Unit = {},
   onDeleteAccount: ((Boolean, String) -> Unit) -> Unit = { cb -> cb(false, "Unavailable") },
 ) {
   val context = LocalContext.current
@@ -332,12 +380,14 @@ fun StockPulseApp(
   var showUserProfile by remember { mutableStateOf(false) }
   var showTeamAccess by remember { mutableStateOf(false) }
   var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+  var showDemoResetConfirm by remember { mutableStateOf(false) }
   var isDeletingAccount by remember { mutableStateOf(false) }
   var showAddWarehouse by remember { mutableStateOf(false) }
   var showGeminiKeySetup by remember { mutableStateOf(false) }
   var showTermsViewer by remember { mutableStateOf(false) }
   var activeScanner by remember { mutableStateOf<ScannerTarget?>(null) }
   var emailOrder by remember { mutableStateOf<ReorderOrder?>(null) }
+  var simulatedEmailPreview by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
   // Zero-permission SAF document launchers for CSV/JSON export & backup restore
   val exportInventoryCsvLauncher =
@@ -484,28 +534,38 @@ fun StockPulseApp(
         }
       },
     ) { innerPadding ->
-      Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-        if (useRail) {
-          NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-            AppTab.entries.forEach { tab ->
-              val selected = currentTab == tab
-              NavigationRailItem(
-                selected = selected,
-                onClick = { currentTab = tab },
-                icon = {
-                  TabIcon(
-                    tab = tab,
-                    selected = selected,
-                    alertCount = uiState.lowOrCriticalCount,
-                    openOrderCount = uiState.openReorderCount,
-                  )
-                },
-                label = { Text(tabLabel(tab), maxLines = 1) },
-                modifier = Modifier.testTag("rail_${tab.name}"),
-              )
+      Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        if (uiState.isDemoMode) {
+          DemoModeBanner(
+            activeRole = uiState.effectiveRole,
+            onSelectRole = viewModel::setDemoRole,
+            onResetDemo = { showDemoResetConfirm = true },
+            onSignInGoogle = onSwitchToGoogleSignIn,
+            onExitDemo = onSignOut,
+          )
+        }
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+          if (useRail) {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+              AppTab.entries.forEach { tab ->
+                val selected = currentTab == tab
+                NavigationRailItem(
+                  selected = selected,
+                  onClick = { currentTab = tab },
+                  icon = {
+                    TabIcon(
+                      tab = tab,
+                      selected = selected,
+                      alertCount = uiState.lowOrCriticalCount,
+                      openOrderCount = uiState.openReorderCount,
+                    )
+                  },
+                  label = { Text(tabLabel(tab), maxLines = 1) },
+                  modifier = Modifier.testTag("rail_${tab.name}"),
+                )
+              }
             }
           }
-        }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
           AnimatedContent(
@@ -655,6 +715,7 @@ fun StockPulseApp(
             }
           }
         }
+        }
       }
     }
   }
@@ -724,6 +785,7 @@ fun StockPulseApp(
 
   if (showUserProfile) {
     UserProfileDialog(
+      isDemoMode = uiState.isDemoMode,
       userId = uiState.userId,
       userName = uiState.userName,
       userEmail = uiState.userEmail,
@@ -737,6 +799,10 @@ fun StockPulseApp(
       onOpenTeamAccess = {
         showUserProfile = false
         showTeamAccess = true
+      },
+      onSwitchToGoogleSignIn = {
+        showUserProfile = false
+        onSwitchToGoogleSignIn()
       },
       onOpenGitHubRepo = {
         runCatching {
@@ -772,6 +838,7 @@ fun StockPulseApp(
 
   if (showTeamAccess) {
     TeamAccessDialog(
+      isDemoMode = uiState.isDemoMode,
       ownUid = uiState.userId,
       activeWorkspaceId = uiState.activeWorkspaceId,
       organizationName = uiState.organizationName,
@@ -835,11 +902,23 @@ fun StockPulseApp(
     )
   }
 
+  if (showDemoResetConfirm) {
+    DemoResetConfirmDialog(
+      onConfirmReset = {
+        viewModel.resetDemoData()
+        showDemoResetConfirm = false
+      },
+      onDismiss = { showDemoResetConfirm = false },
+    )
+  }
+
   activeScanner?.let { target ->
     BarcodeScannerDialog(
       title =
         if (target == ScannerTarget.ADD_EDIT_SKU) "Scan Product Barcode / QR"
         else "Scan to Find or Add SKU",
+      isDemoMode = uiState.isDemoMode,
+      demoSampleSkus = if (uiState.isDemoMode) DemoSampleDataProvider.quickSampleBarcodes else emptyList(),
       onDismiss = { activeScanner = null },
       onCodeScanned = { code ->
         val clean = code.trim().uppercase(Locale.US)
@@ -889,21 +968,34 @@ fun StockPulseApp(
             appendLine("Regards,")
             appendLine(uiState.userName.ifBlank { "StockChest India Operations" })
           }
-        val intent =
-          Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("mailto:")
-            putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, body)
-          }
         viewModel.markOrderSent(order.id)
-        try {
-          context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-          viewModel.showMessage("PO #$poCode marked Sent (no email app configured on device)")
+        if (uiState.isDemoMode) {
+          simulatedEmailPreview = Triple(recipient, subject, body)
+        } else {
+          val intent =
+            Intent(Intent.ACTION_SENDTO).apply {
+              data = Uri.parse("mailto:")
+              putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
+              putExtra(Intent.EXTRA_SUBJECT, subject)
+              putExtra(Intent.EXTRA_TEXT, body)
+            }
+          try {
+            context.startActivity(intent)
+          } catch (_: ActivityNotFoundException) {
+            viewModel.showMessage("PO #$poCode marked Sent (no email app configured on device)")
+          }
         }
         emailOrder = null
       },
+    )
+  }
+
+  simulatedEmailPreview?.let { (recipient, subject, body) ->
+    SimulatedPoEmailPreviewDialog(
+      recipient = recipient,
+      subject = subject,
+      body = body,
+      onDismiss = { simulatedEmailPreview = null },
     )
   }
 }

@@ -430,8 +430,8 @@
 
     .tab-bar {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
       background: var(--bg);
       padding: 5px;
       border-radius: 12px;
@@ -443,9 +443,9 @@
       background: transparent;
       color: var(--muted);
       border: none;
-      padding: 8px 6px;
+      padding: 8px 4px;
       border-radius: 8px;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.18s ease, color 0.18s ease;
@@ -454,6 +454,113 @@
     .tab-btn.active {
       background: var(--mint-soft-bg);
       color: var(--mint);
+    }
+
+    .demo-control-strip {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--status-warn-bg);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .demo-control-strip.visible {
+      display: flex;
+    }
+
+    .role-switch-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .welcome-gate {
+      padding: 20px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--outline);
+      background: var(--bg);
+      display: grid;
+      gap: 14px;
+    }
+
+    .welcome-gate h3 {
+      font-size: 1.05rem;
+    }
+
+    .welcome-gate-bullets {
+      display: grid;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .sub-section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0 8px;
+      flex-wrap: wrap;
+    }
+
+    .sub-section-head h4 {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+
+    .filter-row select {
+      width: auto;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      border-radius: 8px;
+    }
+
+    .ai-chat-panel {
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .ai-answer-box {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      line-height: 1.48;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .email-preview-box {
+      background: var(--bg);
+      border: 1px solid var(--outline);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.83rem;
+      display: grid;
+      gap: 8px;
+      white-space: pre-wrap;
     }
 
     .console-toolbar {
@@ -851,6 +958,9 @@
       .feature-grid, .field-grid {
         grid-template-columns: 1fr;
       }
+      .tab-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
     }
   </style>
 </head>
@@ -903,8 +1013,11 @@
           permissions, manage Mumbai, Delhi NCR, Bengaluru, Chennai &amp; Pune hubs, and track ₹50,000 e-Way Bill alerts.
         </p>
         <div class="hero-actions">
-          <button id="hero-google-btn" class="btn btn-primary" type="button" onclick="handleGoogleAuthAction()">
-            Continue with Google (Sync &amp; Edit Live)
+          <button id="hero-demo-btn" class="btn btn-primary" type="button" onclick="enterDemoMode(true)">
+            Continue with Demo Mode
+          </button>
+          <button id="hero-google-btn" class="btn btn-secondary" type="button" onclick="handleGoogleAuthAction()">
+            Continue with Google
           </button>
           <a
             class="btn btn-secondary"
@@ -925,32 +1038,46 @@
       <div id="preview" class="phone-preview" aria-label="Interactive dashboard">
         <div class="preview-header">
           <div>
-            <strong id="console-title" style="font-size: 0.98rem;">StockChest — Editable Web Console</strong>
+            <strong id="console-title" style="font-size: 0.98rem;">StockChest — Interactive Web Console</strong>
             <div id="preview-subtitle" style="font-size: 0.76rem; color: var(--muted);">
-              Sign in with Google to edit and save your live Android cloud stock
+              Try the interactive Indian Demo Workspace or Sign in with Google
             </div>
           </div>
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
             <span id="role-badge" class="role-tag" style="display: none;">Owner</span>
-            <span id="mode-badge" class="demo-tag">Demo Mode</span>
+            <span id="mode-badge" class="demo-tag">Pre-Login</span>
           </div>
         </div>
 
         <div class="auth-banner">
           <div class="auth-user">
-            <div id="user-avatar" class="avatar">G</div>
+            <div id="user-avatar" class="avatar">SC</div>
             <div style="min-width: 0;">
               <strong id="user-display-name" style="font-size: 0.84rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Not signed in
+                Choose a Workspace Mode
               </strong>
               <span id="user-email-label" style="font-size: 0.74rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Changes stay in browser Demo Mode until Google Sign-In
+                Demo Mode runs 100% locally in your browser without Google Sign-In
               </span>
             </div>
           </div>
           <button id="card-google-btn" class="btn btn-secondary btn-sm" type="button" onclick="handleGoogleAuthAction()">
-            Google Sign-In
+            Continue with Google
           </button>
+        </div>
+
+        <div id="demo-control-strip" class="demo-control-strip">
+          <div class="role-switch-group">
+            <span style="font-size: 0.74rem; font-weight: 700; color: var(--status-warn-fg);">Demo Role:</span>
+            <button type="button" id="demo-role-OWNER" class="chip active" onclick="setDemoRole('OWNER')">Owner</button>
+            <button type="button" id="demo-role-MANAGER" class="chip" onclick="setDemoRole('MANAGER')">Manager</button>
+            <button type="button" id="demo-role-EMPLOYEE" class="chip" onclick="setDemoRole('EMPLOYEE')">Employee</button>
+          </div>
+          <div class="role-switch-group">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openTeamModal()">Team RBAC</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openDemoResetModal()">Reset Demo</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="exitDemoMode()">Exit Demo</button>
+          </div>
         </div>
 
         <div id="workspace-bar" class="workspace-bar">
@@ -965,11 +1092,12 @@
 
         <div id="auth-error-box" class="auth-error"></div>
 
-        <div class="tab-bar" role="tablist">
-          <button class="tab-btn active" onclick="switchTab('overview', this)">Stock &amp; Edit</button>
-          <button class="tab-btn" onclick="switchTab('hubs', this)">Hubs</button>
-          <button class="tab-btn" onclick="switchTab('gst', this)">GST/POs</button>
-          <button class="tab-btn" onclick="switchTab('ai', this)">Runway Math</button>
+        <div id="console-tab-bar" class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview', this)">Stock &amp; Edit</button>
+          <button class="tab-btn" data-tab="hubs" onclick="switchTab('hubs', this)">Hubs &amp; Batches</button>
+          <button class="tab-btn" data-tab="gst" onclick="switchTab('gst', this)">POs &amp; GST</button>
+          <button class="tab-btn" data-tab="logistics" onclick="switchTab('logistics', this)">Logistics</button>
+          <button class="tab-btn" data-tab="ai" onclick="switchTab('ai', this)">AI &amp; Reports</button>
         </div>
 
         <div id="tab-content"></div>
@@ -1221,6 +1349,223 @@
     </div>
   </div>
 
+  <!-- Stocktake / Movement Modal -->
+  <div id="stocktake-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="stocktake-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="stocktake-modal-title">Record Stocktake / Movement</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('stocktake-modal')">Close</button>
+      </div>
+      <form onsubmit="saveStocktakeFromModal(event)">
+        <input type="hidden" id="st-doc-id" />
+        <div class="field-grid">
+          <div style="grid-column: span 2;">
+            <label for="st-type">Transaction Type</label>
+            <select id="st-type">
+              <option value="DISCREPANCY">Stocktake (Set Physical Count)</option>
+              <option value="RECEIVE">Receive Stock (+)</option>
+              <option value="SALE">Sale / Dispatch (-)</option>
+              <option value="DAMAGED">Damaged Write-Off (-)</option>
+              <option value="RESERVE">Hold Safety Reserve (-)</option>
+            </select>
+          </div>
+          <div>
+            <label for="st-amount">Count or Quantity *</label>
+            <input id="st-amount" type="number" min="0" required value="0" />
+          </div>
+          <div>
+            <label for="st-hub">Warehouse Hub</label>
+            <select id="st-hub"></select>
+          </div>
+          <div style="grid-column: span 2;">
+            <label for="st-reason">Reason / Note</label>
+            <input id="st-reason" maxlength="160" placeholder="Cycle count or floor movement note" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('stocktake-modal')">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Apply Stock Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Inter-Warehouse Transfer Modal -->
+  <div id="transfer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="transfer-modal-title">Inter-Warehouse Stock Transfer</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('transfer-modal')">Close</button>
+      </div>
+      <form onsubmit="saveTransferFromModal(event)">
+        <div class="field-grid">
+          <div style="grid-column: span 2;">
+            <label for="tr-item">Select SKU *</label>
+            <select id="tr-item" required></select>
+          </div>
+          <div>
+            <label for="tr-from">From Warehouse *</label>
+            <select id="tr-from" required></select>
+          </div>
+          <div>
+            <label for="tr-to">To Warehouse *</label>
+            <select id="tr-to" required></select>
+          </div>
+          <div>
+            <label for="tr-qty">Quantity to Move *</label>
+            <input id="tr-qty" type="number" min="1" required value="5" />
+          </div>
+          <div>
+            <label for="tr-bin">Destination Bin</label>
+            <input id="tr-bin" maxlength="24" value="A1" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('transfer-modal')">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Execute Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Batch Modal -->
+  <div id="batch-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="batch-modal-title">Add Perishable Batch (FIFO)</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('batch-modal')">Close</button>
+      </div>
+      <form onsubmit="saveBatchFromModal(event)">
+        <div class="field-grid">
+          <div style="grid-column: span 2;">
+            <label for="bt-item">SKU *</label>
+            <select id="bt-item" required></select>
+          </div>
+          <div>
+            <label for="bt-code">Batch Code *</label>
+            <input id="bt-code" required maxlength="40" placeholder="B26-NEW1" />
+          </div>
+          <div>
+            <label for="bt-qty">Batch Qty *</label>
+            <input id="bt-qty" type="number" min="1" required value="20" />
+          </div>
+          <div style="grid-column: span 2;">
+            <label for="bt-days">Days Until Expiry *</label>
+            <input id="bt-days" type="number" min="1" max="730" required value="14" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('batch-modal')">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Add Batch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Schedule Vehicle Modal -->
+  <div id="vehicle-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="vehicle-modal-title">Schedule Delivery Vehicle</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('vehicle-modal')">Close</button>
+      </div>
+      <form onsubmit="saveVehicleFromModal(event)">
+        <div class="field-grid">
+          <div>
+            <label for="vh-plate">Vehicle Plate *</label>
+            <input id="vh-plate" required maxlength="32" placeholder="MH-12-AB-4090" />
+          </div>
+          <div>
+            <label for="vh-type">Vehicle Type *</label>
+            <input id="vh-type" required maxlength="60" value="Tata Eicher 14ft" />
+          </div>
+          <div>
+            <label for="vh-supplier">Supplier *</label>
+            <input id="vh-supplier" required maxlength="100" placeholder="ITC Agri Supply" />
+          </div>
+          <div>
+            <label for="vh-day">Arrival Day Offset (0=Today)</label>
+            <input id="vh-day" type="number" min="0" max="14" required value="1" />
+          </div>
+          <div>
+            <label for="vh-dock">Dock Bay</label>
+            <input id="vh-dock" maxlength="16" value="D1" />
+          </div>
+          <div>
+            <label for="vh-pairs">Cargo SKUs (SKU:QTY;...)</label>
+            <input id="vh-pairs" maxlength="120" placeholder="OIL-SUN-15:30;RICE-BAS-25:20" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('vehicle-modal')">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Schedule Vehicle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Backup Supplier Modal -->
+  <div id="backup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="backup-modal-title">Configure Backup Supplier</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('backup-modal')">Close</button>
+      </div>
+      <form onsubmit="saveBackupFromModal(event)">
+        <div class="field-grid">
+          <div>
+            <label for="bk-main">Primary Supplier *</label>
+            <input id="bk-main" required maxlength="100" placeholder="Adani Wilmar Depot" />
+          </div>
+          <div>
+            <label for="bk-backup">Backup Supplier *</label>
+            <input id="bk-backup" required maxlength="100" placeholder="Cargill Oils India" />
+          </div>
+          <div>
+            <label for="bk-lead">Backup Lead Time (days)</label>
+            <input id="bk-lead" type="number" min="1" max="30" required value="2" />
+          </div>
+          <div>
+            <label for="bk-delta">Price Delta Label</label>
+            <input id="bk-delta" maxlength="20" value="+2%" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('backup-modal')">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Save Backup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Simulated PO Email Preview Modal -->
+  <div id="email-preview-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="email-preview-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="email-preview-title">Simulated PO Email Dispatch (Demo)</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('email-preview-modal')">Close</button>
+      </div>
+      <div id="email-preview-body"></div>
+    </div>
+  </div>
+
+  <!-- Reset Demo Confirmation Modal -->
+  <div id="demo-reset-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="demo-reset-title">Reset Demo Data?</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('demo-reset-modal')">Close</button>
+      </div>
+      <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 14px;">
+        This restores the Indian sample warehouses, SKUs, perishable batches, purchase orders, vehicles, and Owner role in browser storage. Signed-in Firestore workspaces are never affected.
+      </p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('demo-reset-modal')">Cancel</button>
+        <button class="btn btn-danger btn-sm" type="button" onclick="confirmResetDemoData()">Reset Demo Workspace</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module">
@@ -1254,6 +1599,11 @@
       storageBucket: "gen-lang-client-0628677415.firebasestorage.app"
     };
     const FIRESTORE_DB_ID = "ai-studio-android-stockpul-eecf6bc7-73ee-442c-9378-b23e705faac9";
+
+    const DEMO_ACTIVE_KEY = "stockchest_demo_active_v1";
+    const DEMO_STATE_KEY = "stockchest_demo_state_v1";
+    const DAY_MS = 86400000;
+    const HOUR_MS = 3600000;
 
     const ROLE_PERMISSIONS = {
       OWNER: {
@@ -1297,28 +1647,166 @@
       }
     };
 
-    function createDemoSkus() {
-      return [
-        { docId: "demo-1", sku: "SP-IND-101", name: "4G Smart GPS Tracker", category: "Electronics", supplier: "NavTech India", hub: "Mumbai Hub", bin: "A1", qty: 84, min: 30, orderQty: 40, leadTimeDays: 3, gst: 18, hsnCode: "8526", unitCost: 2000, sellingPrice: 2899, rate: 4, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Mumbai Hub": 84 }, warehouseBins: { "Mumbai Hub": "A1" } },
-        { docId: "demo-2", sku: "SP-IND-204", name: "Thermal Barcode Printer", category: "Hardware", supplier: "PrintFast Pvt", hub: "Delhi NCR Hub", bin: "B2", qty: 11, min: 20, orderQty: 25, leadTimeDays: 4, gst: 18, hsnCode: "8443", unitCost: 5600, sellingPrice: 7499, rate: 3.5, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Delhi NCR Hub": 11 }, warehouseBins: { "Delhi NCR Hub": "B2" } },
-        { docId: "demo-3", sku: "SP-IND-309", name: "RF Handheld Scanner Pro", category: "Hardware", supplier: "ScanGrid", hub: "Bengaluru Hub", bin: "C1", qty: 0, min: 15, orderQty: 20, leadTimeDays: 3, gst: 18, hsnCode: "8471", unitCost: 4200, sellingPrice: 5900, rate: 2, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Bengaluru Hub": 0 }, warehouseBins: { "Bengaluru Hub": "C1" } },
-        { docId: "demo-4", sku: "SP-IND-412", name: "Corrugated Shipping Roll", category: "Packaging", supplier: "PackKraft", hub: "Mumbai Hub", bin: "A2", qty: 140, min: 40, orderQty: 60, leadTimeDays: 2, gst: 12, hsnCode: "4808", unitCost: 420, sellingPrice: 650, rate: 10, reserveQuantity: 0, batchCode: "", expiryDateMillis: null, autoReorderEnabled: true, warehouseQuantities: { "Mumbai Hub": 140 }, warehouseBins: { "Mumbai Hub": "A2" } }
+    function createDemoBundle(now = Date.now()) {
+      const warehouses = [
+        { docId: "wh-mum", name: "Mumbai Central Warehouse", code: "MUM-01", binsCsv: "A1, A2, B1, C1" },
+        { docId: "wh-hyd", name: "Hyderabad Distribution Hub", code: "HYD-01", binsCsv: "A1, B1, B2, D1" },
+        { docId: "wh-blr", name: "Bengaluru Storage Hub", code: "BLR-01", binsCsv: "A1, A2, C1, R1" },
+        { docId: "wh-del", name: "Delhi NCR Warehouse", code: "DEL-01", binsCsv: "B1, B2, C2, D2" }
       ];
-    }
-
-    function createDemoOrders() {
-      return [
-        { docId: "po-1", itemDocId: "demo-2", itemName: "Thermal Barcode Printer", sku: "SP-IND-204", supplier: "PrintFast Pvt", orderQuantity: 25, estimatedCost: 140000, status: "PENDING", autoGenerated: true, rationale: "Stock below reorder point (11 <= 20)." },
-        { docId: "po-2", itemDocId: "demo-4", itemName: "Corrugated Shipping Roll", sku: "SP-IND-412", supplier: "PackKraft", orderQuantity: 50, estimatedCost: 21000, status: "APPROVED", autoGenerated: false, rationale: "Weekly packaging refill." }
+      const items = [
+        {
+          docId: "item-rice", sku: "RICE-BAS-25", name: "India Gate Basmati Rice 25kg",
+          category: "Groceries", supplier: "KRBL Agro Foods", hub: "Mumbai Central Warehouse", bin: "A1",
+          qty: 68, min: 25, orderQty: 50, leadTimeDays: 3, gst: 5, hsnCode: "1006",
+          unitCost: 2150, sellingPrice: 2790, rate: 4.2, reserveQuantity: 15,
+          batchCode: "B26-RICE1", expiryDateMillis: now + 18 * DAY_MS, autoReorderEnabled: true,
+          warehouseQuantities: { "Mumbai Central Warehouse": 28, "Hyderabad Distribution Hub": 20, "Delhi NCR Warehouse": 20 },
+          warehouseBins: { "Mumbai Central Warehouse": "A1", "Hyderabad Distribution Hub": "A1", "Delhi NCR Warehouse": "B1" }
+        },
+        {
+          docId: "item-wheat", sku: "WHT-ATT-10", name: "Aashirvaad Whole Wheat Atta 10kg",
+          category: "Groceries", supplier: "ITC Agri Supply", hub: "Delhi NCR Warehouse", bin: "B2",
+          qty: 84, min: 30, orderQty: 60, leadTimeDays: 2, gst: 0, hsnCode: "1101",
+          unitCost: 360, sellingPrice: 465, rate: 6.0, reserveQuantity: 12,
+          batchCode: "B26-ATTA1", expiryDateMillis: now + 7 * DAY_MS, autoReorderEnabled: true,
+          warehouseQuantities: { "Delhi NCR Warehouse": 34, "Mumbai Central Warehouse": 30, "Bengaluru Storage Hub": 20 },
+          warehouseBins: { "Delhi NCR Warehouse": "B2", "Mumbai Central Warehouse": "A2", "Bengaluru Storage Hub": "A1" }
+        },
+        {
+          docId: "item-sugar", sku: "SUG-CAN-05", name: "Madhur Refined Cane Sugar 5kg",
+          category: "Groceries", supplier: "Shree Renuka Sugars", hub: "Hyderabad Distribution Hub", bin: "B1",
+          qty: 45, min: 20, orderQty: 40, leadTimeDays: 3, gst: 5, hsnCode: "1701",
+          unitCost: 210, sellingPrice: 275, rate: 2.8, reserveQuantity: 10,
+          batchCode: "B26-SUGR1", expiryDateMillis: now + 24 * DAY_MS, autoReorderEnabled: true,
+          warehouseQuantities: { "Hyderabad Distribution Hub": 25, "Bengaluru Storage Hub": 20 },
+          warehouseBins: { "Hyderabad Distribution Hub": "B1", "Bengaluru Storage Hub": "A2" }
+        },
+        {
+          docId: "item-oil", sku: "OIL-SUN-15", name: "Fortune Sunflower Cooking Oil 15L Tin",
+          category: "Edible Oils", supplier: "Adani Wilmar Depot", hub: "Mumbai Central Warehouse", bin: "B1",
+          qty: 9, min: 18, orderQty: 30, leadTimeDays: 3, gst: 5, hsnCode: "1512",
+          unitCost: 1890, sellingPrice: 2290, rate: 3.5, reserveQuantity: 8,
+          batchCode: "B26-OIL1", expiryDateMillis: now + 5 * DAY_MS, autoReorderEnabled: true,
+          warehouseQuantities: { "Mumbai Central Warehouse": 5, "Hyderabad Distribution Hub": 4 },
+          warehouseBins: { "Mumbai Central Warehouse": "B1", "Hyderabad Distribution Hub": "B2" }
+        },
+        {
+          docId: "item-printer", sku: "ELEC-PRN-01", name: "TSC TE244 Thermal Barcode Printer",
+          category: "Electronics", supplier: "Savex Technologies", hub: "Bengaluru Storage Hub", bin: "C1",
+          qty: 4, min: 8, orderQty: 12, leadTimeDays: 4, gst: 18, hsnCode: "8443",
+          unitCost: 9800, sellingPrice: 13490, rate: 1.5, reserveQuantity: 2,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: true,
+          warehouseQuantities: { "Bengaluru Storage Hub": 3, "Mumbai Central Warehouse": 1 },
+          warehouseBins: { "Bengaluru Storage Hub": "C1", "Mumbai Central Warehouse": "C1" }
+        },
+        {
+          docId: "item-scanner", sku: "ELEC-SCN-02", name: "TVS Wireless QR Scanner Pro",
+          category: "Electronics", supplier: "Savex Technologies", hub: "Bengaluru Storage Hub", bin: "R1",
+          qty: 0, min: 10, orderQty: 15, leadTimeDays: 3, gst: 18, hsnCode: "8471",
+          unitCost: 3450, sellingPrice: 4890, rate: 1.8, reserveQuantity: 6,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: true,
+          warehouseQuantities: { "Bengaluru Storage Hub": 0, "Mumbai Central Warehouse": 0 },
+          warehouseBins: { "Bengaluru Storage Hub": "R1", "Mumbai Central Warehouse": "C1" }
+        },
+        {
+          docId: "item-charger", sku: "ELEC-CHG-65", name: "Portronics 65W GaN Fast Charger",
+          category: "Electronics", supplier: "Ingram Micro India", hub: "Bengaluru Storage Hub", bin: "C1",
+          qty: 22, min: 15, orderQty: 30, leadTimeDays: 3, gst: 18, hsnCode: "8504",
+          unitCost: 1120, sellingPrice: 1699, rate: 2.2, reserveQuantity: 0,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: true,
+          warehouseQuantities: { "Bengaluru Storage Hub": 14, "Delhi NCR Warehouse": 8 },
+          warehouseBins: { "Bengaluru Storage Hub": "C1", "Delhi NCR Warehouse": "C2" }
+        },
+        {
+          docId: "item-polo", sku: "CLTH-POL-03", name: "Cotton Warehouse Workwear Polo (3-Pack)",
+          category: "Clothing", supplier: "Tirupur Knitwear Co", hub: "Mumbai Central Warehouse", bin: "A2",
+          qty: 14, min: 18, orderQty: 40, leadTimeDays: 4, gst: 12, hsnCode: "6105",
+          unitCost: 640, sellingPrice: 999, rate: 2.5, reserveQuantity: 5,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: true,
+          warehouseQuantities: { "Mumbai Central Warehouse": 8, "Delhi NCR Warehouse": 6 },
+          warehouseBins: { "Mumbai Central Warehouse": "A2", "Delhi NCR Warehouse": "D2" }
+        },
+        {
+          docId: "item-flask", sku: "HOME-FLK-01", name: "Milton Thermosteel 1L Flask",
+          category: "Household", supplier: "Hamilton Housewares", hub: "Hyderabad Distribution Hub", bin: "D1",
+          qty: 36, min: 12, orderQty: 24, leadTimeDays: 2, gst: 18, hsnCode: "7323",
+          unitCost: 680, sellingPrice: 1049, rate: 1.6, reserveQuantity: 6,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: true,
+          warehouseQuantities: { "Hyderabad Distribution Hub": 18, "Bengaluru Storage Hub": 18 },
+          warehouseBins: { "Hyderabad Distribution Hub": "D1", "Bengaluru Storage Hub": "A1" }
+        },
+        {
+          docId: "item-cleaner", sku: "HOME-CLN-05", name: "Lizol Pine Floor Cleaner 5L Can",
+          category: "Household", supplier: "Reckitt B2B India", hub: "Delhi NCR Warehouse", bin: "D2",
+          qty: 11, min: 14, orderQty: 25, leadTimeDays: 3, gst: 18, hsnCode: "3808",
+          unitCost: 410, sellingPrice: 620, rate: 2.0, reserveQuantity: 4,
+          batchCode: "B26-CLN5", expiryDateMillis: now + 12 * DAY_MS, autoReorderEnabled: true,
+          warehouseQuantities: { "Delhi NCR Warehouse": 6, "Mumbai Central Warehouse": 5 },
+          warehouseBins: { "Delhi NCR Warehouse": "D2", "Mumbai Central Warehouse": "C1" }
+        },
+        {
+          docId: "item-cooler", sku: "COOL-IND-28", name: "Voltas Commercial Spot Air Cooler",
+          category: "Electronics", supplier: "Voltas B2B Distribution", hub: "Delhi NCR Warehouse", bin: "D2",
+          qty: 6, min: 5, orderQty: 8, leadTimeDays: 5, gst: 28, hsnCode: "8415",
+          unitCost: 14500, sellingPrice: 19990, rate: 0.8, reserveQuantity: 1,
+          batchCode: "", expiryDateMillis: null, autoReorderEnabled: false,
+          warehouseQuantities: { "Delhi NCR Warehouse": 4, "Hyderabad Distribution Hub": 2 },
+          warehouseBins: { "Delhi NCR Warehouse": "D2", "Hyderabad Distribution Hub": "D1" }
+        }
       ];
-    }
-
-    function createDemoHubs() {
-      return [
-        { docId: "hub-1", name: "Mumbai Hub", code: "MUM-01", binsCsv: "A1, A2, B1" },
-        { docId: "hub-2", name: "Delhi NCR Hub", code: "DEL-01", binsCsv: "B1, B2, C1" },
-        { docId: "hub-3", name: "Bengaluru Hub", code: "BLR-01", binsCsv: "C1, C2, D1" }
+      const batches = [
+        { docId: "batch-oil-1", itemDocId: "item-oil", sku: "OIL-SUN-15", itemName: "Fortune Sunflower Cooking Oil 15L Tin", code: "B26-OIL1", quantity: 9, expiryDateMillis: now + 5 * DAY_MS },
+        { docId: "batch-wheat-1", itemDocId: "item-wheat", sku: "WHT-ATT-10", itemName: "Aashirvaad Whole Wheat Atta 10kg", code: "B26-ATTA1", quantity: 52, expiryDateMillis: now + 7 * DAY_MS },
+        { docId: "batch-wheat-2", itemDocId: "item-wheat", sku: "WHT-ATT-10", itemName: "Aashirvaad Whole Wheat Atta 10kg", code: "B26-ATTA2", quantity: 32, expiryDateMillis: now + 19 * DAY_MS },
+        { docId: "batch-cleaner-1", itemDocId: "item-cleaner", sku: "HOME-CLN-05", itemName: "Lizol Pine Floor Cleaner 5L Can", code: "B26-CLN5", quantity: 11, expiryDateMillis: now + 12 * DAY_MS },
+        { docId: "batch-rice-1", itemDocId: "item-rice", sku: "RICE-BAS-25", itemName: "India Gate Basmati Rice 25kg", code: "B26-RICE1", quantity: 68, expiryDateMillis: now + 18 * DAY_MS },
+        { docId: "batch-sugar-1", itemDocId: "item-sugar", sku: "SUG-CAN-05", itemName: "Madhur Refined Cane Sugar 5kg", code: "B26-SUGR1", quantity: 45, expiryDateMillis: now + 24 * DAY_MS }
       ];
+      const movements = [
+        { docId: "mov-1", itemDocId: "item-oil", itemName: "Fortune Sunflower Cooking Oil 15L Tin", sku: "OIL-SUN-15", type: "Damaged", delta: -12, resultingQuantity: 9, reason: "Transit tin denting at Mumbai loading dock", actor: "Rohan", warehouseName: "Mumbai Central Warehouse", timestampMillis: now - HOUR_MS },
+        { docId: "mov-2", itemDocId: "item-scanner", itemName: "TVS Wireless QR Scanner Pro", sku: "ELEC-SCN-02", type: "Sale", delta: -5, resultingQuantity: 0, reason: "Dispatch to Bengaluru retail partners", actor: "Priya", warehouseName: "Bengaluru Storage Hub", timestampMillis: now - 2 * HOUR_MS },
+        { docId: "mov-3", itemDocId: "item-rice", itemName: "India Gate Basmati Rice 25kg", sku: "RICE-BAS-25", type: "Transfer", delta: 0, resultingQuantity: 68, reason: "10 u: Mumbai Central Warehouse -> Hyderabad Distribution Hub (Bin A1)", actor: "Priya", warehouseName: "Hyderabad Distribution Hub", timestampMillis: now - 3 * HOUR_MS },
+        { docId: "mov-4", itemDocId: "item-wheat", itemName: "Aashirvaad Whole Wheat Atta 10kg", sku: "WHT-ATT-10", type: "Receive", delta: 60, resultingQuantity: 84, reason: "PO Received (ITC Agri Supply)", actor: "Aarav", warehouseName: "Delhi NCR Warehouse", timestampMillis: now - 5 * HOUR_MS },
+        { docId: "mov-5", itemDocId: "item-printer", itemName: "TSC TE244 Thermal Barcode Printer", sku: "ELEC-PRN-01", type: "Sale", delta: -3, resultingQuantity: 4, reason: "GST billing counter rollout", actor: "Priya", warehouseName: "Bengaluru Storage Hub", timestampMillis: now - 9 * HOUR_MS },
+        { docId: "mov-6", itemDocId: "item-polo", itemName: "Cotton Warehouse Workwear Polo (3-Pack)", sku: "CLTH-POL-03", type: "Reserve", delta: -5, resultingQuantity: 14, reason: "Held for Delhi NCR Hub staff issue", actor: "Aarav", warehouseName: "Delhi NCR Warehouse", timestampMillis: now - 14 * HOUR_MS }
+      ];
+      const orders = [
+        { docId: "po-oil-101", itemDocId: "item-oil", itemName: "Fortune Sunflower Cooking Oil 15L Tin", sku: "OIL-SUN-15", supplier: "Adani Wilmar Depot", orderQuantity: 30, estimatedCost: 56700, status: "PENDING", autoGenerated: true, rationale: "Auto-triggered: stock (9) fell below reorder point (18). Triggers e-Way Bill." },
+        { docId: "po-scn-102", itemDocId: "item-scanner", itemName: "TVS Wireless QR Scanner Pro", sku: "ELEC-SCN-02", supplier: "Savex Technologies", orderQuantity: 15, estimatedCost: 51750, status: "PENDING", autoGenerated: true, rationale: "Urgent auto-order: ELEC-SCN-02 is out of stock (6 in reserve)." },
+        { docId: "po-pol-103", itemDocId: "item-polo", itemName: "Cotton Warehouse Workwear Polo (3-Pack)", sku: "CLTH-POL-03", supplier: "Tirupur Knitwear Co", orderQuantity: 40, estimatedCost: 25600, status: "APPROVED", autoGenerated: false, rationale: "Manual reorder requested by Priya (Manager)." },
+        { docId: "po-prn-104", itemDocId: "item-printer", itemName: "TSC TE244 Thermal Barcode Printer", sku: "ELEC-PRN-01", supplier: "Savex Technologies", orderQuantity: 12, estimatedCost: 117600, status: "SENT", autoGenerated: true, rationale: "Sent via Savex B2B portal · e-Way Bill attached." },
+        { docId: "po-att-105", itemDocId: "item-wheat", itemName: "Aashirvaad Whole Wheat Atta 10kg", sku: "WHT-ATT-10", supplier: "ITC Agri Supply", orderQuantity: 50, estimatedCost: 18000, status: "RECEIVED", autoGenerated: false, rationale: "Received at Delhi NCR Warehouse dock D2." }
+      ];
+      const backupSuppliers = [
+        { docId: "bak-oil", mainSupplier: "Adani Wilmar Depot", backupName: "Cargill Gemini Oils India", leadTimeDays: 2, priceDeltaLabel: "+3%" },
+        { docId: "bak-savex", mainSupplier: "Savex Technologies", backupName: "Redington India B2B", leadTimeDays: 3, priceDeltaLabel: "+2%" },
+        { docId: "bak-krbl", mainSupplier: "KRBL Agro Foods", backupName: "LT Foods Daawat B2B", leadTimeDays: 2, priceDeltaLabel: "+1%" },
+        { docId: "bak-tirupur", mainSupplier: "Tirupur Knitwear Co", backupName: "Arvind Workwear Supply", leadTimeDays: 4, priceDeltaLabel: "+4%" }
+      ];
+      const vehicles = [
+        { docId: "veh-1", plate: "MH-04-JK-4821", vehicleType: "Tata Eicher 14ft", supplier: "Adani Wilmar Depot", dayOffset: 0, hour: 14, minute: 30, dock: "D1", cargoSummary: "30x Sunflower Oil 15L · 20x Basmati Rice 25kg", cargoPairs: "OIL-SUN-15:30;RICE-BAS-25:20" },
+        { docId: "veh-2", plate: "KA-01-MN-9914", vehicleType: "BharatBenz Van", supplier: "Savex Technologies", dayOffset: 1, hour: 10, minute: 15, dock: "D2", cargoSummary: "12x Thermal Printers · 15x QR Scanners", cargoPairs: "ELEC-PRN-01:12;ELEC-SCN-02:15" },
+        { docId: "veh-3", plate: "DL-08-CT-3105", vehicleType: "Ashok Leyland Dost", supplier: "ITC Agri Supply", dayOffset: 2, hour: 9, minute: 0, dock: "D1", cargoSummary: "50x Wheat Atta 10kg · 30x Cane Sugar 5kg", cargoPairs: "WHT-ATT-10:50;SUG-CAN-05:30" },
+        { docId: "veh-4", plate: "TS-09-UB-7720", vehicleType: "Mahindra Bolero Pickup", supplier: "Reckitt B2B India", dayOffset: 4, hour: 16, minute: 45, dock: "D3", cargoSummary: "40x Workwear Polo · 25x Floor Cleaner 5L", cargoPairs: "CLTH-POL-03:40;HOME-CLN-05:25" }
+      ];
+      const demoTeamMembers = [
+        { email: "priya.nair@stockchest-demo.in", displayName: "Priya Nair (Demo)", role: "MANAGER", status: "ACTIVE", organizationName: "BharatMart Retail Supply (Demo)" },
+        { email: "rohan.verma@stockchest-demo.in", displayName: "Rohan Verma (Demo)", role: "EMPLOYEE", status: "ACTIVE", organizationName: "BharatMart Retail Supply (Demo)" },
+        { email: "kiran.patel@stockchest-demo.in", displayName: "Kiran Patel (Demo)", role: "EMPLOYEE", status: "REVOKED", organizationName: "BharatMart Retail Supply (Demo)" }
+      ];
+      return {
+        organizationName: "BharatMart Retail Supply (Demo)",
+        demoRole: "OWNER",
+        skus: items,
+        orders,
+        hubs: warehouses,
+        batches,
+        movements,
+        backupSuppliers,
+        vehicles,
+        teamMembers: demoTeamMembers
+      };
     }
 
     let app, auth, db;
@@ -1329,10 +1817,13 @@
       db = getFirestore(app, FIRESTORE_DB_ID);
       firebaseReady = true;
     } catch (err) {
-      console.warn("Firebase Web init fallback to demo mode:", err);
+      console.warn("Firebase Web init note:", err);
     }
 
     let currentUser = null;
+    let demoActive = localStorage.getItem(DEMO_ACTIVE_KEY) === "1";
+    let demoRole = "OWNER";
+    let demoOrgName = "BharatMart Retail Supply (Demo)";
     let activeWorkspaceUid = null;
     let actualRole = "OWNER";
     let previewRole = null;
@@ -1342,11 +1833,77 @@
     let activeTab = "overview";
     let selectedHub = "All";
     let searchFilter = "";
+    let categoryFilter = "All";
+    let statusFilter = "All";
+    let sortMode = "qty_asc";
+    let aiQuestionInput = "";
+    let aiAnswerOutput = "";
+    let execSummaryText = "";
     let directoryUnsub = null;
     let workspaceUnsubs = [];
-    let liveSkus = createDemoSkus();
-    let liveOrders = createDemoOrders();
-    let liveHubs = createDemoHubs();
+
+    let liveSkus = [];
+    let liveOrders = [];
+    let liveHubs = [];
+    let liveBatches = [];
+    let liveMovements = [];
+    let liveBackups = [];
+    let liveVehicles = [];
+
+    function hydrateDemoData(forceReset = false) {
+      let parsed = null;
+      if (!forceReset) {
+        try {
+          const raw = localStorage.getItem(DEMO_STATE_KEY);
+          if (raw) parsed = JSON.parse(raw);
+        } catch (_) {
+          parsed = null;
+        }
+      }
+      const bundle = parsed && Array.isArray(parsed.skus) ? parsed : createDemoBundle();
+      demoOrgName = bundle.organizationName || "BharatMart Retail Supply (Demo)";
+      demoRole = ROLE_PERMISSIONS[bundle.demoRole] ? bundle.demoRole : "OWNER";
+      liveSkus = bundle.skus || [];
+      liveOrders = bundle.orders || [];
+      liveHubs = bundle.hubs || [];
+      liveBatches = bundle.batches || [];
+      liveMovements = bundle.movements || [];
+      liveBackups = bundle.backupSuppliers || [];
+      liveVehicles = bundle.vehicles || [];
+      teamMembers = bundle.teamMembers || [];
+      persistDemoDataIfActive();
+    }
+
+    function persistDemoDataIfActive() {
+      if (currentUser || !demoActive) return;
+      try {
+        localStorage.setItem(
+          DEMO_STATE_KEY,
+          JSON.stringify({
+            organizationName: demoOrgName,
+            demoRole,
+            skus: liveSkus,
+            orders: liveOrders,
+            hubs: liveHubs,
+            batches: liveBatches,
+            movements: liveMovements,
+            backupSuppliers: liveBackups,
+            vehicles: liveVehicles,
+            teamMembers
+          })
+        );
+      } catch (e) {
+        console.warn("Could not persist Demo state:", e);
+      }
+    }
+
+    function isDemoSession() {
+      return !currentUser && demoActive;
+    }
+
+    function isWelcomeSession() {
+      return !currentUser && !demoActive;
+    }
 
     function normalizeEmail(email) {
       return String(email || "").trim().toLowerCase();
@@ -1358,6 +1915,7 @@
     }
 
     function getEffectiveRole() {
+      if (isDemoSession()) return demoRole;
       if (!currentUser) return "OWNER";
       if (actualRole === "OWNER" && previewRole && ROLE_PERMISSIONS[previewRole]) {
         return previewRole;
@@ -1370,7 +1928,8 @@
     }
 
     function getWorkspaceTitle() {
-      if (!currentUser) return "Demo Store";
+      if (isDemoSession()) return demoOrgName;
+      if (!currentUser) return "Pre-Login";
       if (workspaceProfile.organizationName) return workspaceProfile.organizationName;
       if (activeWorkspaceUid === currentUser.uid) {
         return (currentUser.displayName || "My") + " Organization";
@@ -1415,13 +1974,75 @@
     }
 
     function formatInr(amount) {
-      return "₹" + Math.round(amount).toLocaleString("en-IN");
+      return "₹" + Math.round(Number(amount || 0)).toLocaleString("en-IN");
     }
 
     function formatInrCompact(amount) {
-      if (amount >= 10000000) return "₹" + (amount / 10000000).toFixed(2) + " Cr";
-      if (amount >= 100000) return "₹" + (amount / 100000).toFixed(2) + " L";
-      return formatInr(amount);
+      const v = Number(amount || 0);
+      if (v >= 10000000) return "₹" + (v / 10000000).toFixed(2) + " Cr";
+      if (v >= 100000) return "₹" + (v / 100000).toFixed(2) + " L";
+      return formatInr(v);
+    }
+
+    function computeSuggestedReorderQty(item) {
+      const lead = Math.max(1, Number(item.leadTimeDays || 3));
+      const rate = Math.max(0.1, Number(item.rate || 1));
+      const min = Math.max(1, Number(item.min || 10));
+      const qty = Math.max(0, Number(item.qty || 0));
+      const target = Math.ceil(rate * (lead + 7) + min - qty);
+      return Math.max(target, Number(item.orderQty || 10), 1);
+    }
+
+    function daysUntilExpiry(millis) {
+      if (!millis) return null;
+      return Math.ceil((millis - Date.now()) / DAY_MS);
+    }
+
+    function compute14DayFlowGaps() {
+      const incomingBySkuDay = {};
+      liveVehicles.forEach((v) => {
+        const day = Math.max(0, Math.min(13, Number(v.dayOffset || 0)));
+        String(v.cargoPairs || "")
+          .split(";")
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .forEach((pair) => {
+            const [sku, q] = pair.split(":");
+            const cleanSku = String(sku || "").trim().toUpperCase();
+            const units = Math.max(0, parseInt(q || "0", 10) || 0);
+            if (cleanSku && units > 0) {
+              incomingBySkuDay[cleanSku] = incomingBySkuDay[cleanSku] || {};
+              incomingBySkuDay[cleanSku][day] = (incomingBySkuDay[cleanSku][day] || 0) + units;
+            }
+          });
+      });
+
+      return liveSkus.map((item) => {
+        let running = Number(item.qty || 0);
+        const rate = Math.max(0.1, Number(item.rate || 1));
+        let gapDays = 0;
+        let firstGapDay = null;
+        for (let d = 0; d < 14; d++) {
+          const arrival = (incomingBySkuDay[item.sku.toUpperCase()] || {})[d] || 0;
+          running += arrival;
+          running = Math.max(0, running - rate);
+          if (running <= 0.01) {
+            gapDays++;
+            if (firstGapDay === null) firstGapDay = d;
+          }
+        }
+        const nextVeh = liveVehicles
+          .filter((v) => String(v.cargoPairs || "").toUpperCase().includes(item.sku.toUpperCase()))
+          .sort((a, b) => a.dayOffset - b.dayOffset)[0];
+        return {
+          sku: item.sku,
+          name: item.name,
+          daysWithoutStock: gapDays,
+          firstGapDay,
+          salesAtRisk: Math.round(gapDays * rate * Number(item.sellingPrice || item.unitCost || 0)),
+          nextDelivery: nextVeh ? `Day +${nextVeh.dayOffset} (${nextVeh.plate})` : "No scheduled truck"
+        };
+      });
     }
 
     function showAuthError(msg) {
@@ -1447,6 +2068,71 @@
       }
       clearWorkspaceListeners();
     }
+
+    window.closeModal = function (id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+    };
+
+    window.enterDemoMode = function (scrollToConsole = false) {
+      if (currentUser) {
+        showToast("Already signed in with Google (Live Cloud Sync). Sign out to preview Demo Mode.");
+        return;
+      }
+      demoActive = true;
+      localStorage.setItem(DEMO_ACTIVE_KEY, "1");
+      hydrateDemoData(false);
+      selectedHub = "All";
+      updateConsoleChrome();
+      renderTab(activeTab);
+      if (scrollToConsole) {
+        document.getElementById("preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      showToast("Entered Interactive Demo Mode (100% browser-local)");
+    };
+
+    window.exitDemoMode = function () {
+      demoActive = false;
+      localStorage.setItem(DEMO_ACTIVE_KEY, "0");
+      closeModal("demo-reset-modal");
+      closeTeamModal();
+      updateConsoleChrome();
+      renderTab(activeTab);
+      showToast("Exited Demo Mode");
+    };
+
+    window.setDemoRole = function (role) {
+      if (!isDemoSession()) return;
+      demoRole = normalizeRole(role);
+      persistDemoDataIfActive();
+      updateConsoleChrome();
+      renderTab(activeTab);
+      if (document.getElementById("team-modal").classList.contains("open")) {
+        renderTeamModal();
+      }
+      showToast(`Demo Role switched to ${ROLE_PERMISSIONS[demoRole].label} (UI simulation only)`);
+    };
+
+    window.openDemoResetModal = function () {
+      if (!isDemoSession()) return;
+      document.getElementById("demo-reset-modal").classList.add("open");
+    };
+
+    window.confirmResetDemoData = function () {
+      if (!isDemoSession()) return;
+      localStorage.removeItem(DEMO_STATE_KEY);
+      hydrateDemoData(true);
+      selectedHub = "All";
+      searchFilter = "";
+      categoryFilter = "All";
+      statusFilter = "All";
+      aiAnswerOutput = "";
+      execSummaryText = "";
+      closeModal("demo-reset-modal");
+      updateConsoleChrome();
+      renderTab(activeTab);
+      showToast("Demo data reset to fresh Indian warehouse dataset (Owner role).");
+    };
 
     function renderWorkspaceSwitcher() {
       const bar = document.getElementById("workspace-bar");
@@ -1476,9 +2162,10 @@
       select.innerHTML = options.join("");
     }
 
-    function updateAuthUi(user) {
+    function updateConsoleChrome() {
       const navBtn = document.getElementById("nav-google-btn");
       const heroBtn = document.getElementById("hero-google-btn");
+      const heroDemoBtn = document.getElementById("hero-demo-btn");
       const cardBtn = document.getElementById("card-google-btn");
       const badge = document.getElementById("mode-badge");
       const roleBadge = document.getElementById("role-badge");
@@ -1487,44 +2174,79 @@
       const avatar = document.getElementById("user-avatar");
       const nameEl = document.getElementById("user-display-name");
       const emailEl = document.getElementById("user-email-label");
+      const demoStrip = document.getElementById("demo-control-strip");
+      const tabBar = document.getElementById("console-tab-bar");
 
-      if (user) {
+      if (currentUser) {
         const effRole = getEffectiveRole();
         const effLabel = (ROLE_PERMISSIONS[effRole] || ROLE_PERMISSIONS.EMPLOYEE).label;
         const isPreview = actualRole === "OWNER" && Boolean(previewRole);
 
         navBtn.textContent = "Sign Out";
-        heroBtn.textContent = "Signed In: " + (user.displayName || "Google User") + " (Sign Out)";
+        heroBtn.textContent = "Signed In: " + (userDisplayLabel(currentUser)) + " (Sign Out)";
+        heroDemoBtn.style.display = "none";
         cardBtn.textContent = "Sign Out";
         badge.className = "live-tag";
         badge.textContent = "Live Cloud Sync";
         roleBadge.style.display = "inline-flex";
         roleBadge.textContent = isPreview ? `Preview: ${effLabel}` : effLabel;
         consoleTitle.textContent = `StockChest — ${getWorkspaceTitle()}`;
-        subtitle.textContent = activeWorkspaceUid === user.uid
+        subtitle.textContent = activeWorkspaceUid === currentUser.uid
           ? "Managing your own Android & Web Firestore workspace"
           : `Connected as ${effLabel} to shared institutional workspace`;
-        nameEl.textContent = user.displayName || "Warehouse Owner";
-        emailEl.textContent = user.email || user.uid;
-        if (user.photoURL) {
-          avatar.innerHTML = `<img src="${escapeHtml(user.photoURL)}" alt="Profile" />`;
+        nameEl.textContent = currentUser.displayName || "Warehouse Owner";
+        emailEl.textContent = currentUser.email || currentUser.uid;
+        if (currentUser.photoURL) {
+          avatar.innerHTML = `<img src="${escapeHtml(currentUser.photoURL)}" alt="Profile" />`;
         } else {
-          avatar.textContent = (user.displayName || user.email || "U").charAt(0).toUpperCase();
+          avatar.textContent = (currentUser.displayName || currentUser.email || "U").charAt(0).toUpperCase();
         }
+        demoStrip.classList.remove("visible");
+        tabBar.style.display = "grid";
+      } else if (demoActive) {
+        const effLabel = ROLE_PERMISSIONS[demoRole].label;
+        navBtn.textContent = "Sign in with Google";
+        heroBtn.textContent = "Continue with Google";
+        heroDemoBtn.style.display = "inline-flex";
+        heroDemoBtn.textContent = "Resume Demo Console";
+        cardBtn.textContent = "Continue with Google";
+        badge.className = "demo-tag";
+        badge.textContent = "DEMO MODE";
+        roleBadge.style.display = "inline-flex";
+        roleBadge.textContent = `Demo: ${effLabel}`;
+        consoleTitle.textContent = `StockChest — ${demoOrgName}`;
+        subtitle.textContent = "Editable browser sandbox · Zero Firebase writes · Switch roles or reset anytime";
+        nameEl.textContent = "Aarav Mehta (Demo Preview)";
+        emailEl.textContent = "100% isolated browser storage — Sign in with Google for live cloud sync";
+        avatar.textContent = "DM";
+        demoStrip.classList.add("visible");
+        tabBar.style.display = "grid";
+        ["OWNER", "MANAGER", "EMPLOYEE"].forEach((r) => {
+          const btn = document.getElementById("demo-role-" + r);
+          if (btn) btn.classList.toggle("active", demoRole === r);
+        });
       } else {
         navBtn.textContent = "Sign in with Google";
-        heroBtn.textContent = "Continue with Google (Sync & Edit Live)";
-        cardBtn.textContent = "Google Sign-In";
+        heroBtn.textContent = "Continue with Google";
+        heroDemoBtn.style.display = "inline-flex";
+        heroDemoBtn.textContent = "Continue with Demo Mode";
+        cardBtn.textContent = "Continue with Google";
         badge.className = "demo-tag";
-        badge.textContent = "Demo Mode";
+        badge.textContent = "Pre-Login";
         roleBadge.style.display = "none";
-        consoleTitle.textContent = "StockChest — Editable Web Console";
-        subtitle.textContent = "Sign in with Google to edit and save your live Android cloud stock";
-        nameEl.textContent = "Not signed in";
-        emailEl.textContent = "Changes stay in browser Demo Mode until Google Sign-In";
-        avatar.textContent = "G";
+        consoleTitle.textContent = "StockChest — Welcome";
+        subtitle.textContent = "Choose interactive Demo Mode or sign in with Google";
+        nameEl.textContent = "Not Signed In";
+        emailEl.textContent = "Explore with Indian sample data or connect your Google cloud workspace";
+        avatar.textContent = "SC";
+        demoStrip.classList.remove("visible");
+        tabBar.style.display = "none";
       }
       renderWorkspaceSwitcher();
+    }
+
+    function userDisplayLabel(u) {
+      return u?.displayName || u?.email || "Google User";
     }
 
     function handleRevokedMembershipFallback() {
@@ -1549,8 +2271,12 @@
       liveSkus = [];
       liveOrders = [];
       liveHubs = [];
+      liveBatches = [];
+      liveMovements = [];
+      liveBackups = [];
+      liveVehicles = [];
       selectedHub = "All";
-      updateAuthUi(currentUser);
+      updateConsoleChrome();
       renderTab(activeTab);
 
       const handleSnapshotError = (err) => {
@@ -1562,30 +2288,19 @@
         showAuthError("Cloud sync error: " + escapeHtml(err.message));
       };
 
-      // Profile listener
       workspaceUnsubs.push(
         onSnapshot(
           doc(db, "users", workspaceUid),
           (snap) => {
             const d = snap.data() || {};
-            workspaceProfile = {
-              organizationName: d.organizationName || "",
-              displayName: d.displayName || ""
-            };
-            updateAuthUi(currentUser);
-            if (document.getElementById("team-modal").classList.contains("open")) {
-              renderTeamModal();
-            }
+            workspaceProfile = { organizationName: d.organizationName || "", displayName: d.displayName || "" };
+            updateConsoleChrome();
+            if (document.getElementById("team-modal").classList.contains("open")) renderTeamModal();
           },
-          (err) => {
-            if (err && err.code === "permission-denied" && !isOwn) {
-              handleRevokedMembershipFallback();
-            }
-          }
+          (err) => { if (err && err.code === "permission-denied" && !isOwn) handleRevokedMembershipFallback(); }
         )
       );
 
-      // Membership listener when viewing someone else's workspace
       if (!isOwn && emailLower) {
         workspaceUnsubs.push(
           onSnapshot(
@@ -1597,22 +2312,15 @@
                 return;
               }
               actualRole = normalizeRole(d.role);
-              updateAuthUi(currentUser);
+              updateConsoleChrome();
               renderTab(activeTab);
-              if (document.getElementById("team-modal").classList.contains("open")) {
-                renderTeamModal();
-              }
+              if (document.getElementById("team-modal").classList.contains("open")) renderTeamModal();
             },
-            (err) => {
-              if (err && err.code === "permission-denied") {
-                handleRevokedMembershipFallback();
-              }
-            }
+            (err) => { if (err && err.code === "permission-denied") handleRevokedMembershipFallback(); }
           )
         );
       }
 
-      // Items, orders, warehouses listeners
       workspaceUnsubs.push(
         onSnapshot(
           collection(db, "users", workspaceUid, "items"),
@@ -1621,7 +2329,7 @@
               const d = dSnap.data();
               const whMap = d.warehouseQuantities || {};
               const binMap = d.warehouseBins || {};
-              const topHub = Object.keys(whMap)[0] || "Mumbai Hub";
+              const topHub = Object.keys(whMap)[0] || "Mumbai Central Warehouse";
               return {
                 docId: dSnap.id,
                 sku: d.sku || dSnap.id,
@@ -1644,8 +2352,7 @@
                 expiryDateMillis: d.expiryDateMillis ?? null,
                 autoReorderEnabled: d.autoReorderEnabled !== false,
                 warehouseQuantities: whMap,
-                warehouseBins: binMap,
-                createdAt: d.createdAt || null
+                warehouseBins: binMap
               };
             }).sort((a, b) => a.qty - b.qty);
             showAuthError("");
@@ -1668,8 +2375,7 @@
                 estimatedCost: Number(d.estimatedCost || 0),
                 status: d.status || "PENDING",
                 autoGenerated: Boolean(d.autoGenerated),
-                rationale: d.rationale || "",
-                createdAt: d.createdAt || null
+                rationale: d.rationale || ""
               };
             });
             renderTab(activeTab);
@@ -1681,20 +2387,47 @@
           (snap) => {
             liveHubs = snap.docs.map((dSnap) => {
               const d = dSnap.data();
-              return {
-                docId: dSnap.id,
-                name: d.name || dSnap.id,
-                code: d.code || "",
-                binsCsv: d.binsCsv || "A1, A2"
-              };
+              return { docId: dSnap.id, name: d.name || dSnap.id, code: d.code || "", binsCsv: d.binsCsv || "A1, A2" };
             });
             renderTab(activeTab);
           },
           handleSnapshotError
+        ),
+        onSnapshot(
+          collection(db, "users", workspaceUid, "batches"),
+          (snap) => {
+            liveBatches = snap.docs.map((dSnap) => ({ docId: dSnap.id, ...dSnap.data() }));
+            renderTab(activeTab);
+          },
+          () => {}
+        ),
+        onSnapshot(
+          collection(db, "users", workspaceUid, "movements"),
+          (snap) => {
+            liveMovements = snap.docs.map((dSnap) => ({ docId: dSnap.id, ...dSnap.data() }))
+              .sort((a, b) => (Number(b.timestampMillis || 0)) - (Number(a.timestampMillis || 0)));
+            renderTab(activeTab);
+          },
+          () => {}
+        ),
+        onSnapshot(
+          collection(db, "users", workspaceUid, "backupSuppliers"),
+          (snap) => {
+            liveBackups = snap.docs.map((dSnap) => ({ docId: dSnap.id, ...dSnap.data() }));
+            renderTab(activeTab);
+          },
+          () => {}
+        ),
+        onSnapshot(
+          collection(db, "users", workspaceUid, "vehicles"),
+          (snap) => {
+            liveVehicles = snap.docs.map((dSnap) => ({ docId: dSnap.id, ...dSnap.data() }));
+            renderTab(activeTab);
+          },
+          () => {}
         )
       );
 
-      // Members roster listener for Owner (always) or shared workspace check (ignore denial for Employee)
       if (isOwn || actualRole === "MANAGER") {
         subscribeTeamRoster(workspaceUid);
       }
@@ -1717,15 +2450,9 @@
                 organizationName: d.organizationName || ""
               };
             }).sort((a, b) => a.email.localeCompare(b.email));
-            if (document.getElementById("team-modal").classList.contains("open")) {
-              renderTeamModal();
-            }
+            if (document.getElementById("team-modal").classList.contains("open")) renderTeamModal();
           },
-          (err) => {
-            if (err && err.code === "permission-denied") {
-              teamMembers = [];
-            }
-          }
+          (err) => { if (err && err.code === "permission-denied") teamMembers = []; }
         )
       );
     }
@@ -1733,6 +2460,8 @@
     async function subscribeCloudSession(user) {
       if (!db || !user) return;
       clearAllListeners();
+      demoActive = false;
+      localStorage.setItem(DEMO_ACTIVE_KEY, "0");
       const emailLower = normalizeEmail(user.email);
 
       try {
@@ -1770,12 +2499,10 @@
             if (!activeValid && activeWorkspaceUid && activeWorkspaceUid !== user.uid) {
               handleRevokedMembershipFallback();
             } else {
-              updateAuthUi(currentUser);
+              updateConsoleChrome();
             }
           },
-          (err) => {
-            console.warn("Directory listener error:", err);
-          }
+          (err) => { console.warn("Directory listener error:", err); }
         );
       }
 
@@ -1790,20 +2517,24 @@
     };
 
     window.setPreviewRole = function (mode) {
+      if (isDemoSession()) {
+        window.setDemoRole(mode);
+        return;
+      }
       if (actualRole !== "OWNER") return;
       previewRole = mode && ROLE_PERMISSIONS[mode] && mode !== "OWNER" ? mode : null;
-      updateAuthUi(currentUser);
+      updateConsoleChrome();
       renderTab(activeTab);
       renderTeamModal();
       showToast(previewRole ? `UI Preview: ${ROLE_PERMISSIONS[previewRole].label} Mode` : "Returned to live Owner view");
     };
 
     window.openTeamModal = function () {
-      if (!currentUser) {
-        showToast("Sign in with Google to manage team roles and organizations.");
+      if (isWelcomeSession()) {
+        showToast("Enter Demo Mode or Sign in with Google first.");
         return;
       }
-      if (actualRole === "MANAGER" && teamMembers.length === 0) {
+      if (currentUser && actualRole === "MANAGER" && teamMembers.length === 0) {
         subscribeTeamRoster(activeWorkspaceUid);
       }
       renderTeamModal();
@@ -1816,13 +2547,94 @@
 
     function renderTeamModal() {
       const body = document.getElementById("team-modal-body");
-      if (!currentUser) {
-        body.innerHTML = `<p style="color: var(--muted);">Sign in with Google to view or manage institutional workspaces.</p>`;
+      if (isWelcomeSession()) {
+        body.innerHTML = `<p style="color: var(--muted);">Choose Demo Mode or Sign in with Google to view institutional roles.</p>`;
+        return;
+      }
+
+      if (isDemoSession()) {
+        const effPerms = getEffectivePerms();
+        const canAdmin = demoRole === "OWNER";
+        const canViewRoster = effPerms.canViewTeam;
+        const memberRows = canViewRoster
+          ? teamMembers.map((m) => `
+              <div class="member-row">
+                <div style="min-width: 170px;">
+                  <strong style="font-size: 0.84rem; display: block;">${escapeHtml(m.displayName)}</strong>
+                  <span style="font-size: 0.74rem; color: var(--muted); display: block;">${escapeHtml(m.email)}</span>
+                  <div style="display: flex; gap: 5px; margin-top: 4px;">
+                    <span class="status-badge status-warn">${escapeHtml(ROLE_PERMISSIONS[m.role].label)}</span>
+                    <span class="status-badge ${m.status === "ACTIVE" ? "status-ok" : "status-crit"}">${escapeHtml(m.status)}</span>
+                  </div>
+                </div>
+                ${canAdmin ? `
+                  <div class="sku-actions">
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="demoChangeMemberRole('${escapeHtml(m.email)}', '${m.role === "MANAGER" ? "EMPLOYEE" : "MANAGER"}')">Make ${m.role === "MANAGER" ? "Employee" : "Manager"}</button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="demoToggleMemberStatus('${escapeHtml(m.email)}')">${m.status === "ACTIVE" ? "Revoke" : "Re-activate"}</button>
+                    <button class="btn btn-danger btn-sm" type="button" onclick="demoRemoveMember('${escapeHtml(m.email)}')">Remove</button>
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")
+          : `<p style="font-size: 0.8rem; color: var(--muted);">Employee Demo Mode: roster and admin settings are hidden, just like live cloud RBAC.</p>`;
+
+        body.innerHTML = `
+          <div class="role-notice">
+            <strong>Simulated Local RBAC (Demo Mode):</strong> Role changes here stay in your browser and never invite real emails or grant Firebase access.
+          </div>
+          <div class="team-section">
+            <h4>Switch Active Demo Role</h4>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+              <button type="button" class="chip ${demoRole === "OWNER" ? "active" : ""}" onclick="setDemoRole('OWNER')">Owner (Full Control)</button>
+              <button type="button" class="chip ${demoRole === "MANAGER" ? "active" : ""}" onclick="setDemoRole('MANAGER')">Manager (Catalog &amp; POs)</button>
+              <button type="button" class="chip ${demoRole === "EMPLOYEE" ? "active" : ""}" onclick="setDemoRole('EMPLOYEE')">Employee (Floor Stock Only)</button>
+            </div>
+            ${canAdmin ? `
+              <form onsubmit="demoRenameOrg(event)" style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 190px;">
+                  <label for="demo-org-input">Demo Organization Name</label>
+                  <input id="demo-org-input" maxlength="120" required value="${escapeHtml(demoOrgName)}" />
+                </div>
+                <button class="btn btn-secondary btn-sm" type="submit">Save Demo Name</button>
+              </form>
+            ` : ""}
+          </div>
+          ${canAdmin ? `
+            <div class="team-section">
+              <h4>Simulate Adding Teammate (Owner Only)</h4>
+              <form onsubmit="demoGrantAccess(event)">
+                <div class="field-grid">
+                  <div>
+                    <label for="dtm-email">Teammate Email *</label>
+                    <input id="dtm-email" type="email" required placeholder="ananya@bharatmart-demo.in" />
+                  </div>
+                  <div>
+                    <label for="dtm-name">Display Name *</label>
+                    <input id="dtm-name" required placeholder="Ananya Rao" />
+                  </div>
+                  <div>
+                    <label for="dtm-role">Role *</label>
+                    <select id="dtm-role">
+                      <option value="MANAGER">Manager</option>
+                      <option value="EMPLOYEE">Employee</option>
+                    </select>
+                  </div>
+                  <div style="display: flex; align-items: end;">
+                    <button class="btn btn-primary btn-sm" style="width: 100%;" type="submit">Add Simulated Member</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          ` : ""}
+          <div class="team-section">
+            <h4>Simulated Team Roster (${canViewRoster ? teamMembers.length : "Restricted"})</h4>
+            ${memberRows}
+          </div>
+        `;
         return;
       }
 
       const isOwnWorkspace = activeWorkspaceUid === currentUser.uid;
-      const effRole = getEffectiveRole();
       const effPerms = getEffectivePerms();
       const orgTitle = getWorkspaceTitle();
 
@@ -1942,6 +2754,57 @@
       body.innerHTML = html;
     }
 
+    window.demoRenameOrg = function (ev) {
+      ev.preventDefault();
+      if (!isDemoSession() || demoRole !== "OWNER") return;
+      const val = document.getElementById("demo-org-input").value.trim().slice(0, 120);
+      if (!val) return;
+      demoOrgName = val;
+      persistDemoDataIfActive();
+      updateConsoleChrome();
+      renderTeamModal();
+      showToast("Updated Demo organization name");
+    };
+
+    window.demoGrantAccess = function (ev) {
+      ev.preventDefault();
+      if (!isDemoSession() || demoRole !== "OWNER") return;
+      const email = normalizeEmail(document.getElementById("dtm-email").value);
+      const displayName = (document.getElementById("dtm-name").value.trim() || email.split("@")[0]).slice(0, 120);
+      const role = normalizeRole(document.getElementById("dtm-role").value);
+      if (!email.includes("@")) return;
+      teamMembers = [
+        ...teamMembers.filter((m) => m.email !== email),
+        { email, displayName, role: role === "OWNER" ? "EMPLOYEE" : role, status: "ACTIVE", organizationName: demoOrgName }
+      ].sort((a, b) => a.email.localeCompare(b.email));
+      persistDemoDataIfActive();
+      renderTeamModal();
+      showToast(`[Simulated] Added ${displayName} as ${ROLE_PERMISSIONS[role].label} (no email sent)`);
+    };
+
+    window.demoChangeMemberRole = function (email, nextRole) {
+      if (!isDemoSession() || demoRole !== "OWNER") return;
+      teamMembers = teamMembers.map((m) => m.email === email ? { ...m, role: normalizeRole(nextRole), status: "ACTIVE" } : m);
+      persistDemoDataIfActive();
+      renderTeamModal();
+      showToast(`[Simulated] Updated ${email} role`);
+    };
+
+    window.demoToggleMemberStatus = function (email) {
+      if (!isDemoSession() || demoRole !== "OWNER") return;
+      teamMembers = teamMembers.map((m) => m.email === email ? { ...m, status: m.status === "ACTIVE" ? "REVOKED" : "ACTIVE" } : m);
+      persistDemoDataIfActive();
+      renderTeamModal();
+    };
+
+    window.demoRemoveMember = function (email) {
+      if (!isDemoSession() || demoRole !== "OWNER") return;
+      teamMembers = teamMembers.filter((m) => m.email !== email);
+      persistDemoDataIfActive();
+      renderTeamModal();
+      showToast(`[Simulated] Removed ${email}`);
+    };
+
     window.saveOrganizationName = async function (ev) {
       ev.preventDefault();
       if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
@@ -2001,46 +2864,20 @@
         const [existingMem, existingDir] = await Promise.all([getDoc(memberRef), getDoc(dirRef)]);
         const wb = writeBatch(db);
         if (existingMem.exists()) {
-          wb.update(memberRef, {
-            displayName,
-            role,
-            status: "ACTIVE",
-            ownerName,
-            organizationName: orgName,
-            updatedAt: serverTimestamp()
-          });
+          wb.update(memberRef, { displayName, role, status: "ACTIVE", ownerName, organizationName: orgName, updatedAt: serverTimestamp() });
         } else {
           wb.set(memberRef, {
-            email: targetEmail,
-            displayName,
-            role,
-            status: "ACTIVE",
-            ownerUid: currentUser.uid,
-            ownerName,
-            organizationName: orgName,
-            grantedByUid: currentUser.uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
+            email: targetEmail, displayName, role, status: "ACTIVE",
+            ownerUid: currentUser.uid, ownerName, organizationName: orgName,
+            grantedByUid: currentUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
           });
         }
         if (existingDir.exists()) {
-          wb.update(dirRef, {
-            ownerName,
-            organizationName: orgName,
-            role,
-            status: "ACTIVE",
-            updatedAt: serverTimestamp()
-          });
+          wb.update(dirRef, { ownerName, organizationName: orgName, role, status: "ACTIVE", updatedAt: serverTimestamp() });
         } else {
           wb.set(dirRef, {
-            ownerUid: currentUser.uid,
-            ownerName,
-            organizationName: orgName,
-            memberEmail: targetEmail,
-            role,
-            status: "ACTIVE",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
+            ownerUid: currentUser.uid, ownerName, organizationName: orgName,
+            memberEmail: targetEmail, role, status: "ACTIVE", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
           });
         }
         await wb.commit();
@@ -2058,18 +2895,10 @@
       if (role === "OWNER") return;
       try {
         const wb = writeBatch(db);
-        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), {
-          role,
-          status: "ACTIVE",
-          updatedAt: serverTimestamp()
-        });
+        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), { role, status: "ACTIVE", updatedAt: serverTimestamp() });
         const dirRef = doc(db, "directory", emailLower, "workspaces", currentUser.uid);
         if ((await getDoc(dirRef)).exists()) {
-          wb.update(dirRef, {
-            role,
-            status: "ACTIVE",
-            updatedAt: serverTimestamp()
-          });
+          wb.update(dirRef, { role, status: "ACTIVE", updatedAt: serverTimestamp() });
         }
         await wb.commit();
         showToast(`Updated ${emailLower} to ${ROLE_PERMISSIONS[role].label}`);
@@ -2082,16 +2911,10 @@
       if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
       try {
         const wb = writeBatch(db);
-        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), {
-          status: nextStatus,
-          updatedAt: serverTimestamp()
-        });
+        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), { status: nextStatus, updatedAt: serverTimestamp() });
         const dirRef = doc(db, "directory", emailLower, "workspaces", currentUser.uid);
         if ((await getDoc(dirRef)).exists()) {
-          wb.update(dirRef, {
-            status: nextStatus,
-            updatedAt: serverTimestamp()
-          });
+          wb.update(dirRef, { status: nextStatus, updatedAt: serverTimestamp() });
         }
         await wb.commit();
         showToast(`${nextStatus === "REVOKED" ? "Revoked" : "Re-activated"} ${emailLower}`);
@@ -2143,8 +2966,9 @@
 
     window.switchTab = function (tab, btn) {
       activeTab = tab;
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab || b === btn);
+      });
       renderTab(tab);
     };
 
@@ -2153,10 +2977,48 @@
       renderTab("hubs");
     };
 
-    window.onSearchInput = function (val) {
-      searchFilter = val;
-      renderTab(activeTab);
-    };
+    window.onSearchInput = function (val) { searchFilter = val; renderTab(activeTab); };
+    window.onCategoryFilter = function (val) { categoryFilter = val; renderTab(activeTab); };
+    window.onStatusFilter = function (val) { statusFilter = val; renderTab(activeTab); };
+    window.onSortChange = function (val) { sortMode = val; renderTab(activeTab); };
+
+    function pushMovementLocal(item, type, delta, newQty, reason, wh) {
+      liveMovements.unshift({
+        docId: "mov-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type,
+        delta,
+        resultingQuantity: newQty,
+        reason,
+        actor: ROLE_PERMISSIONS[getEffectiveRole()].label + " (Demo)",
+        warehouseName: wh || item.hub || "",
+        timestampMillis: Date.now()
+      });
+    }
+
+    function applyFifoBatchDeltaLocal(itemDocId, delta) {
+      const relevant = liveBatches.filter((b) => b.itemDocId === itemDocId)
+        .sort((a, b) => (a.expiryDateMillis || Infinity) - (b.expiryDateMillis || Infinity));
+      if (!relevant.length) return;
+      if (delta < 0) {
+        let toDeduct = -delta;
+        relevant.forEach((b) => {
+          if (toDeduct <= 0) return;
+          if (b.quantity <= toDeduct) {
+            toDeduct -= b.quantity;
+            b.quantity = 0;
+          } else {
+            b.quantity -= toDeduct;
+            toDeduct = 0;
+          }
+        });
+        liveBatches = liveBatches.filter((b) => b.quantity > 0);
+      } else if (delta > 0) {
+        relevant[relevant.length - 1].quantity += delta;
+      }
+    }
 
     window.adjustSkuQty = async function (docId, delta) {
       const perms = getEffectivePerms();
@@ -2168,16 +3030,20 @@
       if (actualDelta === 0) return;
 
       const nextWhMap = { ...(item.warehouseQuantities || {}) };
-      const primaryHub = item.hub || Object.keys(nextWhMap)[0] || "Mumbai Hub";
-      nextWhMap[primaryHub] = Math.max(0, (Number(nextWhMap[primaryHub] || 0) + actualDelta));
+      const primaryHub = item.hub || Object.keys(nextWhMap)[0] || "Mumbai Central Warehouse";
+      nextWhMap[primaryHub] = Math.max(0, Number(nextWhMap[primaryHub] || 0) + actualDelta);
 
-      if (!currentUser || !db || !activeWorkspaceUid) {
+      if (isDemoSession()) {
         item.qty = newQty;
         item.warehouseQuantities = nextWhMap;
+        applyFifoBatchDeltaLocal(item.docId, actualDelta);
+        pushMovementLocal(item, actualDelta > 0 ? "Receive" : "Sale", actualDelta, newQty, "Demo console quick adjust", primaryHub);
+        persistDemoDataIfActive();
         showToast(`${item.sku}: ${newQty} units (Demo)`);
         renderTab(activeTab);
         return;
       }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
 
       try {
         await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), {
@@ -2195,11 +3061,115 @@
           reason: "Web console quick adjust",
           actor: (currentUser.displayName || "Web User").split(" ")[0].slice(0, 100),
           warehouseName: primaryHub.slice(0, 100),
+          timestampMillis: Date.now(),
           createdAt: serverTimestamp()
         });
         showToast(`Saved ${item.sku}: ${newQty} units`);
       } catch (err) {
         showToast("Save failed: " + err.message);
+      }
+    };
+
+    window.openStocktakeModal = function (docId) {
+      if (!getEffectivePerms().canAdjustStock) return;
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item) return;
+      document.getElementById("stocktake-modal-title").textContent = `Stocktake / Movement · ${item.sku}`;
+      document.getElementById("st-doc-id").value = item.docId;
+      document.getElementById("st-type").value = "DISCREPANCY";
+      document.getElementById("st-amount").value = item.qty;
+      document.getElementById("st-reason").value = "";
+      const hubs = Array.from(new Set([...liveHubs.map((h) => h.name), ...Object.keys(item.warehouseQuantities || {})]));
+      document.getElementById("st-hub").innerHTML = hubs.map((h) => `<option value="${escapeHtml(h)}" ${h === item.hub ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
+      document.getElementById("stocktake-modal").classList.add("open");
+    };
+
+    window.saveStocktakeFromModal = async function (ev) {
+      ev.preventDefault();
+      if (!getEffectivePerms().canAdjustStock) return;
+      const docId = document.getElementById("st-doc-id").value;
+      const type = document.getElementById("st-type").value;
+      const amount = Math.max(0, Math.round(Number(document.getElementById("st-amount").value) || 0));
+      const hub = document.getElementById("st-hub").value || "Mumbai Central Warehouse";
+      const reason = document.getElementById("st-reason").value.trim() || type;
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item) return;
+
+      let delta = 0;
+      if (type === "DISCREPANCY") delta = amount - item.qty;
+      else if (type === "RECEIVE") delta = amount;
+      else delta = -amount;
+
+      const newQty = item.qty + delta;
+      if (newQty < 0) {
+        showToast(`Blocked: ${type} exceeds available stock (${item.qty}u).`);
+        return;
+      }
+      const nextWhMap = { ...(item.warehouseQuantities || {}) };
+      nextWhMap[hub] = Math.max(0, Number(nextWhMap[hub] || 0) + delta);
+
+      if (isDemoSession()) {
+        item.qty = newQty;
+        item.warehouseQuantities = nextWhMap;
+        if (type === "RESERVE") item.reserveQuantity = (item.reserveQuantity || 0) + amount;
+        applyFifoBatchDeltaLocal(item.docId, delta);
+        pushMovementLocal(item, type === "DISCREPANCY" ? "Stocktake" : type, delta, newQty, reason, hub);
+        persistDemoDataIfActive();
+        closeModal("stocktake-modal");
+        showToast(`Updated ${item.sku} -> ${newQty}u (${type})`);
+        renderTab(activeTab);
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+
+      try {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), {
+          quantity: newQty,
+          reserveQuantity: type === "RESERVE" ? (item.reserveQuantity || 0) + amount : (item.reserveQuantity || 0),
+          warehouseQuantities: nextWhMap,
+          updatedAt: serverTimestamp()
+        });
+        await addDoc(collection(db, "users", activeWorkspaceUid, "movements"), {
+          itemDocId: item.docId, itemName: item.name.slice(0, 140), sku: item.sku.slice(0, 64),
+          type, delta, resultingQuantity: newQty, reason: reason.slice(0, 160),
+          actor: (currentUser.displayName || "Web User").split(" ")[0].slice(0, 100),
+          warehouseName: hub.slice(0, 100), timestampMillis: Date.now(), createdAt: serverTimestamp()
+        });
+        closeModal("stocktake-modal");
+        showToast(`Updated ${item.sku} -> ${newQty}u`);
+      } catch (err) {
+        showToast("Stocktake failed: " + err.message);
+      }
+    };
+
+    window.releaseSkuReserve = async function (docId) {
+      if (!getEffectivePerms().canAdjustStock) return;
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item || (item.reserveQuantity || 0) <= 0) return;
+      const rel = item.reserveQuantity;
+      const newQty = item.qty + rel;
+      const whMap = { ...(item.warehouseQuantities || {}) };
+      const primaryHub = item.hub || Object.keys(whMap)[0] || "Mumbai Central Warehouse";
+      whMap[primaryHub] = Number(whMap[primaryHub] || 0) + rel;
+
+      if (isDemoSession()) {
+        item.qty = newQty;
+        item.reserveQuantity = 0;
+        item.warehouseQuantities = whMap;
+        pushMovementLocal(item, "Receive", rel, newQty, "Safety reserve released to floor", primaryHub);
+        persistDemoDataIfActive();
+        showToast(`Released ${rel} reserve units for ${item.sku}`);
+        renderTab(activeTab);
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), {
+          quantity: newQty, reserveQuantity: 0, warehouseQuantities: whMap, updatedAt: serverTimestamp()
+        });
+        showToast(`Released ${rel} reserve units`);
+      } catch (err) {
+        showToast("Reserve release failed: " + err.message);
       }
     };
 
@@ -2214,9 +3184,9 @@
       document.getElementById("f-doc-id").value = existing ? existing.docId : "";
       document.getElementById("f-sku").value = existing ? existing.sku : "";
       document.getElementById("f-name").value = existing ? existing.name : "";
-      document.getElementById("f-category").value = existing ? existing.category : "Packaging";
+      document.getElementById("f-category").value = existing ? existing.category : "Groceries";
       document.getElementById("f-supplier").value = existing ? existing.supplier : "";
-      document.getElementById("f-hub").value = existing ? existing.hub : (liveHubs[0]?.name || "Mumbai Hub");
+      document.getElementById("f-hub").value = existing ? existing.hub : (liveHubs[0]?.name || "Mumbai Central Warehouse");
       document.getElementById("f-bin").value = existing ? existing.bin : "A1";
       document.getElementById("f-qty").value = existing ? existing.qty : 25;
       document.getElementById("f-min").value = existing ? existing.min : 10;
@@ -2244,7 +3214,7 @@
       const name = document.getElementById("f-name").value.trim().slice(0, 140);
       const category = (document.getElementById("f-category").value.trim() || "General").slice(0, 64);
       const supplier = document.getElementById("f-supplier").value.trim().slice(0, 100);
-      const hub = (document.getElementById("f-hub").value.trim() || "Mumbai Hub").slice(0, 100);
+      const hub = (document.getElementById("f-hub").value.trim() || "Mumbai Central Warehouse").slice(0, 100);
       const bin = (document.getElementById("f-bin").value.trim().toUpperCase() || "A1").slice(0, 64);
       const qty = Math.max(0, Math.round(Number(document.getElementById("f-qty").value) || 0));
       const min = Math.max(1, Math.round(Number(document.getElementById("f-min").value) || 10));
@@ -2255,7 +3225,6 @@
       const hsnCode = document.getElementById("f-hsn").value.trim().toUpperCase().slice(0, 24);
       const gstRaw = Math.round(Number(document.getElementById("f-gst").value) || 0);
       const gst = [0, 5, 12, 18, 28].includes(gstRaw) ? gstRaw : 18;
-
       if (!sku || !name || !supplier) return;
 
       const whMap = existing ? { ...(existing.warehouseQuantities || {}) } : {};
@@ -2263,44 +3232,36 @@
       const binMap = existing ? { ...(existing.warehouseBins || {}) } : {};
       if (bin) binMap[hub] = bin;
 
-      if (!currentUser || !db || !activeWorkspaceUid) {
+      if (isDemoSession()) {
         const demoObj = {
           docId: docId || ("demo-" + Date.now()),
           sku, name, category, supplier, hub, bin, qty, min, orderQty,
           leadTimeDays: existing?.leadTimeDays || 3, gst, hsnCode, unitCost,
-          sellingPrice, rate, reserveQuantity: 0, batchCode: "", expiryDateMillis: null,
+          sellingPrice, rate, reserveQuantity: existing?.reserveQuantity || 0,
+          batchCode: existing?.batchCode || "", expiryDateMillis: existing?.expiryDateMillis ?? null,
           autoReorderEnabled: true, warehouseQuantities: whMap, warehouseBins: binMap
         };
         if (existing) Object.assign(existing, demoObj);
-        else liveSkus.unshift(demoObj);
+        else {
+          liveSkus.unshift(demoObj);
+          pushMovementLocal(demoObj, "Receive", qty, qty, "New SKU added in Demo Mode", hub);
+        }
+        persistDemoDataIfActive();
         closeSkuModal();
         showToast(`Saved ${sku} in Demo Mode`);
         renderTab(activeTab);
         return;
       }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
 
       const commonFields = {
-        sku,
-        name,
-        category,
-        supplier,
-        quantity: qty,
-        reorderPoint: min,
-        reorderQuantity: orderQty,
-        dailyUsageRate: rate,
-        leadTimeDays: existing ? Math.max(1, Math.round(existing.leadTimeDays)) : 3,
-        unitCost,
-        sellingPrice,
-        reserveQuantity: existing ? Math.max(0, Math.round(existing.reserveQuantity)) : 0,
-        batchCode: existing ? (existing.batchCode || "") : "",
-        expiryDateMillis: existing ? (existing.expiryDateMillis ?? null) : null,
-        binLocation: bin,
-        warehouseQuantities: whMap,
-        warehouseBins: binMap,
+        sku, name, category, supplier, quantity: qty, reorderPoint: min, reorderQuantity: orderQty,
+        dailyUsageRate: rate, leadTimeDays: existing ? Math.max(1, Math.round(existing.leadTimeDays)) : 3,
+        unitCost, sellingPrice, reserveQuantity: existing ? Math.max(0, Math.round(existing.reserveQuantity)) : 0,
+        batchCode: existing ? (existing.batchCode || "") : "", expiryDateMillis: existing ? (existing.expiryDateMillis ?? null) : null,
+        binLocation: bin, warehouseQuantities: whMap, warehouseBins: binMap,
         autoReorderEnabled: existing ? Boolean(existing.autoReorderEnabled) : true,
-        hsnCode,
-        gstRatePercent: gst,
-        updatedAt: serverTimestamp()
+        hsnCode, gstRatePercent: gst, updatedAt: serverTimestamp()
       };
 
       try {
@@ -2308,10 +3269,7 @@
           await updateDoc(doc(db, "users", activeWorkspaceUid, "items", docId), commonFields);
         } else {
           const targetId = sku.replace(/[^A-Z0-9_-]/g, "_");
-          await setDoc(doc(db, "users", activeWorkspaceUid, "items", targetId), {
-            ...commonFields,
-            createdAt: serverTimestamp()
-          });
+          await setDoc(doc(db, "users", activeWorkspaceUid, "items", targetId), { ...commonFields, createdAt: serverTimestamp() });
         }
         closeSkuModal();
         showToast(`Saved ${sku} to Cloud Firestore`);
@@ -2327,13 +3285,16 @@
       }
       const docId = document.getElementById("f-doc-id").value.trim();
       if (!docId) return;
-      if (!currentUser || !db || !activeWorkspaceUid) {
+      if (isDemoSession()) {
         liveSkus = liveSkus.filter((s) => s.docId !== docId);
+        liveBatches = liveBatches.filter((b) => b.itemDocId !== docId);
+        persistDemoDataIfActive();
         closeSkuModal();
         showToast("Removed SKU (Demo Mode)");
         renderTab(activeTab);
         return;
       }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
       try {
         await deleteDoc(doc(db, "users", activeWorkspaceUid, "items", docId));
         closeSkuModal();
@@ -2366,21 +3327,18 @@
       const binsCsv = document.getElementById("h-bins").value.trim().slice(0, 400);
       if (!name) return;
 
-      if (!currentUser || !db || !activeWorkspaceUid) {
-        liveHubs.push({ docId: "hub-" + Date.now(), name, code, binsCsv });
+      if (isDemoSession()) {
+        liveHubs.push({ docId: "hub-" + Date.now(), name, code: code || name.slice(0, 3).toUpperCase() + "-01", binsCsv });
+        persistDemoDataIfActive();
         closeHubModal();
         showToast(`Added hub ${name} (Demo)`);
         renderTab("hubs");
         return;
       }
-
+      if (!currentUser || !db || !activeWorkspaceUid) return;
       try {
         await addDoc(collection(db, "users", activeWorkspaceUid, "warehouses"), {
-          name,
-          code,
-          binsCsv,
-          primaryLocation: liveHubs.length === 0,
-          createdAt: serverTimestamp()
+          name, code, binsCsv, primaryLocation: liveHubs.length === 0, createdAt: serverTimestamp()
         });
         closeHubModal();
         showToast(`Saved hub ${name} to Cloud`);
@@ -2389,76 +3347,215 @@
       }
     };
 
+    window.openTransferModal = function () {
+      if (!getEffectivePerms().canManageHubs) {
+        showToast("Only Managers and Owners can transfer stock between hubs.");
+        return;
+      }
+      if (!liveSkus.length || liveHubs.length < 2) {
+        showToast("Need at least 1 SKU and 2 warehouses to transfer.");
+        return;
+      }
+      document.getElementById("tr-item").innerHTML = liveSkus.map((s) => `<option value="${escapeHtml(s.docId)}">${escapeHtml(s.sku)} · ${escapeHtml(s.name)} (${s.qty}u)</option>`).join("");
+      const hubOpts = liveHubs.map((h) => `<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join("");
+      document.getElementById("tr-from").innerHTML = hubOpts;
+      document.getElementById("tr-to").innerHTML = hubOpts;
+      if (liveHubs.length > 1) document.getElementById("tr-to").selectedIndex = 1;
+      document.getElementById("transfer-modal").classList.add("open");
+    };
+
+    window.saveTransferFromModal = async function (ev) {
+      ev.preventDefault();
+      if (!getEffectivePerms().canManageHubs) return;
+      const docId = document.getElementById("tr-item").value;
+      const fromHub = document.getElementById("tr-from").value;
+      const toHub = document.getElementById("tr-to").value;
+      const qty = Math.max(1, Math.round(Number(document.getElementById("tr-qty").value) || 0));
+      const toBin = (document.getElementById("tr-bin").value.trim().toUpperCase() || "A1").slice(0, 24);
+      const item = liveSkus.find((s) => s.docId === docId);
+      if (!item || fromHub === toHub) {
+        showToast("Choose two different warehouses.");
+        return;
+      }
+      const whMap = { ...(item.warehouseQuantities || {}) };
+      const avail = Number(whMap[fromHub] || 0);
+      if (avail < qty) {
+        showToast(`Only ${avail}u in ${fromHub} for ${item.sku}.`);
+        return;
+      }
+      whMap[fromHub] = avail - qty;
+      whMap[toHub] = Number(whMap[toHub] || 0) + qty;
+      const binMap = { ...(item.warehouseBins || {}), [toHub]: toBin };
+
+      if (isDemoSession()) {
+        item.warehouseQuantities = whMap;
+        item.warehouseBins = binMap;
+        pushMovementLocal(item, "Transfer", 0, item.qty, `${qty}u: ${fromHub} -> ${toHub} (Bin ${toBin})`, toHub);
+        persistDemoDataIfActive();
+        closeModal("transfer-modal");
+        showToast(`Transferred ${qty}x ${item.sku} to ${toHub}`);
+        renderTab("hubs");
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), {
+          warehouseQuantities: whMap, warehouseBins: binMap, updatedAt: serverTimestamp()
+        });
+        await addDoc(collection(db, "users", activeWorkspaceUid, "movements"), {
+          itemDocId: item.docId, itemName: item.name, sku: item.sku,
+          type: "TRANSFER", delta: 0, resultingQuantity: item.qty,
+          reason: `${qty}u: ${fromHub} -> ${toHub} (Bin ${toBin})`,
+          actor: (currentUser.displayName || "Web User").split(" ")[0], warehouseName: toHub,
+          timestampMillis: Date.now(), createdAt: serverTimestamp()
+        });
+        closeModal("transfer-modal");
+        showToast(`Transferred ${qty}x ${item.sku} to ${toHub}`);
+      } catch (err) {
+        showToast("Transfer failed: " + err.message);
+      }
+    };
+
+    window.openBatchModal = function () {
+      if (!getEffectivePerms().canManageHubs) return;
+      document.getElementById("bt-item").innerHTML = liveSkus.map((s) => `<option value="${escapeHtml(s.docId)}">${escapeHtml(s.sku)} · ${escapeHtml(s.name)}</option>`).join("");
+      document.getElementById("batch-modal").classList.add("open");
+    };
+
+    window.saveBatchFromModal = async function (ev) {
+      ev.preventDefault();
+      if (!getEffectivePerms().canManageHubs) return;
+      const itemDocId = document.getElementById("bt-item").value;
+      const code = document.getElementById("bt-code").value.trim().toUpperCase();
+      const qty = Math.max(1, Math.round(Number(document.getElementById("bt-qty").value) || 0));
+      const days = Math.max(1, Math.round(Number(document.getElementById("bt-days").value) || 14));
+      const item = liveSkus.find((s) => s.docId === itemDocId);
+      if (!item || !code) return;
+      const expiryDateMillis = Date.now() + days * DAY_MS;
+
+      if (isDemoSession()) {
+        liveBatches.push({ docId: "batch-" + Date.now(), itemDocId: item.docId, sku: item.sku, itemName: item.name, code, quantity: qty, expiryDateMillis });
+        item.qty += qty;
+        const whMap = { ...(item.warehouseQuantities || {}) };
+        whMap[item.hub] = Number(whMap[item.hub] || 0) + qty;
+        item.warehouseQuantities = whMap;
+        item.expiryDateMillis = item.expiryDateMillis ? Math.min(item.expiryDateMillis, expiryDateMillis) : expiryDateMillis;
+        pushMovementLocal(item, "Receive", qty, item.qty, `Added batch ${code} (exp ${days}d)`, item.hub);
+        persistDemoDataIfActive();
+        closeModal("batch-modal");
+        showToast(`Added batch ${code} (+${qty}u)`);
+        renderTab("hubs");
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "batches"), {
+          itemDocId: item.docId, sku: item.sku, itemName: item.name, code, quantity: qty, expiryDateMillis, createdAt: serverTimestamp()
+        });
+        await adjustSkuQty(item.docId, qty);
+        closeModal("batch-modal");
+        showToast(`Added batch ${code}`);
+      } catch (err) {
+        showToast("Batch save failed: " + err.message);
+      }
+    };
+
+    window.applyClearanceDiscount = async function (itemDocId) {
+      if (!getEffectivePerms().canManageCatalog) return;
+      const item = liveSkus.find((s) => s.docId === itemDocId);
+      if (!item) return;
+      const nextPrice = Math.max(Math.round(item.unitCost * 0.65), Math.round(item.sellingPrice * 0.8));
+      if (isDemoSession()) {
+        item.sellingPrice = nextPrice;
+        persistDemoDataIfActive();
+        showToast(`Applied -20% clearance on ${item.sku} -> ${formatInr(nextPrice)}`);
+        renderTab(activeTab);
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), { sellingPrice: nextPrice, updatedAt: serverTimestamp() });
+        showToast(`Applied -20% clearance on ${item.sku}`);
+      } catch (err) {
+        showToast("Discount failed: " + err.message);
+      }
+    };
+
     window.createQuickPo = async function (docId) {
       if (!getEffectivePerms().canCreatePo) return;
       const item = liveSkus.find((s) => s.docId === docId);
       if (!item) return;
-      const qty = Math.max(1, item.orderQty || 20);
+      const qty = computeSuggestedReorderQty(item);
       const cost = Math.round(qty * item.unitCost * (1 + item.gst / 100));
 
-      if (!currentUser || !db || !activeWorkspaceUid) {
+      if (isDemoSession()) {
         liveOrders.unshift({
-          docId: "po-" + Date.now(),
-          itemDocId: item.docId,
-          itemName: item.name,
-          sku: item.sku,
-          supplier: item.supplier,
-          orderQuantity: qty,
-          estimatedCost: cost,
-          status: "PENDING",
-          autoGenerated: false,
-          rationale: "Created from Web Console"
+          docId: "po-" + Date.now(), itemDocId: item.docId, itemName: item.name, sku: item.sku,
+          supplier: item.supplier, orderQuantity: qty, estimatedCost: cost, status: "PENDING",
+          autoGenerated: false, rationale: "Drafted from StockChest Demo Console"
         });
+        persistDemoDataIfActive();
         showToast(`Queued PO for ${qty}x ${item.sku} (Demo)`);
         renderTab("gst");
         return;
       }
-
+      if (!currentUser || !db || !activeWorkspaceUid) return;
       try {
         await addDoc(collection(db, "users", activeWorkspaceUid, "orders"), {
-          itemDocId: item.docId,
-          itemName: item.name.slice(0, 140),
-          sku: item.sku.slice(0, 64),
-          supplier: item.supplier.slice(0, 100),
-          orderQuantity: qty,
-          estimatedCost: cost,
-          status: "PENDING",
-          autoGenerated: false,
-          rationale: "Requested from StockChest Web Console",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
+          itemDocId: item.docId, itemName: item.name.slice(0, 140), sku: item.sku.slice(0, 64),
+          supplier: item.supplier.slice(0, 100), orderQuantity: qty, estimatedCost: cost,
+          status: "PENDING", autoGenerated: false, rationale: "Requested from StockChest Web Console",
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         showToast(`Created Pending PO for ${qty}x ${item.sku}`);
-        switchTab("gst", document.querySelectorAll(".tab-btn")[2]);
+        switchTab("gst");
       } catch (err) {
         showToast("PO creation failed: " + err.message);
       }
     };
 
+    window.runAutoReorderSweep = async function () {
+      if (!getEffectivePerms().canCreatePo) return;
+      let created = 0;
+      const openItemIds = new Set(liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).map((o) => o.itemDocId));
+      for (const item of liveSkus) {
+        if (item.autoReorderEnabled && item.qty <= item.min && !openItemIds.has(item.docId)) {
+          await window.createQuickPo(item.docId);
+          created++;
+        }
+      }
+      showToast(created ? `Auto-generated ${created} PO(s) for low SKUs` : "All low SKUs already have open POs");
+    };
+
     window.advanceOrderStatus = async function (orderDocId, nextStatus) {
       if (!getEffectivePerms().canApproveOrders) {
-        showToast("Only Managers and Owners can approve or receive purchase orders.");
+        showToast("Only Managers and Owners can approve, send, or receive purchase orders.");
         return;
       }
       const order = liveOrders.find((o) => o.docId === orderDocId);
       if (!order) return;
 
-      if (!currentUser || !db || !activeWorkspaceUid) {
+      if (isDemoSession()) {
         order.status = nextStatus;
         if (nextStatus === "RECEIVED") {
           const item = liveSkus.find((s) => s.docId === order.itemDocId || s.sku === order.sku);
-          if (item) item.qty += order.orderQuantity;
+          if (item) {
+            item.qty += order.orderQuantity;
+            const whMap = { ...(item.warehouseQuantities || {}) };
+            whMap[item.hub] = Number(whMap[item.hub] || 0) + order.orderQuantity;
+            item.warehouseQuantities = whMap;
+            pushMovementLocal(item, "Receive", order.orderQuantity, item.qty, `PO Received (${order.supplier})`, item.hub);
+          }
         }
+        persistDemoDataIfActive();
+        closeModal("email-preview-modal");
         showToast(`Order marked ${nextStatus} (Demo)`);
         renderTab("gst");
         return;
       }
-
+      if (!currentUser || !db || !activeWorkspaceUid) return;
       try {
-        await updateDoc(doc(db, "users", activeWorkspaceUid, "orders", order.docId), {
-          status: nextStatus,
-          updatedAt: serverTimestamp()
-        });
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "orders", order.docId), { status: nextStatus, updatedAt: serverTimestamp() });
         if (nextStatus === "RECEIVED") {
           const item = liveSkus.find((s) => s.docId === order.itemDocId || s.sku === order.sku);
           if (item) await adjustSkuQty(item.docId, order.orderQuantity);
@@ -2466,6 +3563,247 @@
         showToast(`Purchase order marked ${nextStatus}`);
       } catch (err) {
         showToast("Order update failed: " + err.message);
+      }
+    };
+
+    window.openPoEmailPreview = function (orderDocId) {
+      const o = liveOrders.find((ord) => ord.docId === orderDocId);
+      if (!o) return;
+      const ewayNote = o.estimatedCost >= 50000
+        ? "YES — GST e-Way Bill Required (>= ₹50,000 threshold). Attach e-Way Bill prior to dispatch."
+        : "No — Under ₹50,000 e-Way Bill exemption threshold.";
+      const org = getWorkspaceTitle();
+      const canSend = getEffectivePerms().canApproveOrders && (o.status === "APPROVED" || o.status === "PENDING");
+      document.getElementById("email-preview-body").innerHTML = `
+        <div class="role-notice">
+          <strong>Simulated PO Email Preview:</strong> Safe local preview — no actual email is sent from Demo Mode.
+        </div>
+        <div class="email-preview-box">
+          <div><strong>To:</strong> orders@${escapeHtml(o.supplier.toLowerCase().replace(/[^a-z0-9]/g, ""))}.example.in</div>
+          <div><strong>From:</strong> procurement@${escapeHtml(org.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 18) || "stockchest")}.example.in</div>
+          <div><strong>Subject:</strong> Purchase Order · ${escapeHtml(o.orderQuantity)} x ${escapeHtml(o.sku)} (${escapeHtml(o.itemName)})</div>
+          <hr style="border-color: var(--outline);" />
+          <div>Hello ${escapeHtml(o.supplier)} Team,\n\nPlease confirm dispatch for the following StockChest PO:\n• Organization: ${escapeHtml(org)}\n• SKU: ${escapeHtml(o.sku)} — ${escapeHtml(o.itemName)}\n• Quantity: ${o.orderQuantity} units\n• Est. Value (incl. GST): ${formatInr(o.estimatedCost)}\n• GST e-Way Bill: ${ewayNote}\n• Notes: ${escapeHtml(o.rationale)}</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('email-preview-modal')">Close</button>
+          ${canSend ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'SENT')">Mark PO as SENT (Simulated)</button>` : ""}
+        </div>
+      `;
+      document.getElementById("email-preview-modal").classList.add("open");
+    };
+
+    window.openVehicleModal = function () {
+      if (!getEffectivePerms().canManageHubs) return;
+      document.getElementById("vehicle-modal").classList.add("open");
+    };
+
+    window.saveVehicleFromModal = async function (ev) {
+      ev.preventDefault();
+      if (!getEffectivePerms().canManageHubs) return;
+      const plate = document.getElementById("vh-plate").value.trim().toUpperCase();
+      const vehicleType = document.getElementById("vh-type").value.trim();
+      const supplier = document.getElementById("vh-supplier").value.trim();
+      const dayOffset = Math.max(0, Math.min(14, parseInt(document.getElementById("vh-day").value || "0", 10) || 0));
+      const dock = document.getElementById("vh-dock").value.trim().toUpperCase() || "D1";
+      const cargoPairs = document.getElementById("vh-pairs").value.trim().toUpperCase();
+      if (!plate || !supplier) return;
+      const entry = {
+        docId: "veh-" + Date.now(), plate, vehicleType, supplier, dayOffset, hour: 11, minute: 0,
+        dock, cargoSummary: cargoPairs || `${supplier} inbound load`, cargoPairs
+      };
+      if (isDemoSession()) {
+        liveVehicles.push(entry);
+        liveVehicles.sort((a, b) => a.dayOffset - b.dayOffset);
+        persistDemoDataIfActive();
+        closeModal("vehicle-modal");
+        showToast(`Scheduled ${plate} for Day +${dayOffset}`);
+        renderTab("logistics");
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "vehicles"), { ...entry, createdAt: serverTimestamp() });
+        closeModal("vehicle-modal");
+        showToast(`Scheduled ${plate}`);
+      } catch (err) {
+        showToast("Vehicle schedule failed: " + err.message);
+      }
+    };
+
+    window.openBackupModal = function () {
+      if (!getEffectivePerms().canManageHubs) return;
+      document.getElementById("backup-modal").classList.add("open");
+    };
+
+    window.saveBackupFromModal = async function (ev) {
+      ev.preventDefault();
+      if (!getEffectivePerms().canManageHubs) return;
+      const mainSupplier = document.getElementById("bk-main").value.trim();
+      const backupName = document.getElementById("bk-backup").value.trim();
+      const leadTimeDays = Math.max(1, parseInt(document.getElementById("bk-lead").value || "2", 10) || 2);
+      const priceDeltaLabel = document.getElementById("bk-delta").value.trim() || "+2%";
+      if (!mainSupplier || !backupName) return;
+      if (isDemoSession()) {
+        liveBackups.push({ docId: "bak-" + Date.now(), mainSupplier, backupName, leadTimeDays, priceDeltaLabel });
+        persistDemoDataIfActive();
+        closeModal("backup-modal");
+        showToast(`Saved backup ${backupName}`);
+        renderTab("logistics");
+        return;
+      }
+      if (!currentUser || !db || !activeWorkspaceUid) return;
+      try {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "backupSuppliers"), {
+          mainSupplier, backupName, leadTimeDays, priceDeltaLabel, createdAt: serverTimestamp()
+        });
+        closeModal("backup-modal");
+        showToast(`Saved backup ${backupName}`);
+      } catch (err) {
+        showToast("Save backup failed: " + err.message);
+      }
+    };
+
+    window.switchOrderToBackup = function (mainSupplier) {
+      if (!getEffectivePerms().canApproveOrders) {
+        showToast("Only Managers & Owners can reroute open POs.");
+        return;
+      }
+      const bak = liveBackups.find((b) => b.mainSupplier === mainSupplier);
+      if (!bak) return;
+      let count = 0;
+      liveOrders.forEach((o) => {
+        if (o.supplier === mainSupplier && (o.status === "PENDING" || o.status === "APPROVED")) {
+          o.supplier = bak.backupName;
+          o.rationale = `${o.rationale} [Switched to backup ${bak.backupName} (${bak.priceDeltaLabel})]`;
+          count++;
+        }
+      });
+      if (!count) {
+        showToast(`No open PENDING/APPROVED POs with ${mainSupplier}.`);
+        return;
+      }
+      if (isDemoSession()) {
+        persistDemoDataIfActive();
+        renderTab(activeTab);
+      }
+      showToast(`Rerouted ${count} PO(s) to ${bak.backupName}`);
+    };
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    window.exportCsvDownload = function () {
+      const header = "SKU,Name,Category,HSN,GST%,Supplier,Qty,Reserve,Min,Cost(INR),MRP(INR),PrimaryHub";
+      const rows = liveSkus.map((s) => [
+        `"${s.sku}"`, `"${String(s.name).replace(/"/g, '""')}"`, `"${s.category}"`, `"${s.hsnCode}"`,
+        s.gst, `"${s.supplier}"`, s.qty, s.reserveQuantity || 0, s.min, s.unitCost, s.sellingPrice, `"${s.hub}"`
+      ].join(","));
+      downloadFile(`stockchest_${isDemoSession() ? "demo" : "live"}_inventory.csv`, [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      showToast("Exported inventory CSV");
+    };
+
+    window.exportJsonDownload = function () {
+      const payload = {
+        app: isDemoSession() ? "StockChest Demo Export" : "StockChest Cloud Export",
+        organizationName: getWorkspaceTitle(),
+        exportedAt: new Date().toISOString(),
+        skus: liveSkus,
+        warehouses: liveHubs,
+        orders: liveOrders,
+        batches: liveBatches,
+        movements: liveMovements,
+        vehicles: liveVehicles,
+        backupSuppliers: liveBackups
+      };
+      downloadFile(`stockchest_${isDemoSession() ? "demo" : "live"}_backup.json`, JSON.stringify(payload, null, 2), "application/json");
+      showToast("Exported JSON backup");
+    };
+
+    window.askDemoAi = function (presetQuestion = "") {
+      const inputEl = document.getElementById("ai-question-input");
+      const qRaw = presetQuestion || (inputEl ? inputEl.value : "");
+      if (inputEl && presetQuestion) inputEl.value = presetQuestion;
+      aiQuestionInput = qRaw.trim() || "Give me a workspace summary";
+      const q = aiQuestionInput.toLowerCase();
+      const urgent = liveSkus.filter((s) => s.qty <= s.min).sort((a, b) => (a.qty / a.rate) - (b.qty / b.rate));
+      const gaps = compute14DayFlowGaps().filter((g) => g.daysWithoutStock > 0);
+      const expiring = liveSkus.filter((s) => {
+        const d = daysUntilExpiry(s.expiryDateMillis);
+        return d !== null && d <= 20;
+      });
+      const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status));
+      const ewayCount = openPos.filter((o) => o.estimatedCost >= 50000).length;
+      const gstCredit = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost * (s.gst / 100), 0);
+
+      if (q.includes("gap") || q.includes("14") || q.includes("vehicle") || q.includes("fleet") || q.includes("flow")) {
+        aiAnswerOutput = gaps.length
+          ? `[Simulated Demo AI — Zero API Key]\n14-Day Stock Flow Gaps:\n` + gaps.slice(0, 4).map((g) =>
+              `• ${g.name} (${g.sku}): ${g.daysWithoutStock}d gap · Risk ${formatInr(g.salesAtRisk)} · ${g.nextDelivery}`
+            ).join("\n")
+          : "[Simulated Demo AI] Scheduled vehicles cover all SKUs for the next 14 days.";
+      } else if (q.includes("reorder") || q.includes("critical") || /\blow\b/.test(q)) {
+        aiAnswerOutput = urgent.length
+          ? `[Simulated Demo AI — Zero API Key]\nPriority Reorders:\n` + urgent.slice(0, 4).map((s) =>
+              `• ${s.name} (${s.sku}): ${s.qty}u left (~${(s.qty / s.rate).toFixed(1)}d cover) -> Suggest PO ${computeSuggestedReorderQty(s)}u`
+            ).join("\n")
+          : "[Simulated Demo AI] All SKUs are healthy above reorder points.";
+      } else if (q.includes("hub") || q.includes("warehouse") || q.includes("balance")) {
+        const hubLines = liveHubs.map((h) => {
+          const u = liveSkus.reduce((acc, s) => acc + Number((s.warehouseQuantities || {})[h.name] || 0), 0);
+          return `• ${h.name} (${h.code || "HUB"}): ${u} total units`;
+        }).join("\n");
+        aiAnswerOutput = `[Simulated Demo AI — Zero API Key]\nMulti-Hub Stock Balance:\n${hubLines}`;
+      } else if (q.includes("expir") || q.includes("batch")) {
+        aiAnswerOutput = expiring.length
+          ? `[Simulated Demo AI — Zero API Key]\nPerishable Batches Expiring Soon:\n` + expiring.map((s) =>
+              `• ${s.name} (${s.sku}): ${s.qty}u, exp in ${daysUntilExpiry(s.expiryDateMillis)}d`
+            ).join("\n")
+          : "[Simulated Demo AI] No SKUs expiring within 20 days.";
+      } else if (q.includes("gst") || q.includes("eway") || q.includes("e-way") || /\bpos?\b|\border(s)?\b/.test(q)) {
+        aiAnswerOutput = `[Simulated Demo AI — Zero API Key]\nInput GST Credit on floor stock: ${formatInr(gstCredit)}.\nOpen POs: ${openPos.length} (${ewayCount} require >= ₹50,000 e-Way Bill).`;
+      } else {
+        const totalCost = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost, 0);
+        const totalMrp = liveSkus.reduce((acc, s) => acc + s.qty * s.sellingPrice, 0);
+        const anomalies = liveMovements.filter((m) => (m.type === "Damaged" || m.type === "Lost") && Math.abs(Number(m.delta || 0)) >= 10);
+        aiAnswerOutput =
+          `[Simulated Demo AI — Zero API Key]\n` +
+          `• ${liveSkus.length} SKUs across ${liveHubs.length} hubs | Stock Cost ${formatInr(totalCost)} | Retail ${formatInr(totalMrp)}.\n` +
+          `• ${urgent.length} low/out alerts · ${expiring.length} expiry alerts · ${openPos.length} open POs (${ewayCount} e-Way).\n` +
+          (anomalies.length ? `• Anomaly Alert: ${anomalies[0].sku} (${anomalies[0].delta}u ${anomalies[0].type}).` : "• No abnormal damage anomalies.");
+      }
+      renderTab("ai");
+    };
+
+    window.generateExecSummary = function () {
+      const totalCost = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost, 0);
+      const totalMrp = liveSkus.reduce((acc, s) => acc + s.qty * s.sellingPrice, 0);
+      const gstCredit = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost * (s.gst / 100), 0);
+      const urgent = liveSkus.filter((s) => s.qty <= s.min);
+      execSummaryText =
+        `StockChest ${isDemoSession() ? "DEMO MODE" : "LIVE CLOUD"} Executive Report\n` +
+        `Organization: ${getWorkspaceTitle()}\n` +
+        `SKUs: ${liveSkus.length} | Floor Units: ${liveSkus.reduce((a, b) => a + b.qty, 0)} | Reserve: ${liveSkus.reduce((a, b) => a + (b.reserveQuantity || 0), 0)}\n` +
+        `Inventory Cost: ${formatInr(totalCost)} | Retail Value: ${formatInr(totalMrp)} | Est. GST Credit: ${formatInr(gstCredit)}\n` +
+        `Low/Out Alerts (${urgent.length}): ` + (urgent.map((s) => `${s.sku}(${s.qty}u)`).join(", ") || "None");
+      renderTab("ai");
+    };
+
+    window.lookupSampleBarcode = function (skuCode) {
+      const found = liveSkus.find((s) => s.sku === skuCode);
+      if (found) {
+        searchFilter = found.sku;
+        switchTab("overview");
+        showToast(`Sample Barcode Lookup -> ${found.sku} (${found.qty}u in stock)`);
       }
     };
 
@@ -2479,15 +3817,19 @@
       const editBtn = perms.canManageCatalog
         ? `<button class="btn btn-secondary btn-sm" type="button" onclick="openSkuModal('${escapeHtml(s.docId)}')">Edit</button>`
         : "";
+      const stBtn = perms.canAdjustStock
+        ? `<button class="btn btn-secondary btn-sm" type="button" onclick="openStocktakeModal('${escapeHtml(s.docId)}')">Stocktake</button>`
+        : "";
       return `
         <div class="sku-row">
           <div class="sku-info">
             <strong>${escapeHtml(s.name)} ${badge}</strong>
-            <span>${escapeHtml(s.sku)} · ${escapeHtml(s.hub)} · <b>${s.qty} u</b> · ${s.gst}% GST</span>
+            <span>${escapeHtml(s.sku)} · ${escapeHtml(s.category)} · ${escapeHtml(s.hub)} · <b>${s.qty}u</b>${s.reserveQuantity ? ` (+${s.reserveQuantity} res)` : ""} · ${s.gst}% GST (HSN ${escapeHtml(s.hsnCode || "-")})</span>
           </div>
           <div class="sku-actions">
             <button class="qty-pill-btn" type="button" title="Decrease stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', -1)">-</button>
             <button class="qty-pill-btn" type="button" title="Increase stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', 1)">+</button>
+            ${stBtn}
             ${editBtn}
           </div>
         </div>
@@ -2496,12 +3838,36 @@
 
     function renderTab(tab) {
       const el = document.getElementById("tab-content");
+
+      if (isWelcomeSession()) {
+        el.innerHTML = `
+          <div class="welcome-gate">
+            <div>
+              <h3>Explore StockChest (India Edition)</h3>
+              <p style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;">
+                Experience multi-warehouse inventory, GST &amp; ₹50,000 e-Way Bill workflows, batches, logistics, and Owner / Manager / Employee RBAC before creating an account.
+              </p>
+            </div>
+            <div class="welcome-gate-bullets">
+              <span>✓ <strong>Continue with Demo Mode:</strong> Editable Indian dataset saved only in your browser — no Google login or Gemini API key required.</span>
+              <span>✓ <strong>Continue with Google:</strong> Sign in to sync live Android &amp; Web warehouses via Firestore.</span>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn btn-primary" type="button" onclick="enterDemoMode(false)">Continue with Demo Mode</button>
+              <button class="btn btn-secondary" type="button" onclick="handleGoogleAuthAction()">Continue with Google</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       const perms = getEffectivePerms();
       const effRole = getEffectiveRole();
       const totalValue = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost, 0);
+      const gstCreditTotal = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost * (s.gst / 100), 0);
       const lowCount = liveSkus.filter((s) => s.qty <= s.min).length;
-      const healthyCount = Math.max(0, liveSkus.length - lowCount);
-      const openPos = liveOrders.filter((o) => o.status === "PENDING" || o.status === "APPROVED" || o.status === "SENT").length;
+      const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status));
+      const ewayOpenCount = openPos.filter((o) => o.estimatedCost >= 50000).length;
       const q = searchFilter.trim().toLowerCase();
 
       const previewBanner = (currentUser && actualRole === "OWNER" && previewRole)
@@ -2509,31 +3875,53 @@
         : "";
 
       if (tab === "overview") {
-        const filtered = q
-          ? liveSkus.filter((s) =>
-              s.name.toLowerCase().includes(q) ||
-              s.sku.toLowerCase().includes(q) ||
-              s.hub.toLowerCase().includes(q)
-            )
-          : liveSkus;
+        const categories = ["All", ...Array.from(new Set(liveSkus.map((s) => s.category)))];
+        let filtered = liveSkus.filter((s) => {
+          const matchSearch = !q || s.name.toLowerCase().includes(q) || s.sku.toLowerCase().includes(q) || s.hub.toLowerCase().includes(q);
+          const matchCat = categoryFilter === "All" || s.category === categoryFilter;
+          const matchStat = statusFilter === "All"
+            || (statusFilter === "Critical" && s.qty === 0)
+            || (statusFilter === "Low" && s.qty > 0 && s.qty <= s.min)
+            || (statusFilter === "Healthy" && s.qty > s.min);
+          return matchSearch && matchCat && matchStat;
+        });
+        if (sortMode === "qty_asc") filtered.sort((a, b) => a.qty - b.qty);
+        else if (sortMode === "val_desc") filtered.sort((a, b) => (b.qty * b.unitCost) - (a.qty * a.unitCost));
+        else filtered.sort((a, b) => a.name.localeCompare(b.name));
+
         const listHtml = filtered.length
           ? filtered.map(renderSkuRow).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No matching SKUs</strong><span>${perms.canManageCatalog ? 'Click "+ Add SKU" to create an inventory item.' : "No SKUs match your search in this workspace."}</span></div></div>`;
-        const employeeHint = currentUser && effRole === "EMPLOYEE"
-          ? `<div class="role-notice">Employee floor mode: you can adjust stock (+/-) and request Pending POs. Only Managers &amp; Owners add or edit SKU specs.</div>`
+          : `<div class="sku-row"><div class="sku-info"><strong>No matching SKUs</strong><span>Clear search/filters or add a new SKU.</span></div></div>`;
+        const employeeHint = effRole === "EMPLOYEE"
+          ? `<div class="role-notice">Employee Floor Mode: adjust stock (+/- &amp; Stocktake) and draft Pending POs. Catalog edits &amp; PO approvals require Manager/Owner.</div>`
           : "";
         el.innerHTML = `
           ${previewBanner}
           ${employeeHint}
           <div class="kpi-grid">
-            <div class="kpi emerald"><small>Total Value</small><strong>${formatInrCompact(totalValue)}</strong></div>
-            <div class="kpi orange"><small>Low / Out Alerts</small><strong>${lowCount} SKUs</strong></div>
-            <div class="kpi amber"><small>Well Stocked</small><strong>${healthyCount} / ${liveSkus.length}</strong></div>
-            <div class="kpi teal"><small>Open Orders</small><strong>${openPos} POs</strong></div>
+            <div class="kpi emerald"><small>Total Stock Cost</small><strong>${formatInrCompact(totalValue)}</strong></div>
+            <div class="kpi orange"><small>Low / Out Alerts</small><strong>${lowCount} / ${liveSkus.length} SKUs</strong></div>
+            <div class="kpi amber"><small>Input GST Credit</small><strong>${formatInrCompact(gstCreditTotal)}</strong></div>
+            <div class="kpi teal"><small>Open POs (e-Way)</small><strong>${openPos.length} (${ewayOpenCount})</strong></div>
           </div>
           <div class="console-toolbar">
             <input class="console-search" type="search" value="${escapeHtml(searchFilter)}" placeholder="Search SKU, name, or hub..." oninput="onSearchInput(this.value)" />
             ${perms.canManageCatalog ? '<button class="btn btn-primary btn-sm" type="button" onclick="openSkuModal()">+ Add SKU</button>' : ""}
+            <button class="btn btn-secondary btn-sm" type="button" onclick="exportCsvDownload()">CSV</button>
+            <button class="btn btn-secondary btn-sm" type="button" onclick="exportJsonDownload()">JSON</button>
+          </div>
+          <div class="filter-row">
+            <select onchange="onCategoryFilter(this.value)" aria-label="Filter by category">
+              ${categories.map((c) => `<option value="${escapeHtml(c)}" ${categoryFilter === c ? "selected" : ""}>Cat: ${escapeHtml(c)}</option>`).join("")}
+            </select>
+            <select onchange="onStatusFilter(this.value)" aria-label="Filter by stock status">
+              ${["All", "Critical", "Low", "Healthy"].map((st) => `<option value="${st}" ${statusFilter === st ? "selected" : ""}>Status: ${st}</option>`).join("")}
+            </select>
+            <select onchange="onSortChange(this.value)" aria-label="Sort products">
+              <option value="qty_asc" ${sortMode === "qty_asc" ? "selected" : ""}>Sort: Low Stock First</option>
+              <option value="val_desc" ${sortMode === "val_desc" ? "selected" : ""}>Sort: Highest Value</option>
+              <option value="name_asc" ${sortMode === "name_asc" ? "selected" : ""}>Sort: Name A–Z</option>
+            </select>
           </div>
           <div class="sku-list">${listHtml}</div>
         `;
@@ -2541,60 +3929,188 @@
         const hubNames = new Set(liveHubs.map((h) => h.name));
         liveSkus.forEach((s) => { if (s.hub) hubNames.add(s.hub); });
         const hubs = ["All", ...Array.from(hubNames)];
-        const filtered = selectedHub === "All" ? liveSkus : liveSkus.filter((s) => s.hub === selectedHub);
-        const listHtml = filtered.length
-          ? filtered.map(renderSkuRow).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs in ${escapeHtml(selectedHub)}</strong><span>${perms.canManageCatalog ? "Add or edit an SKU to assign stock to this hub." : "Select All or another hub."}</span></div></div>`;
+        const filtered = selectedHub === "All"
+          ? liveSkus
+          : liveSkus.filter((s) => Number((s.warehouseQuantities || {})[selectedHub] || 0) > 0 || s.hub === selectedHub);
+
+        const listHtml = filtered.map((s) => {
+          const hubUnits = selectedHub === "All" ? s.qty : Number((s.warehouseQuantities || {})[selectedHub] || 0);
+          return `
+            <div class="sku-row">
+              <div class="sku-info">
+                <strong>${escapeHtml(s.name)}</strong>
+                <span>${escapeHtml(s.sku)} · ${selectedHub === "All" ? escapeHtml(s.hub) : escapeHtml(selectedHub)}: <b>${hubUnits}u</b></span>
+              </div>
+              <div class="sku-actions">
+                ${s.reserveQuantity > 0 ? `<button class="btn btn-secondary btn-sm" type="button" onclick="releaseSkuReserve('${escapeHtml(s.docId)}')">Release ${s.reserveQuantity}u Res</button>` : ""}
+                <button class="btn btn-secondary btn-sm" type="button" onclick="openStocktakeModal('${escapeHtml(s.docId)}')">Adjust</button>
+              </div>
+            </div>
+          `;
+        }).join("") || `<div class="sku-row"><div class="sku-info"><strong>No SKUs in ${escapeHtml(selectedHub)}</strong></div></div>`;
+
+        const batchHtml = liveBatches.slice(0, 5).map((b) => {
+          const dLeft = daysUntilExpiry(b.expiryDateMillis);
+          return `
+            <div class="sku-row">
+              <div class="sku-info">
+                <strong>${escapeHtml(b.code)} · ${escapeHtml(b.sku)}</strong>
+                <span>${b.quantity}u · ${dLeft !== null ? `Exp in ${dLeft}d` : "Non-perishable"}</span>
+              </div>
+              <div class="sku-actions">
+                <span class="status-badge ${dLeft !== null && dLeft <= 10 ? "status-crit" : "status-ok"}">${dLeft !== null && dLeft <= 10 ? "Expiring" : "FIFO Active"}</span>
+                ${(perms.canManageCatalog && dLeft !== null && dLeft <= 15) ? `<button class="btn btn-secondary btn-sm" type="button" onclick="applyClearanceDiscount('${escapeHtml(b.itemDocId)}')">-20% Clearance</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("") || `<p style="font-size:0.8rem;color:var(--muted);">No perishable batches logged.</p>`;
+
         el.innerHTML = `
           ${previewBanner}
           <div class="console-toolbar">
             <div class="hub-chips" style="margin-bottom: 0; flex: 1;">
               ${hubs.map((h) => `<button class="chip ${selectedHub === h ? "active" : ""}" onclick="setHub('${escapeHtml(h)}')">${escapeHtml(h)}</button>`).join("")}
             </div>
-            ${perms.canManageHubs ? '<button class="btn btn-primary btn-sm" type="button" onclick="openHubModal()">+ Hub</button>' : ""}
+            ${perms.canManageHubs ? '<button class="btn btn-secondary btn-sm" type="button" onclick="openTransferModal()">Transfer</button><button class="btn btn-primary btn-sm" type="button" onclick="openHubModal()">+ Hub</button>' : ""}
+          </div>
+          <div class="sku-list" style="max-height: 170px;">${listHtml}</div>
+          <div class="sub-section-head">
+            <h4>Perishable Batches (FIFO) &amp; Expiry</h4>
+            ${perms.canManageHubs ? '<button class="btn btn-secondary btn-sm" type="button" onclick="openBatchModal()">+ Add Batch</button>' : ""}
+          </div>
+          <div class="sku-list" style="max-height: 145px;">${batchHtml}</div>
+        `;
+      } else if (tab === "gst") {
+        const poNotice = !perms.canApproveOrders
+          ? `<div class="role-notice">Employee view: only Managers &amp; Owners can approve, email-send, or receive POs.</div>`
+          : "";
+        const listHtml = liveOrders.map((o) => {
+          const emailBtn = `<button class="btn btn-secondary btn-sm" type="button" onclick="openPoEmailPreview('${escapeHtml(o.docId)}')">Email Preview</button>`;
+          const actionBtn = !perms.canApproveOrders
+            ? ""
+            : o.status === "PENDING"
+              ? `<button class="btn btn-secondary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'APPROVED')">Approve</button>`
+              : (o.status === "APPROVED" || o.status === "SENT")
+                ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'RECEIVED')">Receive</button>`
+                : "";
+          return `
+            <div class="sku-row">
+              <div class="sku-info">
+                <strong>${escapeHtml(o.itemName)} · ${escapeHtml(o.supplier)}</strong>
+                <span>Qty ${o.orderQuantity} · ${formatInr(o.estimatedCost)} · <b>${escapeHtml(o.status)}</b></span>
+              </div>
+              <div class="sku-actions">
+                <span class="status-badge ${o.estimatedCost >= 50000 ? "status-warn" : "status-ok"}">${o.estimatedCost >= 50000 ? "e-Way Bill Req." : "Under ₹50k"}</span>
+                ${emailBtn}
+                ${actionBtn}
+              </div>
+            </div>
+          `;
+        }).join("") || `<div class="sku-row"><div class="sku-info"><strong>No purchase orders</strong></div></div>`;
+
+        el.innerHTML = `
+          ${previewBanner}
+          ${poNotice}
+          <div class="console-toolbar">
+            <span style="font-size:0.82rem;color:var(--muted);">Total GST Input Credit: <strong>${formatInr(gstCreditTotal)}</strong></span>
+            ${perms.canCreatePo ? '<button class="btn btn-primary btn-sm" type="button" onclick="runAutoReorderSweep()">Auto-Reorder Sweep</button>' : ""}
           </div>
           <div class="sku-list">${listHtml}</div>
         `;
-      } else if (tab === "gst") {
-        const poNotice = currentUser && !perms.canApproveOrders
-          ? `<div class="role-notice">Employee view: Managers and Owners approve or receive purchase orders.</div>`
-          : "";
-        const listHtml = liveOrders.length
-          ? liveOrders.map((o) => {
-              const nextBtn = !perms.canApproveOrders
-                ? ""
-                : o.status === "PENDING"
-                  ? `<button class="btn btn-secondary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'APPROVED')">Approve</button>`
-                  : (o.status === "APPROVED" || o.status === "SENT")
-                    ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'RECEIVED')">Receive</button>`
-                    : "";
-              return `
-                <div class="sku-row">
-                  <div class="sku-info">
-                    <strong>${escapeHtml(o.itemName)} · ${escapeHtml(o.supplier)}</strong>
-                    <span>Qty ${o.orderQuantity} · ${formatInr(o.estimatedCost)} · <b>${escapeHtml(o.status)}</b></span>
-                  </div>
-                  <div class="sku-actions">
-                    <span class="status-badge ${o.estimatedCost >= 50000 ? "status-warn" : "status-ok"}">
-                      ${o.estimatedCost >= 50000 ? "e-Way Bill Req." : "Under ₹50k"}
-                    </span>
-                    ${nextBtn}
-                  </div>
-                </div>
-              `;
-            }).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No purchase orders yet</strong><span>Queue a quick PO from the Runway Math tab or Android app.</span></div></div>`;
-        el.innerHTML = `${previewBanner}${poNotice}<div class="sku-list">${listHtml}</div>`;
+      } else if (tab === "logistics") {
+        const flowGaps = compute14DayFlowGaps().filter((g) => g.daysWithoutStock > 0);
+        const vehHtml = liveVehicles.map((v) => `
+          <div class="sku-row">
+            <div class="sku-info">
+              <strong>${escapeHtml(v.plate)} · ${escapeHtml(v.vehicleType)} (Dock ${escapeHtml(v.dock)})</strong>
+              <span>Day +${v.dayOffset} · ${escapeHtml(v.supplier)} · ${escapeHtml(v.cargoSummary || v.cargoPairs)}</span>
+            </div>
+            <span class="status-badge ${v.dayOffset === 0 ? "status-warn" : "status-ok"}">${v.dayOffset === 0 ? "Arriving Today" : `Day +${v.dayOffset}`}</span>
+          </div>
+        `).join("") || `<p style="font-size:0.8rem;color:var(--muted);">No scheduled vehicles.</p>`;
+
+        const bakHtml = liveBackups.map((b) => `
+          <div class="sku-row">
+            <div class="sku-info">
+              <strong>${escapeHtml(b.mainSupplier)} → ${escapeHtml(b.backupName)}</strong>
+              <span>Lead ${b.leadTimeDays}d · Cost delta ${escapeHtml(b.priceDeltaLabel)}</span>
+            </div>
+            ${perms.canApproveOrders ? `<button class="btn btn-secondary btn-sm" type="button" onclick="switchOrderToBackup('${escapeHtml(b.mainSupplier)}')">Reroute POs</button>` : ""}
+          </div>
+        `).join("") || `<p style="font-size:0.8rem;color:var(--muted);">No backup suppliers configured.</p>`;
+
+        const movHtml = liveMovements.slice(0, 5).map((m) => {
+          const isAnomaly = (m.type === "Damaged" || m.type === "DAMAGED" || m.type === "Lost") && Math.abs(Number(m.delta || 0)) >= 10;
+          return `
+            <div class="sku-row">
+              <div class="sku-info">
+                <strong>${escapeHtml(m.sku)} · ${escapeHtml(m.type)} (${m.delta >= 0 ? "+" : ""}${m.delta})</strong>
+                <span>${escapeHtml(m.reason)} · Bal ${m.resultingQuantity}u</span>
+              </div>
+              <span class="status-badge ${isAnomaly ? "status-crit" : "status-ok"}">${isAnomaly ? "Anomaly" : "Logged"}</span>
+            </div>
+          `;
+        }).join("");
+
+        el.innerHTML = `
+          ${previewBanner}
+          <div class="sub-section-head" style="margin-top:0;">
+            <h4>Fleet Schedule &amp; 14-Day Stock Flow Gaps (${flowGaps.length} at risk)</h4>
+            ${perms.canManageHubs ? '<button class="btn btn-primary btn-sm" type="button" onclick="openVehicleModal()">+ Schedule Vehicle</button>' : ""}
+          </div>
+          <div class="sku-list" style="max-height: 120px;">${vehHtml}</div>
+          <div class="sub-section-head">
+            <h4>Backup Suppliers</h4>
+            ${perms.canManageHubs ? '<button class="btn btn-secondary btn-sm" type="button" onclick="openBackupModal()">+ Add Backup</button>' : ""}
+          </div>
+          <div class="sku-list" style="max-height: 110px;">${bakHtml}</div>
+          <div class="sub-section-head">
+            <h4>Recent Movements &amp; Anomalies</h4>
+          </div>
+          <div class="sku-list" style="max-height: 110px;">${movHtml}</div>
+        `;
       } else {
+        const sortedVal = [...liveSkus].sort((a, b) => (b.qty * b.unitCost) - (a.qty * a.unitCost));
+        const aCut = Math.max(1, Math.floor(sortedVal.length * 0.2));
+        const bCut = Math.max(aCut + 1, Math.floor(sortedVal.length * 0.5));
         const risky = liveSkus
           .map((s) => ({ ...s, daysLeft: s.rate > 0 ? Math.floor(s.qty / s.rate) : 99 }))
           .sort((a, b) => a.daysLeft - b.daysLeft);
-        const listHtml = risky.length
-          ? risky.map((s) => `
+
+        el.innerHTML = `
+          ${previewBanner}
+          <div class="role-notice">
+            <strong>ABC Summary:</strong> Class A (${aCut} top-value) · Class B (${Math.max(0, bCut - aCut)}) · Class C (${Math.max(0, sortedVal.length - bCut)}) · Live camera barcode scanning requires the Android app — test demo SKU lookup:
+            <button class="chip" type="button" onclick="lookupSampleBarcode('RICE-BAS-25')">Scan RICE-BAS-25</button>
+            <button class="chip" type="button" onclick="lookupSampleBarcode('OIL-SUN-15')">Scan OIL-SUN-15</button>
+          </div>
+          <div class="ai-chat-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:0.84rem;">${isDemoSession() ? "Simulated Demo AI Assistant (0 API Key)" : "Built-in Math Analytics Assistant"}</strong>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="generateExecSummary()">Executive Summary</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="chip" type="button" onclick="askDemoAi('What should I reorder first?')">Reorder Priority</button>
+              <button class="chip" type="button" onclick="askDemoAi('Balance hubs')">Hub Balance</button>
+              <button class="chip" type="button" onclick="askDemoAi('14-day flow gaps')">14d Flow Gaps</button>
+              <button class="chip" type="button" onclick="askDemoAi('Expiring batches')">Expiring Batches</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input id="ai-question-input" value="${escapeHtml(aiQuestionInput)}" placeholder="Ask about reorders, hubs, GST e-Way POs, or expiry..." />
+              <button class="btn btn-primary btn-sm" type="button" onclick="askDemoAi()">Ask</button>
+            </div>
+            ${aiAnswerOutput ? `<div class="ai-answer-box">${escapeHtml(aiAnswerOutput)}</div>` : ""}
+            ${execSummaryText ? `<div class="ai-answer-box">${escapeHtml(execSummaryText)}</div>` : ""}
+          </div>
+          <div class="sub-section-head">
+            <h4>Runway Priorities</h4>
+          </div>
+          <div class="sku-list" style="max-height: 155px;">
+            ${risky.slice(0, 6).map((s) => `
               <div class="sku-row">
                 <div class="sku-info">
                   <strong>${escapeHtml(s.name)}</strong>
-                  <span>${s.qty} left · ~${s.daysLeft}d runway (${s.rate}/day)</span>
+                  <span>${s.qty}u left · ~${s.daysLeft}d runway (${s.rate}/day)</span>
                 </div>
                 <div class="sku-actions">
                   <span class="status-badge ${s.qty === 0 || s.daysLeft <= 3 ? "status-crit" : s.daysLeft <= 7 ? "status-warn" : "status-ok"}">
@@ -2603,9 +4119,9 @@
                   <button class="btn btn-secondary btn-sm" type="button" onclick="createQuickPo('${escapeHtml(s.docId)}')">+ Order</button>
                 </div>
               </div>
-            `).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs yet</strong><span>Add SKUs first to see deterministic runway alerts.</span></div></div>`;
-        el.innerHTML = `${previewBanner}<div class="sku-list">${listHtml}</div>`;
+            `).join("")}
+          </div>
+        `;
       }
     }
 
@@ -2646,17 +4162,25 @@
           workspaceProfile = { organizationName: "", displayName: "" };
           sharedWorkspaces = [];
           teamMembers = [];
-          liveSkus = createDemoSkus();
-          liveOrders = createDemoOrders();
-          liveHubs = createDemoHubs();
+          liveSkus = [];
+          liveOrders = [];
+          liveHubs = [];
+          liveBatches = [];
+          liveMovements = [];
+          liveBackups = [];
+          liveVehicles = [];
           selectedHub = "All";
+          if (demoActive) hydrateDemoData(false);
           closeTeamModal();
-          updateAuthUi(null);
+          updateConsoleChrome();
           renderTab(activeTab);
         }
       });
+    } else if (demoActive) {
+      hydrateDemoData(false);
     }
 
+    updateConsoleChrome();
     renderTab("overview");
     updateCalc();
   </script>

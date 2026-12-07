@@ -14,7 +14,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.InventoryItem
 import com.example.data.local.WarehouseLocation
+import com.example.data.local.WorkspaceRole
 import com.example.ui.InventoryUiState
+import com.example.ui.components.DemoModeBanner
 import com.example.ui.components.HtmlVisualShowcaseRow
 import com.example.ui.components.StockPulseSplashScreen
 import com.example.ui.components.WelcomeHeroBanner
@@ -84,19 +86,42 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `auth screen renders google sign in button`() {
+  fun `auth screen renders demo mode and google sign in buttons`() {
+    var demoClicked = false
     composeTestRule.setContent {
       StockPulseTheme {
         AuthScreen(
           isLoading = false,
           errorMessage = null,
+          onDemoModeClick = { demoClicked = true },
           onSignInClick = {},
           onOpenTerms = {},
         )
       }
     }
+    composeTestRule.onNodeWithTag("demo_mode_button").assertIsDisplayed().performClick()
+    assertTrue(demoClicked)
     composeTestRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
     composeTestRule.onNodeWithTag("auth_view_terms_button").assertIsDisplayed()
+  }
+
+  @Test
+  fun `demo mode banner displays badge and allows role switching`() {
+    var selectedRole = WorkspaceRole.OWNER
+    composeTestRule.setContent {
+      StockPulseTheme {
+        DemoModeBanner(
+          activeRole = WorkspaceRole.OWNER,
+          onSelectRole = { selectedRole = it },
+          onResetDemo = {},
+          onSignInGoogle = {},
+          onExitDemo = {},
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag("demo_mode_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("demo_role_chip_MANAGER").assertIsDisplayed().performClick()
+    assertEquals(WorkspaceRole.MANAGER, selectedRole)
   }
 
   @Test

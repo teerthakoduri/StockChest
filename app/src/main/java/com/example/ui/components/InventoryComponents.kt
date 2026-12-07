@@ -39,16 +39,21 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -238,6 +243,117 @@ fun UserIdentityBanner(
           contentDescription = "Sign out",
           tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+      }
+    }
+  }
+}
+
+@Composable
+fun DemoModeBanner(
+  activeRole: WorkspaceRole,
+  onSelectRole: (WorkspaceRole) -> Unit,
+  onResetDemo: () -> Unit,
+  onSignInGoogle: () -> Unit,
+  onExitDemo: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val accent = StatusWarning
+  Surface(
+    modifier = modifier.fillMaxWidth().testTag("demo_mode_banner"),
+    color = accent.copy(alpha = 0.13f),
+    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          modifier = Modifier.weight(1f),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Science,
+            contentDescription = "Demo Mode",
+            tint = accent,
+            modifier = Modifier.size(16.dp),
+          )
+          Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = accent,
+          ) {
+            Text(
+              text = "DEMO MODE",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.ExtraBold,
+              color = Color.Black,
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              maxLines = 1,
+            )
+          }
+          Text(
+            text = "Offline Sample Data",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+          TextButton(
+            onClick = onResetDemo,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("demo_reset_button"),
+          ) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(3.dp))
+            Text("Reset", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+          }
+          TextButton(
+            onClick = onSignInGoogle,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("demo_google_signin_cta"),
+          ) {
+            Text("Google Sign-In", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+          }
+          TextButton(
+            onClick = onExitDemo,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("demo_exit_button"),
+          ) {
+            Text(
+              "Exit",
+              style = MaterialTheme.typography.labelSmall,
+              color = StatusCritical,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = "Demo Role:",
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        WorkspaceRole.entries.forEach { role ->
+          FilterChip(
+            selected = activeRole == role,
+            onClick = { onSelectRole(role) },
+            label = { Text(role.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+            modifier = Modifier.testTag("demo_role_chip_${role.name}"),
+          )
+        }
       }
     }
   }

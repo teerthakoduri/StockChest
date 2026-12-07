@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -36,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,6 +75,8 @@ import java.util.concurrent.Executors
 @Composable
 fun BarcodeScannerDialog(
   title: String = "Scan Barcode or QR Code",
+  isDemoMode: Boolean = false,
+  demoSampleSkus: List<Pair<String, String>> = emptyList(),
   onDismiss: () -> Unit,
   onCodeScanned: (String) -> Unit,
 ) {
@@ -93,8 +98,8 @@ fun BarcodeScannerDialog(
       permissionRequested = true
     }
 
-  LaunchedEffect(Unit) {
-    if (!hasPermission && !permissionRequested) {
+  LaunchedEffect(isDemoMode) {
+    if (!isDemoMode && !hasPermission && !permissionRequested) {
       permissionRequested = true
       permissionLauncher.launch(Manifest.permission.CAMERA)
     }
@@ -138,7 +143,51 @@ fun BarcodeScannerDialog(
           }
         }
 
-        if (hasPermission) {
+        if (isDemoMode) {
+          Surface(
+            modifier = Modifier.fillMaxWidth().testTag("demo_scanner_notice"),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+          ) {
+            Column(
+              modifier = Modifier.padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.CameraAlt,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(22.dp),
+                )
+                Text(
+                  text = "Demo Mode Scanner Simulation",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+              Text(
+                text = "Live camera barcode scanning requires a signed-in or supported camera hardware session. Tap a sample Indian SKU below or type any code to test scan lookup.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              if (demoSampleSkus.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  items(demoSampleSkus, key = { it.first }) { (sku, label) ->
+                    SuggestionChip(
+                      onClick = { onCodeScanned(sku) },
+                      label = { Text("$sku ($label)", maxLines = 1) },
+                      modifier = Modifier.testTag("demo_sample_barcode_$sku"),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        } else if (hasPermission) {
           Box(
             modifier =
               Modifier

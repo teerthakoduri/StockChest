@@ -79,6 +79,10 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
   private val _hasUserGeminiKey = MutableStateFlow(!getApiKey().isNullOrBlank())
   val hasUserGeminiKey: StateFlow<Boolean> = _hasUserGeminiKey.asStateFlow()
 
+  private val _isDemoModeActive =
+    MutableStateFlow(appPrefs.getBoolean(KEY_DEMO_MODE_ACTIVE, false))
+  val isDemoModeActive: StateFlow<Boolean> = _isDemoModeActive.asStateFlow()
+
   fun acceptTerms() {
     appPrefs
       .edit()
@@ -108,6 +112,11 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
 
   fun setSelectedWorkspaceId(userUid: String, workspaceId: String) {
     appPrefs.edit().putString("selected_ws_$userUid", workspaceId).apply()
+  }
+
+  fun setDemoModeActive(active: Boolean) {
+    appPrefs.edit().putBoolean(KEY_DEMO_MODE_ACTIVE, active).apply()
+    _isDemoModeActive.value = active
   }
 
   fun saveUserGeminiKey(rawKey: String): Boolean {
@@ -189,6 +198,7 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
     private const val KEY_AI_SKIPPED = "ai_setup_skipped"
     private const val KEY_DARK_THEME = "dark_theme_enabled"
     private const val KEY_AI_MODE = "ai_forecast_mode"
+    private const val KEY_DEMO_MODE_ACTIVE = "demo_mode_active"
     private const val KEY_GEMINI_ENCRYPTED = "gemini_api_key_enc"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEYSTORE_ALIAS = "stockpulse_gemini_key_aes"

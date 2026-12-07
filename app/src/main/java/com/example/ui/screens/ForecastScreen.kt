@@ -205,12 +205,16 @@ fun ForecastScreen(
             }
             Text(
               text =
-                when (uiState.aiForecastMode) {
-                  AiForecastMode.BUILTIN_MATH ->
+                when {
+                  uiState.isDemoMode && uiState.aiForecastMode == AiForecastMode.BUILTIN_MATH ->
+                    "Built-in Math: instant 0-token runway, ABC split, expiry & reorder calculation."
+                  uiState.isDemoMode ->
+                    "Demo Mode AI Simulation: runs Built-in Math & simulated Q&A locally with zero Gemini API key."
+                  uiState.aiForecastMode == AiForecastMode.BUILTIN_MATH ->
                     "Built-in Math: instant 0-token runway, ABC split, expiry & reorder calculation without internet or API keys."
-                  AiForecastMode.GEMINI_BYOK ->
+                  uiState.aiForecastMode == AiForecastMode.GEMINI_BYOK ->
                     "Own Gemini Key: connects to Google Gemini using your personal key stored locally on this phone."
-                  AiForecastMode.BOTH_OPTIONAL ->
+                  else ->
                     "Both (Flexible): run Built-in Math anytime at 0 tokens, or connect your Gemini key for live AI chat & forecasts."
                 },
               style = MaterialTheme.typography.bodySmall,
@@ -220,7 +224,42 @@ fun ForecastScreen(
         }
       }
 
-      if (uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
+      if (uiState.isDemoMode && uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
+        item {
+          Surface(
+            modifier = Modifier.fillMaxWidth().testTag("demo_ai_notice_card"),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, StatusHealthy.copy(alpha = 0.45f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.AutoAwesome,
+                contentDescription = null,
+                tint = StatusHealthy,
+                modifier = Modifier.size(20.dp),
+              )
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "Simulated Demo AI Active (No Key Needed)",
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = "Forecasts & chat answers are generated deterministically from your editable Demo inventory.",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+          }
+        }
+      } else if (!uiState.isDemoMode && uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
         // BYOK Token Ownership Card
         item {
           Surface(
@@ -302,7 +341,8 @@ fun ForecastScreen(
           } else {
             Button(
               onClick = {
-                if (uiState.hasUserGeminiKey) onRunForecast() else onOpenGeminiKeySetup()
+                if (uiState.isDemoMode || uiState.hasUserGeminiKey) onRunForecast()
+                else onOpenGeminiKeySetup()
               },
               shape = RoundedCornerShape(12.dp),
               colors =
@@ -316,8 +356,11 @@ fun ForecastScreen(
               Spacer(Modifier.width(6.dp))
               Text(
                 text =
-                  if (uiState.hasUserGeminiKey) "Run Live Gemini Forecast"
-                  else "Add Key for Live Gemini Forecast",
+                  when {
+                    uiState.isDemoMode -> "Run Simulated Demo AI + Math Forecast"
+                    uiState.hasUserGeminiKey -> "Run Live Gemini Forecast"
+                    else -> "Add Key for Live Gemini Forecast"
+                  },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold,
@@ -375,7 +418,7 @@ fun ForecastScreen(
             onOpenGeminiKeySetup = onOpenGeminiKeySetup,
             onReportAiMessage = onReportAiMessage,
             onSubmit = { q ->
-              if (!uiState.hasUserGeminiKey) {
+              if (!uiState.isDemoMode && !uiState.hasUserGeminiKey) {
                 onOpenGeminiKeySetup()
               } else {
                 onAskAi(q)
@@ -409,6 +452,8 @@ fun ForecastScreen(
                     when {
                       uiState.items.isEmpty() ->
                         "Add or scan your first SKU on the Stock tab to analyze inventory."
+                      uiState.isDemoMode ->
+                        "Tap 'Run Simulated Demo AI + Math Forecast' above or ask the Demo assistant — no Gemini API key needed."
                       uiState.hasUserGeminiKey ->
                         "Tap Run Live Gemini Forecast above (uses your own tokens) or run On-Device Math (0 tokens)."
                       else ->
@@ -543,14 +588,22 @@ private fun AskAiCard(
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Ask Gemini AI Assistant", style = MaterialTheme.typography.titleMedium)
         Text(
-          text = "Chat box uses your own Gemini API tokens stored on this device.",
+          text = if (uiState.isDemoMode) "Ask Simulated Demo AI Assistant" else "Ask Gemini AI Assistant",
+          style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+          text =
+            if (uiState.isDemoMode) {
+              "Simulated Q&A grounded in your live Demo stock, hubs, and vehicles (0 API key required)."
+            } else {
+              "Chat box uses your own Gemini API tokens stored on this device."
+            },
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      if (!uiState.hasUserGeminiKey) {
+      if (!uiState.isDemoMode && !uiState.hasUserGeminiKey) {
         OutlinedButton(
           onClick = onOpenGeminiKeySetup,
           modifier = Modifier.fillMaxWidth(),

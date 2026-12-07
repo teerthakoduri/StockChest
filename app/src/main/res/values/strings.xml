@@ -18,5 +18,7 @@
     <string name="sign_in_title">Welcome to StockChest</string>
     <string name="sign_in_subtitle">Simple multi-warehouse inventory, barcode scanning, and India GST tracking.</string>
     <string name="sign_in_google_button">Continue with Google</string>
+    <string name="continue_demo_button">Continue with Demo Mode</string>
+    <string name="demo_mode_subtitle">Explore interactive Indian SKUs, 4 hubs, GST/POs, and Owner/Manager/Employee roles before signing in.</string>
     <string name="camera_permission_rationale">Camera access is required to scan product barcodes and QR codes directly into your inventory.</string>
 </resources>

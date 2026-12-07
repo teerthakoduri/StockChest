@@ -18,6 +18,11 @@ import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
 import com.example.data.local.WorkspaceMembership
 import com.example.data.local.WorkspaceRole
+import com.example.data.demo.DemoAiForecastRepository
+import com.example.data.demo.DemoInventoryRepository
+import com.example.data.demo.DemoSampleDataProvider
+import com.example.data.demo.DemoStatePersistence
+import com.example.data.local.ReorderStatus
 import com.example.data.repository.StockMath
 import com.example.util.IndiaFormat
 import kotlinx.coroutines.flow.first
@@ -409,5 +414,180 @@ class ExampleUnitTest {
     assertEquals("Koduri Hub", wsOrg.displayTitle)
     assertEquals("Alice", wsOwnerFallback.displayTitle)
     assertEquals("Shared Organization", wsDefault.displayTitle)
+  }
+
+  @Test
+  fun demoSampleDataProvider_providesCompleteIndianDataset() {
+    val seed = DemoSampleDataProvider.buildDefaultSeed(nowMillis = 1_750_000_000_000L)
+    val backup = seed.backup
+
+    val hubNames = backup.warehouses.map { it.name }.toSet()
+    assertTrue(hubNames.contains("Mumbai Central Warehouse"))
+    assertTrue(hubNames.contains("Hyderabad Distribution Hub"))
+    assertTrue(hubNames.contains("Bengaluru Storage Hub"))
+    assertTrue(hubNames.contains("Delhi NCR Warehouse"))
+
+    assertEquals(11, backup.items.size)
+    val gstRates = backup.items.map { it.gstRatePercent }.toSet()
+    assertTrue(gstRates.containsAll(listOf(0, 5, 12, 18, 28)))
+    assertTrue(backup.items.all { it.hsnCode.isNotBlank() })
+    assertTrue(backup.batches.isNotEmpty())
+    assertTrue(backup.vehicles.isNotEmpty())
+    assertTrue(backup.backupSuppliers.isNotEmpty())
+    assertTrue(backup.orders.any { it.requiresEWayBill })
+    assertTrue(backup.movements.any { it.type == MovementType.DAMAGED.label && it.delta <= -10 })
+    assertEquals(3, seed.teamMembers.size)
+  }
+
+  @Test
+  fun demoInventoryRepository_supportsFullEditableWorkflowsAndPersistence() = runTest {
+    val fakeStore =
+      object : DemoStatePersistence {
+        var storedJson: String? = null
+        override fun readJson(): String? = storedJson
+        override fun writeJson(json: String) {
+          storedJson = json
+        }
+        override fun clear() {
+          storedJson = null
+        }
+      }
+
+    val repo = DemoInventoryRepository(persistence = fakeStore)
+    assertEquals(11, repo.items.first().size)
+    assertEquals(WorkspaceRole.OWNER, repo.currentDemoRole())
+    assertFalse(fakeStore.storedJson.isNullOrBlank())
+
+    // Save new SKU
+    val createdItem =
+      InventoryItem(
+        sku = "IND-NEW-01",
+        name = "Filter Cartridge",
+        category = "Household",
+        supplier = "Bharat Filters",
+        quantity = 20,
+        reorderPoint = 8,
+        reorderQuantity = 16,
+        dailyUsageRate = 2.0,
+        unitCost = 300.0,
+        sellingPrice = 499.0,
+        hsnCode = "8421",
+        gstRatePercent = 18,
+      )
+    val saved = repo.saveItem(createdItem, "Mumbai Central Warehouse", "DemoOwner")
+    assertTrue(saved.isSuccess)
+    val newDocId = saved.getOrThrow().first
+    assertTrue(repo.items.first().any { it.docId == newDocId && it.sku == "IND-NEW-01" })
+
+    // Stocktake + negative sale guard + reserve
+    val stOutcome = repo.recordTransaction(newDocId, MovementType.DISCREPANCY, 15, "Cycle count", "DemoOwner")
+    assertTrue(stOutcome.success)
+    assertEquals(15, repo.items.first().first { it.docId == newDocId }.quantity)
+
+    val blockedSale = repo.recordTransaction(newDocId, MovementType.SALE, 99, "Too big", "DemoOwner")
+    assertFalse(blockedSale.success)
+
+    val holdRes = repo.holdReserve(newDocId, 5, "DemoOwner")
+    assertTrue(holdRes.success)
+    assertEquals(10, repo.items.first().first { it.docId == newDocId }.quantity)
+    assertEquals(5, repo.items.first().first { it.docId == newDocId }.reserveQuantity)
+
+    val releaseRes = repo.releaseReserve(newDocId, "DemoOwner")
+    assertTrue(releaseRes.success)
+    assertEquals(15, repo.items.first().first { it.docId == newDocId }.quantity)
+    assertEquals(0, repo.items.first().first { it.docId == newDocId }.reserveQuantity)
+
+    // Inter-warehouse transfer
+    val xfer =
+      repo.transferWarehouseStock(
+        itemDocId = "item-rice",
+        fromWarehouse = "Mumbai Central Warehouse",
+        toWarehouse = "Bengaluru Storage Hub",
+        toBin = "C1",
+        quantity = 4,
+        actor = "DemoOwner",
+      )
+    assertTrue(xfer.success)
+    val riceAfter = repo.items.first().first { it.docId == "item-rice" }
+    assertEquals(24, riceAfter.warehouseQuantities["Mumbai Central Warehouse"])
+    assertEquals(4, riceAfter.warehouseQuantities["Bengaluru Storage Hub"])
+
+    // PO lifecycle + backup reroute + clearance
+    val manualPo = repo.createManualOrder(riceAfter, 10, "Demo refill")
+    repo.approveOrder(manualPo.docId)
+    assertEquals(
+      ReorderStatus.APPROVED.name,
+      repo.orders.first().first { it.docId == manualPo.docId }.status,
+    )
+    repo.markOrderSent(manualPo.docId)
+    repo.receiveOrder(manualPo.docId, "DemoOwner")
+    assertEquals(
+      ReorderStatus.RECEIVED.name,
+      repo.orders.first().first { it.docId == manualPo.docId }.status,
+    )
+    assertEquals(78, repo.items.first().first { it.docId == "item-rice" }.quantity)
+
+    val clearance = repo.applyClearanceDiscount("item-oil", 20)
+    assertTrue(clearance.success)
+
+    // CSV & JSON export / restore
+    val csv = repo.exportInventoryCsv()
+    assertTrue(csv.contains("IND-NEW-01"))
+    val backupJson = repo.exportBackupJson()
+    assertTrue(backupJson.contains("Mumbai Central Warehouse"))
+    assertTrue(repo.restoreBackupJson(backupJson).success)
+    assertTrue(repo.buildExecutiveSummaryReport().contains("DEMO MODE"))
+
+    // Demo RBAC enforcement inside repository
+    repo.setDemoRole(WorkspaceRole.EMPLOYEE)
+    assertFalse(repo.updateOrganizationName("Blocked Org").success)
+    assertFalse(repo.grantMemberAccess("a@b.com", "Test", WorkspaceRole.MANAGER, "Org").success)
+
+    repo.setDemoRole(WorkspaceRole.OWNER)
+    assertTrue(repo.updateOrganizationName("Koduri Demo Hub").success)
+    assertTrue(repo.grantMemberAccess("ananya@demo.in", "Ananya", WorkspaceRole.MANAGER, "Koduri Demo Hub").success)
+    assertTrue(repo.teamMembers.first().any { it.email == "ananya@demo.in" })
+
+    // Persistence roundtrip across repository recreation
+    val reloadedRepo = DemoInventoryRepository(persistence = fakeStore)
+    assertEquals("Koduri Demo Hub", reloadedRepo.workspaceProfile.first().first)
+    assertTrue(reloadedRepo.items.first().any { it.sku == "IND-NEW-01" })
+
+    // Reset restores clean seed
+    assertTrue(reloadedRepo.resetDemoData().success)
+    assertEquals(DemoSampleDataProvider.DEMO_ORG_NAME, reloadedRepo.workspaceProfile.first().first)
+    assertFalse(reloadedRepo.items.first().any { it.sku == "IND-NEW-01" })
+    assertEquals(WorkspaceRole.OWNER, reloadedRepo.currentDemoRole())
+  }
+
+  @Test
+  fun demoAiForecastRepository_runsWithoutApiKeyAndAnswersGroundedQueries() = runTest {
+    val seed = DemoSampleDataProvider.buildDefaultSeed()
+    val items = seed.backup.items
+    val orders = seed.backup.orders
+    val movements = seed.backup.movements
+    val warehouses = seed.backup.warehouses
+    val vehicles = seed.backup.vehicles
+
+    val ai = DemoAiForecastRepository()
+    assertTrue(ai.verifyUserApiKey("").isSuccess)
+
+    val summary = ai.analyzeDemand(items, movements, vehicles)
+    assertTrue(summary.isOfflineDeterministic)
+    assertTrue(summary.headline.contains("Simulated Demo AI"))
+    assertEquals(items.size, summary.forecasts.size)
+
+    val reorderAnswer =
+      ai.answerQuestionStream("What should I reorder first?", items, orders, movements, warehouses, vehicles)
+        .first()
+    assertTrue(reorderAnswer.contains("Simulated Demo AI"))
+
+    val fullFlowAnswer =
+      ai.buildSimulatedAnswer("Check 14d delivery flow gaps", items, orders, movements, warehouses, vehicles)
+    assertTrue(fullFlowAnswer.contains("14-Day Stock Flow Gaps"))
+
+    val gstAnswer =
+      ai.buildSimulatedAnswer("How many e-Way GST orders are open?", items, orders, movements, warehouses, vehicles)
+    assertTrue(gstAnswer.contains("GST Input Credit"))
   }
 }

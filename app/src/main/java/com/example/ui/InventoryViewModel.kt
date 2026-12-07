@@ -21,11 +21,12 @@ import com.example.data.local.ReorderStatus
 import com.example.data.local.SharedWorkspaceSummary
 import com.example.data.local.StockHealth
 import com.example.data.local.StockMovement
+import com.example.data.demo.DemoInventoryRepository
 import com.example.data.local.WarehouseLocation
 import com.example.data.local.WorkspaceMembership
 import com.example.data.local.WorkspaceRole
-import com.example.data.repository.InventoryRepository
 import com.example.data.repository.StockMath
+import com.example.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -116,6 +117,7 @@ private data class TeamSnapshot(
 )
 
 data class InventoryUiState(
+  val isDemoMode: Boolean = false,
   val userId: String = "",
   val userName: String = "",
   val userEmail: String = "",
@@ -161,10 +163,10 @@ data class InventoryUiState(
   val aiForecastMode: AiForecastMode = AiForecastMode.BOTH_OPTIONAL,
 ) {
   val isOwnWorkspace: Boolean
-    get() = activeWorkspaceId.isBlank() || activeWorkspaceId == userId
+    get() = isDemoMode || activeWorkspaceId.isBlank() || activeWorkspaceId == userId
 
   val isPreviewingRole: Boolean
-    get() = actualRole == WorkspaceRole.OWNER && ownerPreviewRole != WorkspaceRole.OWNER
+    get() = !isDemoMode && actualRole == WorkspaceRole.OWNER && ownerPreviewRole != WorkspaceRole.OWNER
 
   val workspaceDisplayTitle: String
     get() =
@@ -178,10 +180,11 @@ class InventoryViewModel(
   private val uid: String,
   private val userName: String,
   private val userEmail: String,
-  private val repository: InventoryRepository,
+  private val repository: WorkspaceRepository,
   private val aiForecastRepository: AiForecastRepository,
   private val preferencesStore: AppPreferencesStore? = null,
   private val activeWorkspaceId: String = uid,
+  private val isDemoMode: Boolean = false,
 ) : ViewModel() {
 
   private val searchQuery = MutableStateFlow("")
@@ -197,13 +200,18 @@ class InventoryViewModel(
   private val fallbackAiSkipped = MutableStateFlow(false)
   private val fallbackAiMode = MutableStateFlow(AiForecastMode.BOTH_OPTIONAL)
   private val ownerPreviewRole = MutableStateFlow(WorkspaceRole.OWNER)
-  private val roleLoaded = MutableStateFlow(activeWorkspaceId == uid)
+  private val roleLoaded = MutableStateFlow(isDemoMode || activeWorkspaceId == uid)
   private val resolvedMemberRole =
-    MutableStateFlow<WorkspaceRole?>(if (activeWorkspaceId == uid) WorkspaceRole.OWNER else null)
+    MutableStateFlow<WorkspaceRole?>(if (isDemoMode || activeWorkspaceId == uid) WorkspaceRole.OWNER else null)
 
   init {
     viewModelScope.launch {
-      if (activeWorkspaceId == uid) {
+      if (isDemoMode) {
+        repository.currentUserMemberRole.collect { role ->
+          resolvedMemberRole.value = role ?: WorkspaceRole.OWNER
+          roleLoaded.value = true
+        }
+      } else if (activeWorkspaceId == uid) {
         repository.ensureOwnWorkspaceProfile()
       } else {
         repository.currentUserMemberRole.collect { role ->
@@ -306,12 +314,19 @@ class InventoryViewModel(
   val uiState: StateFlow<InventoryUiState> =
     combine(coreFlow, opsFlow, filterFlow, aiFlow, teamFlow) { core, ops, flt, ai, team ->
         val actual =
-          if (activeWorkspaceId == uid) WorkspaceRole.OWNER
-          else (team.resolvedMemberRole ?: WorkspaceRole.EMPLOYEE)
+          when {
+            isDemoMode -> team.resolvedMemberRole ?: WorkspaceRole.OWNER
+            activeWorkspaceId == uid -> WorkspaceRole.OWNER
+            else -> team.resolvedMemberRole ?: WorkspaceRole.EMPLOYEE
+          }
         val revoked =
-          activeWorkspaceId != uid && team.hasRoleSnapshot && team.resolvedMemberRole == null
+          !isDemoMode && activeWorkspaceId != uid && team.hasRoleSnapshot && team.resolvedMemberRole == null
         val effective =
-          if (actual == WorkspaceRole.OWNER) team.ownerPreviewRole else actual
+          when {
+            isDemoMode -> actual
+            actual == WorkspaceRole.OWNER -> team.ownerPreviewRole
+            else -> actual
+          }
         val now = System.currentTimeMillis()
         val normalizedQuery = flt.query.trim().lowercase()
         val filtered =
@@ -363,6 +378,7 @@ class InventoryViewModel(
           }
 
         InventoryUiState(
+          isDemoMode = isDemoMode,
           userId = uid,
           userName = userName,
           userEmail = userEmail,
@@ -370,7 +386,7 @@ class InventoryViewModel(
           workspaceOwnerName = team.workspaceOwnerName,
           organizationName = team.organizationName,
           actualRole = actual,
-          ownerPreviewRole = team.ownerPreviewRole,
+          ownerPreviewRole = if (isDemoMode) actual else team.ownerPreviewRole,
           effectiveRole = effective,
           isMembershipRevoked = revoked,
           teamMembers = team.teamMembers,
@@ -418,6 +434,7 @@ class InventoryViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue =
           InventoryUiState(
+            isDemoMode = isDemoMode,
             userId = uid,
             userName = userName,
             userEmail = userEmail,
@@ -425,7 +442,37 @@ class InventoryViewModel(
           ),
       )
 
+  fun setDemoRole(role: WorkspaceRole) {
+    if (!isDemoMode) return
+    val demoRepo = repository as? DemoInventoryRepository ?: return
+    viewModelScope.launch {
+      demoRepo.setDemoRole(role)
+      ownerPreviewRole.value = role
+      _snackbarMessage.value = "Demo Role switched to ${role.label} (${role.subtitle})"
+    }
+  }
+
+  fun resetDemoData() {
+    if (!isDemoMode) return
+    val demoRepo = repository as? DemoInventoryRepository ?: return
+    viewModelScope.launch {
+      val outcome = demoRepo.resetDemoData()
+      ownerPreviewRole.value = WorkspaceRole.OWNER
+      searchQuery.value = ""
+      activeFilter.value = StockFilter.ALL
+      selectedCategory.value = null
+      selectedWarehouseFilter.value = null
+      forecastState.value = ForecastUiState.Idle
+      chatMessages.value = emptyList()
+      _snackbarMessage.value = outcome.message
+    }
+  }
+
   fun setOwnerPreviewRole(role: WorkspaceRole) {
+    if (isDemoMode) {
+      setDemoRole(role)
+      return
+    }
     if (uiState.value.actualRole != WorkspaceRole.OWNER) return
     ownerPreviewRole.value = role
     _snackbarMessage.value =
@@ -662,7 +709,8 @@ class InventoryViewModel(
   }
 
   suspend fun deleteAllCloudData(): Result<Unit> =
-    repository.deleteAllUserCloudData(personalUid = uid, personalEmail = userEmail)
+    if (isDemoMode) Result.success(Unit)
+    else repository.deleteAllUserCloudData(personalUid = uid, personalEmail = userEmail)
 
   fun adjustStock(item: InventoryItem, delta: Int, reason: String) {
     if (delta == 0) return
@@ -990,10 +1038,11 @@ class InventoryViewModel(
     private val uid: String,
     private val userName: String,
     private val userEmail: String,
-    private val repository: InventoryRepository,
+    private val repository: WorkspaceRepository,
     private val aiForecastRepository: AiForecastRepository,
     private val preferencesStore: AppPreferencesStore? = null,
     private val activeWorkspaceId: String = uid,
+    private val isDemoMode: Boolean = false,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1005,6 +1054,7 @@ class InventoryViewModel(
         aiForecastRepository = aiForecastRepository,
         preferencesStore = preferencesStore,
         activeWorkspaceId = activeWorkspaceId,
+        isDemoMode = isDemoMode,
       ) as T
     }
   }

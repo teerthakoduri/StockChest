@@ -706,6 +706,7 @@ fun StockMovementLogDialog(
 
 @Composable
 fun UserProfileDialog(
+  isDemoMode: Boolean = false,
   userId: String,
   userName: String,
   userEmail: String,
@@ -717,6 +718,7 @@ fun UserProfileDialog(
   isDarkTheme: Boolean = true,
   onToggleTheme: () -> Unit = {},
   onOpenTeamAccess: () -> Unit = {},
+  onSwitchToGoogleSignIn: () -> Unit = {},
   onOpenGitHubRepo: () -> Unit = {},
   onOpenGeminiKeySetup: () -> Unit,
   onOpenTerms: () -> Unit,
@@ -730,7 +732,7 @@ fun UserProfileDialog(
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text("Account & Settings")
+        Text(if (isDemoMode) "Demo Mode Settings" else "Account & Settings")
       }
     },
     text = {
@@ -757,7 +759,7 @@ fun UserProfileDialog(
         ) {
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-              text = "Active Workspace & Role",
+              text = if (isDemoMode) "Offline Demo Workspace & Role" else "Active Workspace & Role",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -768,10 +770,18 @@ fun UserProfileDialog(
               color = MaterialTheme.colorScheme.primary,
             )
             Text(
-              text = "UID: $userId",
+              text = if (isDemoMode) "Storage: Local Demo Cache (Zero Firebase writes)" else "UID: $userId",
               style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+          }
+        }
+        if (isDemoMode) {
+          Button(
+            onClick = onSwitchToGoogleSignIn,
+            modifier = Modifier.fillMaxWidth().testTag("profile_demo_google_signin"),
+          ) {
+            Text("Continue with Google (Live Sync)", maxLines = 1)
           }
         }
         Button(
@@ -780,8 +790,8 @@ fun UserProfileDialog(
         ) {
           Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))
-          val wsBadge = if (sharedWorkspaceCount > 0) " ($sharedWorkspaceCount)" else ""
-          Text("Team, Roles & Workspaces$wsBadge", maxLines = 1)
+          val wsBadge = if (!isDemoMode && sharedWorkspaceCount > 0) " ($sharedWorkspaceCount)" else ""
+          Text(if (isDemoMode) "Demo Roles & Simulated Team" else "Team, Roles & Workspaces$wsBadge", maxLines = 1)
         }
         Surface(
           modifier = Modifier.fillMaxWidth(),
@@ -823,24 +833,26 @@ fun UserProfileDialog(
             )
           }
         }
-        OutlinedButton(
-          onClick = onCopyUid,
-          modifier = Modifier.fillMaxWidth().testTag("copy_uid_button"),
-        ) {
-          Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("Copy User ID")
-        }
-        OutlinedButton(
-          onClick = onOpenGeminiKeySetup,
-          modifier = Modifier.fillMaxWidth().testTag("profile_gemini_key_button"),
-        ) {
-          Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(6.dp))
-          Text(
-            if (hasGeminiKey) "Gemini Key: ${maskedGeminiKey.orEmpty()}"
-            else "Setup Own Gemini API Key (Optional)"
-          )
+        if (!isDemoMode) {
+          OutlinedButton(
+            onClick = onCopyUid,
+            modifier = Modifier.fillMaxWidth().testTag("copy_uid_button"),
+          ) {
+            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Copy User ID")
+          }
+          OutlinedButton(
+            onClick = onOpenGeminiKeySetup,
+            modifier = Modifier.fillMaxWidth().testTag("profile_gemini_key_button"),
+          ) {
+            Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+              if (hasGeminiKey) "Gemini Key: ${maskedGeminiKey.orEmpty()}"
+              else "Setup Own Gemini API Key (Optional)"
+            )
+          }
         }
         OutlinedButton(
           onClick = onOpenGitHubRepo,
@@ -858,14 +870,16 @@ fun UserProfileDialog(
           Spacer(Modifier.width(6.dp))
           Text("Terms, Privacy & Open Source")
         }
-        TextButton(
-          onClick = onRequestDeleteAccount,
-          colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
-          modifier = Modifier.fillMaxWidth().testTag("profile_delete_account_button"),
-        ) {
-          Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("Delete Account & Cloud Data")
+        if (!isDemoMode) {
+          TextButton(
+            onClick = onRequestDeleteAccount,
+            colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
+            modifier = Modifier.fillMaxWidth().testTag("profile_delete_account_button"),
+          ) {
+            Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Delete Account & Cloud Data")
+          }
         }
       }
     },
@@ -877,7 +891,7 @@ fun UserProfileDialog(
       ) {
         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Sign Out")
+        Text(if (isDemoMode) "Exit Demo Mode" else "Sign Out")
       }
     },
     dismissButton = {
@@ -1067,6 +1081,7 @@ fun SendPoEmailDialog(
 
 @Composable
 fun TeamAccessDialog(
+  isDemoMode: Boolean = false,
   ownUid: String,
   activeWorkspaceId: String,
   organizationName: String,
@@ -1093,7 +1108,7 @@ fun TeamAccessDialog(
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text("Institutional Roles & Team")
+        Text(if (isDemoMode) "Demo Roles & Simulated Team" else "Institutional Roles & Team")
       }
     },
     text = {
@@ -1101,6 +1116,21 @@ fun TeamAccessDialog(
         modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        if (isDemoMode) {
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = StatusWarning.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(
+              text = "DEMO SIMULATION: Switch Owner/Manager/Employee or edit teammates below without sending real invitations or modifying Firebase.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(10.dp),
+            )
+          }
+        }
         // Active Role Matrix Info
         Surface(
           shape = RoundedCornerShape(12.dp),
@@ -1120,6 +1150,30 @@ fun TeamAccessDialog(
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+          }
+        }
+
+        if (isDemoMode) {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+              Text("Demo Role Switcher", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+            Text(
+              text = "Switch roles anytime to test RBAC permissions across tabs (never grants real Firebase permissions):",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              WorkspaceRole.entries.forEach { mode ->
+                FilterChip(
+                  selected = effectiveRole == mode,
+                  onClick = { onSetOwnerPreviewRole(mode) },
+                  label = { Text(mode.label, maxLines = 1) },
+                  modifier = Modifier.testTag("dialog_demo_role_${mode.name}"),
+                )
+              }
+            }
           }
         }
 
@@ -1221,25 +1275,27 @@ fun TeamAccessDialog(
 
         // Owner-only Controls
         if (actualRole == WorkspaceRole.OWNER) {
-          HorizontalDivider()
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-              Text("Owner UI Mode Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
-            Text(
-              text = "Test how Manager and Employee views behave without logging out:",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              WorkspaceRole.entries.forEach { mode ->
-                FilterChip(
-                  selected = ownerPreviewRole == mode,
-                  onClick = { onSetOwnerPreviewRole(mode) },
-                  label = { Text(mode.label, maxLines = 1) },
-                  modifier = Modifier.testTag("preview_role_${mode.name}"),
-                )
+          if (!isDemoMode) {
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Owner UI Mode Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              }
+              Text(
+                text = "Test how Manager and Employee views behave without logging out:",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WorkspaceRole.entries.forEach { mode ->
+                  FilterChip(
+                    selected = ownerPreviewRole == mode,
+                    onClick = { onSetOwnerPreviewRole(mode) },
+                    label = { Text(mode.label, maxLines = 1) },
+                    modifier = Modifier.testTag("preview_role_${mode.name}"),
+                  )
+                }
               }
             }
           }
@@ -1410,6 +1466,84 @@ fun TeamAccessDialog(
     },
     confirmButton = {
       TextButton(onClick = onDismiss) { Text("Done") }
+    },
+  )
+}
+
+@Composable
+fun DemoResetConfirmDialog(
+  onConfirmReset: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Reset Demo Data?") },
+    text = {
+      Text(
+        text = "This restores all Indian sample SKUs, warehouses, purchase orders, batches, vehicles, and roles back to their original Demo starting state.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    },
+    confirmButton = {
+      Button(
+        onClick = onConfirmReset,
+        modifier = Modifier.testTag("confirm_demo_reset_button"),
+      ) {
+        Text("Reset Demo")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancel") }
+    },
+  )
+}
+
+@Composable
+fun SimulatedPoEmailPreviewDialog(
+  recipient: String,
+  subject: String,
+  body: String,
+  onDismiss: () -> Unit,
+) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Simulated Email Preview (Demo Mode)") },
+    text = {
+      Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(8.dp),
+          color = StatusWarning.copy(alpha = 0.14f),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = "DEMO SIMULATION: No real email was sent. Purchase order marked Sent inside Demo Mode.",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = StatusWarning,
+            modifier = Modifier.padding(8.dp),
+          )
+        }
+        Text("To: $recipient", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text("Subject: $subject", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        HorizontalDivider()
+        Text(
+          text = body,
+          style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = onDismiss,
+        modifier = Modifier.testTag("close_simulated_email_preview"),
+      ) {
+        Text("Done")
+      }
     },
   )
 }

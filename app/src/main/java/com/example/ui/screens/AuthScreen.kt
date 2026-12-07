@@ -34,8 +34,10 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,6 +83,7 @@ import com.example.ui.theme.StatusHealthy
 fun AuthScreen(
   isLoading: Boolean,
   errorMessage: String?,
+  onDemoModeClick: () -> Unit,
   onSignInClick: () -> Unit,
   onOpenTerms: () -> Unit,
   modifier: Modifier = Modifier,
@@ -212,6 +215,33 @@ fun AuthScreen(
           )
         }
       }
+
+      FilledTonalButton(
+        onClick = onDemoModeClick,
+        enabled = !isLoading,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("demo_mode_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Filled.AutoAwesome,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+          text = stringResource(R.string.continue_demo_button),
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+
+      Text(
+        text = stringResource(R.string.demo_mode_subtitle),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+      )
 
       Button(
         onClick = onSignInClick,
