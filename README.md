@@ -63,13 +63,13 @@ Every push to `main` runs [`.github/workflows/android-ci.yml`](.github/workflows
 
 ## Companion Website Setup (GitHub Pages)
 
-The single-file web console lives at [`docs/index.html`](docs/index.html):
+The web console lives in [`docs/`](docs/index.html) (`index.html`, `stockchest-core.js`, `stockchest-app.js`, `privacy.html`, `terms.html`, and `stockchest-logo.png`):
 
 1. In GitHub, open **Settings → Pages → Build and deployment**:
    * **Source:** `Deploy from a branch`
    * **Branch:** `main` / `/docs` -> **Save**
 2. In **Firebase Console → Authentication → Settings → Authorized domains**, add `teerthakoduri.github.io` so Google Sign-In works live on your site.
-3. Visitors without signing in can also test everything safely in browser-only **Demo Mode**.
+3. Visitors without signing in can also test every workflow safely in browser-only **Demo Mode** (editable sample data isolated in browser storage with role switching).
 
 ---
 
@@ -88,7 +88,7 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
 │       ├── screens/           # Home, Hubs, Stock, AI, Orders, Logistics, TeamAccessDialog
 │       └── theme/             # Material 3 Dark & Light ColorSchemes + Typography
 ├── app/src/test/              # Local JVM unit tests (ExampleUnitTest)
-├── docs/index.html            # Companion RBAC web console + GST/runway calculator
+├── docs/                      # Companion RBAC web console, GST calculator, Privacy & Terms pages
 ├── .github/workflows/         # GitHub Actions CI workflow (android-ci.yml)
 ├── firestore.rules            # Zero-trust multi-tenant RBAC Cloud Firestore rules
 ├── firestore.test.js          # Firestore emulator security rules test suite

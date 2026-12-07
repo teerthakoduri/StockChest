@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — StockChest</title>
+  <meta name="application-name" content="StockChest" />
+  <meta name="description" content="Privacy Policy &amp; Data Safety Summary for StockChest (Android &amp; Companion Web Console)." />
+  <link rel="icon" type="image/png" href="stockchest-logo.png" />
+  <link rel="apple-touch-icon" href="stockchest-logo.png" />
+  <style>
+    :root, html[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --outline: #cbd5e1;
+      --primary: #2563eb;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    html[data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #283548;
+      --outline: #334155;
+      --primary: #60a5fa;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px 56px;
+    }
+    .wrap {
+      width: min(860px, 100%);
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+    .nav-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pill-link, .theme-btn {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-link.primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 18px;
+      padding: 28px 24px;
+      display: grid;
+      gap: 20px;
+    }
+    h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; }
+    .meta { color: var(--muted); font-size: 0.88rem; }
+    section { display: grid; gap: 8px; }
+    h2 { font-size: 1.05rem; color: var(--primary); }
+    p, li { color: var(--muted); font-size: 0.94rem; }
+    ul, ol { padding-left: 20px; display: grid; gap: 6px; }
+    code {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.85em;
+      color: var(--text);
+    }
+    a { color: var(--primary); }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="index.html">
+        <img src="stockchest-logo.png" alt="StockChest Logo" />
+        <span>StockChest (India Edition)</span>
+      </a>
+      <div class="nav-pills">
+        <a class="pill-link primary" href="index.html">Open Console</a>
+        <a class="pill-link" href="terms.html">Terms of Service</a>
+        <button class="theme-btn" id="themeBtn" type="button">Dark Mode</button>
+      </div>
+    </div>
+
+    <main class="card">
+      <div>
+        <h1>Privacy Policy &amp; Data Safety Summary</h1>
+        <p class="meta">Last updated: December 6, 2026 &middot; Creator: Teertha Koduri &middot; <a href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">GitHub Repository</a></p>
+      </div>
+
+      <p>
+        This policy explains how <strong>StockChest</strong> (Android app and companion website) collects, stores, uses,
+        and deletes user data so users and reviewers can verify runtime behavior against the open-source codebase.
+      </p>
+
+      <section>
+        <h2>1. Data Collected &amp; Purpose</h2>
+        <ul>
+          <li><strong>Google Account Identity (<code>uid</code>, <code>displayName</code>, <code>email</code>)</strong>: Used via Firebase Authentication &amp; Jetpack Credential Manager (Android) or Firebase Google Popup Sign-In (Web) to authenticate you, isolate your personal workspace at <code>users/{uid}</code>, and verify email ownership when joining shared institutional workspaces. StockChest never alters your Google Account name or credentials.</li>
+          <li><strong>Institutional Workspace Access &amp; Directory (<code>users/{workspaceId}/members/{emailLower}</code>, <code>directory/{emailLower}/workspaces/{ownerUid}</code>)</strong>: When a workspace Owner grants <code>MANAGER</code> or <code>EMPLOYEE</code> access to a teammate's Google email, those role records allow invited verified Google accounts with <code>ACTIVE</code> status to discover and collaborate inside that organization workspace.</li>
+          <li><strong>Warehouse &amp; Operations Data (<code>items</code>, <code>warehouses</code>, <code>orders</code>, <code>movements</code>, <code>batches</code>, <code>vehicles</code>, <code>backupSuppliers</code>)</strong>: User-entered inventory records stored in Cloud Firestore under <code>users/{workspaceId}</code> for real-time Android &amp; Web synchronization.</li>
+          <li><strong>Local Preferences &amp; Demo Cache</strong>: Theme preference (Light/Dark), AI mode, selected workspace ID, and optional editable Demo Mode sandbox data are stored locally on your device/browser (Android <code>SharedPreferences</code> / Web <code>localStorage</code>) and never overwrite real customer accounts.</li>
+          <li><strong>Optional Gemini API Key (BYOK)</strong>: On Android, your optional Google AI Studio API key is encrypted locally with <code>AndroidKeyStore</code> (AES-256-GCM) and excluded from cloud backups. On Web, a pasted session key is stored only in browser <code>sessionStorage</code> for direct requests to <code>generativelanguage.googleapis.com</code> and is never written to Firestore, analytics logs, or GitHub.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. Permissions &amp; Zero-Permission Flows</h2>
+        <ul>
+          <li><strong>Internet</strong>: Required for Google Sign-In, Cloud Firestore synchronization, and optional direct calls to Gemini using your own API key.</li>
+          <li><strong>Camera (Runtime, Optional)</strong>: Requested only when you open the barcode/QR scanner on Android or supported web browsers. Frames are processed locally for barcode detection and never uploaded.</li>
+          <li><strong>File Export &amp; Backup</strong>: CSV/JSON exports and Owner JSON restores use system file pickers without broad external storage permissions.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Data Sharing, Ads &amp; Tracking</h2>
+        <ul>
+          <li><strong>Zero Ads &amp; Zero Tracking</strong>: StockChest includes no ad SDKs, advertising cookies, or third-party behavioral tracking.</li>
+          <li><strong>Institutional Scope</strong>: Workspace records are accessible only to the workspace Owner and teammates explicitly granted <code>ACTIVE</code> membership, enforced server-side in <code>firestore.rules</code>.</li>
+          <li><strong>Optional Gemini Requests</strong>: Sent directly from your client to Google's Gemini API only when you run a live forecast or Q&amp;A prompt using your own key, with client-side prompt filtering and Google <code>BLOCK_LOW_AND_ABOVE</code> safety settings.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Account &amp; Cloud Data Deletion</h2>
+        <p>You can permanently delete your workspace data and StockChest login at any time in either Android or Web:</p>
+        <ol>
+          <li>Open your profile menu &rarr; <strong>Account &amp; Settings</strong>.</li>
+          <li>Click <strong>Delete Account &amp; Cloud Data</strong> and confirm permanent deletion.</li>
+        </ol>
+        <p>
+          This deletes all Firestore subcollections under <code>users/{uid}</code> (including member grants and directory pointers for teammates),
+          removes your <code>/directory/{yourEmail}/workspaces</code> pointers, deletes your <code>users/{uid}</code> profile document,
+          clears any saved local/session Gemini key, and deletes your Firebase Auth user record.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      StockChest &middot; Created by Teertha Koduri &middot; MIT Open-Source License &middot; <a href="index.html">Back to Web Console</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem("stockchest_theme") || "light";
+      document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+      const btn = document.getElementById("themeBtn");
+      const sync = () => {
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        btn.textContent = dark ? "Light Mode" : "Dark Mode";
+      };
+      sync();
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem("stockchest_theme", next);
+        sync();
+      });
+    })();
+  </script>
+</body>
+</html>

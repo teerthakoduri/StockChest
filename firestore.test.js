@@ -468,3 +468,84 @@ test("rejects negative quantity, invalid GST slab, forged timestamps, and immuta
     })
   );
 });
+
+test("rejects malformed membership docs (ownerUid mismatch, invalid role, unknown status) even if present", async () => {
+  await testEnv.withSecurityRulesDisabled(async (adminCtx) => {
+    const adminDb = adminCtx.firestore(DB_ID);
+    const ts = nowTs();
+    await adminDb.collection("users").doc(OWNER_UID).set({
+      uid: OWNER_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      organizationName: "Koduri Logistics",
+      updatedAt: ts,
+    });
+    await adminDb.collection("users").doc(OWNER_UID).collection("items").doc("item1").set(validItem());
+
+    // Malformed member 1: ownerUid points to another workspace
+    await adminDb.collection("users").doc(OWNER_UID).collection("members").doc("bob@example.com").set({
+      email: "bob@example.com",
+      displayName: "Bob",
+      role: "MANAGER",
+      status: "ACTIVE",
+      ownerUid: OTHER_OWNER_UID,
+      ownerName: "Alice",
+      organizationName: "Koduri Logistics",
+      grantedByUid: OWNER_UID,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+
+    // Malformed member 2: role corrupted to 'OWNER' instead of MANAGER/EMPLOYEE
+    await adminDb.collection("users").doc(OWNER_UID).collection("members").doc("raj@example.com").set({
+      email: "raj@example.com",
+      displayName: "Raj",
+      role: "OWNER",
+      status: "ACTIVE",
+      ownerUid: OWNER_UID,
+      ownerName: "Alice",
+      organizationName: "Koduri Logistics",
+      grantedByUid: OWNER_UID,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+
+    // Malformed member 3: status is neither ACTIVE nor REVOKED
+    await adminDb.collection("users").doc(OWNER_UID).collection("members").doc("eve@example.com").set({
+      email: "eve@example.com",
+      displayName: "Eve",
+      role: "EMPLOYEE",
+      status: "PENDING",
+      ownerUid: OWNER_UID,
+      ownerName: "Alice",
+      organizationName: "Koduri Logistics",
+      grantedByUid: OWNER_UID,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+  });
+
+  const bobDb = ctxDb(MANAGER_UID, "bob@example.com");
+  const rajDb = ctxDb(EMPLOYEE_UID, "raj@example.com");
+  const eveDb = ctxDb(OUTSIDER_UID, "eve@example.com");
+
+  // Bob fails ownerUid mismatch check
+  await assertFails(bobDb.collection("users").doc(OWNER_UID).collection("items").doc("item1").get());
+  // Raj with forged role='OWNER' cannot update catalog/orders/profile or read workspace items
+  await assertFails(
+    rajDb.collection("users").doc(OWNER_UID).collection("items").doc("item2").set(validItem())
+  );
+  await assertFails(
+    rajDb.collection("users").doc(OWNER_UID).update({ organizationName: "Takeover", updatedAt: nowTs() })
+  );
+  // Eve with status='PENDING' cannot read or adjust items
+  await assertFails(eveDb.collection("users").doc(OWNER_UID).collection("items").doc("item1").get());
+  await assertFails(
+    eveDb.collection("users").doc(OWNER_UID).collection("items").doc("item1").update({
+      quantity: 1,
+      warehouseQuantities: { "Main Hub": 1 },
+      updatedAt: nowTs(),
+    })
+  );
+});
+

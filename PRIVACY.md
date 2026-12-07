@@ -23,8 +23,9 @@ This document describes how **StockChest** (Android app and optional GitHub Page
 - **Optional Gemini Requests**: Only triggered when you explicitly tap **Run Live Gemini Forecast** or send a message in **Ask Gemini AI Assistant** using your own key. Input length/safety checks run before dispatch, and Google's `safetySettings` (`BLOCK_LOW_AND_ABOVE`) are enabled on every request.
 
 ## 4. Account & Cloud Data Deletion
-You can permanently delete your own workspace and account inside the Android app at any time:
+You can permanently delete your own workspace and account inside either the **Android app** or the **companion website** at any time:
 1. Tap your profile banner → **Account & Settings**.
 2. Tap **Delete Account & Cloud Data** and confirm **Permanently Delete**.
 
-This removes all Firestore subcollections under your `users/{uid}` (including `members` and their `/directory/{memberEmail}/workspaces/{uid}` pointers), cleans up your own `/directory/{yourEmail}/workspaces` pointers, deletes your `users/{uid}` profile document, wipes your locally encrypted Gemini API key, and deletes your Firebase Auth user record.
+This removes all Firestore subcollections under your `users/{uid}` (including `members` and their `/directory/{memberEmail}/workspaces/{uid}` pointers), cleans up your own `/directory/{yourEmail}/workspaces` pointers, deletes your `users/{uid}` profile document, wipes your locally stored Gemini API key (`AndroidKeyStore` on Android / `sessionStorage` on Web), and deletes your Firebase Auth user record.
+

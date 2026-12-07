@@ -1,0 +1,4207 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  deleteUser,
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithPopup,
+  signInWithPopup,
+  signOut,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  getFirestore,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+import {
+  allocateQuantityDelta,
+  binForWarehouse,
+  buildBackupPayload,
+  buildDemoSeed,
+  buildExecutiveSummaryReport,
+  buildSimulatedDemoAiAnswer,
+  computeClearanceSellingPrice,
+  computeMarginPercent,
+  computeOfflineForecastSummary,
+  computeSuggestedReorderQty,
+  computeTotalGstCredit,
+  DAY_MS,
+  daysOfCover,
+  daysUntilExpiry,
+  DEMO_ORG_NAME,
+  DEMO_USER_EMAIL,
+  DEMO_USER_NAME,
+  escapeHtml,
+  exportInventoryCsv,
+  exportMovementsCsv,
+  formatDateTime,
+  formatDayMonth,
+  formatInr,
+  formatInrCompact,
+  formatInrWhole,
+  INDIAN_FLEET_TYPES,
+  INDIAN_HUB_PRESETS,
+  itemHealth,
+  normalizeEmail,
+  normalizeRole,
+  parsedBins,
+  QUICK_SAMPLE_BARCODES,
+  requiresEWayBill,
+  rolePermissions,
+  TERMS_SECTIONS,
+  validateAiPrompt,
+  validateBackupJson,
+} from "./stockchest-core.js";
+
+// Fixed StockChest Firebase Project Configuration (preserve verbatim)
+const firebaseConfig = {
+  apiKey: "AIzaSyBjoDyMX6eKHmBRSiigV96tjvFVuXMWeAQ",
+  authDomain: "gen-lang-client-0628677415.firebaseapp.com",
+  projectId: "gen-lang-client-0628677415",
+  storageBucket: "gen-lang-client-0628677415.firebasestorage.app",
+};
+const FIRESTORE_DB_ID = "ai-studio-android-stockpul-eecf6bc7-73ee-442c-9378-b23e705faac9";
+
+const DEMO_ACTIVE_KEY = "stockchest_demo_active_v1";
+const DEMO_STATE_KEY = "stockchest_demo_state_v2";
+const THEME_KEY = "stockchest_theme";
+const AI_MODE_KEY = "stockchest_ai_mode_v1";
+const GEMINI_SESSION_KEY = "stockchest_gemini_session_key_v1";
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const GEMINI_WEB_MODEL = "gemini-2.5-flash";
+
+let app, auth, db;
+let firebaseReady = false;
+try {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app, FIRESTORE_DB_ID);
+  firebaseReady = true;
+} catch (err) {
+  console.warn("Firebase Web init note:", err);
+}
+
+// Application State
+let currentUser = null;
+let demoActive = localStorage.getItem(DEMO_ACTIVE_KEY) === "1";
+let demoRole = "OWNER";
+let demoOrgName = DEMO_ORG_NAME;
+let activeWorkspaceUid = null;
+let actualRole = "OWNER";
+let previewRole = null;
+let workspaceProfile = { organizationName: "", displayName: "" };
+let sharedWorkspaces = [];
+let teamMembers = [];
+
+let activeTab = "home";
+let activeOpsSubTab = "pos";
+let selectedWarehouseFilter = "All";
+let statusFilter = "All";
+let categoryFilter = "All";
+let sortBy = "priority";
+let sortAsc = true;
+let stockSearch = "";
+let quickEntryOpen = false;
+let quickEntryType = "Sale";
+let csvPreviewOpen = false;
+
+let expandedHubSection = "";
+let expandedHubIds = new Set();
+
+let aiMode = localStorage.getItem(AI_MODE_KEY) || "both_optional";
+let aiForecastSummary = null;
+let aiLoading = false;
+let aiMessages = [];
+let aiQuestionDraft = "";
+
+let liveItems = [];
+let liveOrders = [];
+let liveHubs = [];
+let liveBatches = [];
+let liveMovements = [];
+let liveBackups = [];
+let liveVehicles = [];
+
+let directoryUnsub = null;
+let membersListUnsub = null;
+let workspaceUnsubs = [];
+
+// Modal state
+let editingSkuDocId = null;
+let adjustingSkuDocId = null;
+let adjustSelectedType = "Sale";
+let adjustSelectedWh = "";
+let dispatchingPoDocId = null;
+let scannerTargetMode = "lookup";
+let scannerStream = null;
+let scannerTimer = null;
+let execSummaryText = "";
+
+function isDemoSession() {
+  return !currentUser && demoActive;
+}
+
+function isWelcomeSession() {
+  return !currentUser && !demoActive;
+}
+
+function getEffectiveRole() {
+  if (isDemoSession()) return demoRole;
+  if (!currentUser) return "OWNER";
+  if (actualRole === "OWNER" && previewRole) return normalizeRole(previewRole);
+  return actualRole;
+}
+
+function getEffectivePerms() {
+  return rolePermissions(getEffectiveRole());
+}
+
+function getActorName() {
+  if (isDemoSession()) return `Demo (${getEffectiveRole()})`;
+  return currentUser?.displayName || currentUser?.email || "Web User";
+}
+
+function getWorkspaceTitle() {
+  if (isDemoSession()) return demoOrgName || DEMO_ORG_NAME;
+  if (!currentUser) return "Welcome";
+  if (workspaceProfile.organizationName) return workspaceProfile.organizationName;
+  if (activeWorkspaceUid === currentUser.uid) {
+    return `${currentUser.displayName || "My"} Organization`;
+  }
+  const shared = sharedWorkspaces.find((w) => w.ownerUid === activeWorkspaceUid);
+  if (shared) return shared.organizationName || `${shared.ownerName || "Partner"}'s Organization`;
+  return "Shared Organization";
+}
+
+function getSessionGeminiKey() {
+  try {
+    return (sessionStorage.getItem(GEMINI_SESSION_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function maskKey(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s.length <= 8) return `••••${s.slice(-2)}`;
+  return `${s.slice(0, 4)}••••${s.slice(-4)}`;
+}
+
+function jsAttr(val) {
+  return escapeHtml(JSON.stringify(String(val ?? "")));
+}
+
+// Theme
+function applyTheme(theme) {
+  const clean = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", clean);
+  localStorage.setItem(THEME_KEY, clean);
+  const btn = document.getElementById("theme-toggle-btn");
+  if (btn) btn.textContent = clean === "dark" ? "Light Mode" : "Dark Mode";
+}
+window.toggleTheme = () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "light";
+  applyTheme(cur === "dark" ? "light" : "dark");
+};
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
+
+// Toast & Error Helpers
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 3400);
+}
+
+function showAuthError(msg) {
+  const box = document.getElementById("auth-error-box");
+  if (!box) return;
+  if (!msg) {
+    box.style.display = "none";
+    box.textContent = "";
+    return;
+  }
+  box.style.display = "block";
+  box.textContent = msg;
+}
+
+window.openModal = (id) => {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("open");
+};
+window.closeModal = (id) => {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("open");
+};
+
+// Demo Persistence
+function hydrateDemo(forceReset = false) {
+  let saved = null;
+  if (!forceReset) {
+    try {
+      const raw = localStorage.getItem(DEMO_STATE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch {
+      saved = null;
+    }
+  }
+  const seed = saved && Array.isArray(saved.items) ? saved : buildDemoSeed();
+  demoOrgName = seed.organizationName || DEMO_ORG_NAME;
+  demoRole = normalizeRole(saved?.demoRole || "OWNER");
+  liveItems = seed.items || [];
+  liveHubs = seed.warehouses || [];
+  liveOrders = seed.orders || [];
+  liveBatches = seed.batches || [];
+  liveMovements = seed.movements || [];
+  liveBackups = seed.backupSuppliers || [];
+  liveVehicles = seed.vehicles || [];
+  teamMembers = seed.members || [];
+  aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), true);
+  persistDemo();
+}
+
+function persistDemo() {
+  if (!isDemoSession()) return;
+  try {
+    localStorage.setItem(
+      DEMO_STATE_KEY,
+      JSON.stringify({
+        organizationName: demoOrgName,
+        demoRole,
+        items: liveItems,
+        warehouses: liveHubs,
+        orders: liveOrders,
+        batches: liveBatches,
+        movements: liveMovements,
+        backupSuppliers: liveBackups,
+        vehicles: liveVehicles,
+        members: teamMembers,
+      })
+    );
+  } catch (e) {
+    console.warn("Demo persist skipped:", e);
+  }
+}
+
+// Chrome & Workspace Switcher Sync
+function updateChrome() {
+  const navAuth = document.getElementById("nav-auth-btn");
+  const navDemo = document.getElementById("nav-demo-btn");
+  const heroAuth = document.getElementById("hero-auth-btn");
+  const heroDemo = document.getElementById("hero-demo-btn");
+  const cardAuth = document.getElementById("card-auth-btn");
+  const badge = document.getElementById("session-badge");
+  const roleBadge = document.getElementById("role-badge");
+  const previewBadge = document.getElementById("preview-badge");
+  const title = document.getElementById("console-title");
+  const subtitle = document.getElementById("console-subtitle");
+  const nameEl = document.getElementById("user-name");
+  const emailEl = document.getElementById("user-email");
+  const avatar = document.getElementById("user-avatar");
+  const demoStrip = document.getElementById("demo-control-strip");
+  const wsBar = document.getElementById("workspace-bar");
+  const tabBar = document.getElementById("console-tabs");
+  const teamBtn = document.getElementById("open-team-btn");
+  const noticeBox = document.getElementById("role-notice-box");
+  const ownerPrevWrap = document.getElementById("owner-preview-wrap");
+
+  if (currentUser) {
+    const eff = getEffectiveRole();
+    const effMeta = rolePermissions(eff);
+    navAuth.textContent = "Sign Out";
+    navDemo.classList.add("hidden");
+    heroAuth.textContent = "Jump to Console";
+    heroDemo.classList.add("hidden");
+    cardAuth.textContent = "Sign Out";
+
+    badge.className = "live-tag";
+    badge.textContent = "LIVE SYNC";
+    roleBadge.classList.remove("hidden");
+    roleBadge.textContent = effMeta.label;
+    if (actualRole === "OWNER" && previewRole && previewRole !== "OWNER") {
+      previewBadge.classList.remove("hidden");
+      previewBadge.textContent = `Owner previewing ${effMeta.label}`;
+    } else {
+      previewBadge.classList.add("hidden");
+    }
+
+    title.textContent = `StockChest — ${getWorkspaceTitle()}`;
+    subtitle.textContent = `Connected to Cloud Firestore (${FIRESTORE_DB_ID.slice(0, 18)}…)`;
+    nameEl.textContent = currentUser.displayName || "Signed-in User";
+    emailEl.textContent = currentUser.email || currentUser.uid;
+    if (currentUser.photoURL) {
+      avatar.innerHTML = `<img src="${escapeHtml(currentUser.photoURL)}" alt="User avatar" />`;
+    } else {
+      avatar.textContent = (currentUser.displayName || currentUser.email || "U").charAt(0).toUpperCase();
+    }
+    demoStrip.classList.remove("visible");
+    wsBar.classList.add("visible");
+    tabBar.classList.remove("hidden");
+    teamBtn.classList.remove("hidden");
+    if (actualRole === "OWNER") {
+      ownerPrevWrap.classList.remove("hidden");
+      ["OWNER", "MANAGER", "EMPLOYEE"].forEach((r) => {
+        const el = document.getElementById(`prev-role-${r}`);
+        if (el) el.classList.toggle("active", (previewRole || "OWNER") === r);
+      });
+    } else {
+      ownerPrevWrap.classList.add("hidden");
+    }
+    if (eff === "EMPLOYEE") {
+      noticeBox.classList.remove("hidden");
+      noticeBox.textContent = "Employee Floor Mode: You can scan barcodes, adjust stock, run counts, and request PENDING POs. Pricing, hubs, approvals & deletes require Manager/Owner.";
+    } else if (eff === "MANAGER") {
+      noticeBox.classList.remove("hidden");
+      noticeBox.textContent = "Manager Ops Mode: Full SKU, warehouse, batch, vehicle & PO management. Deletes, team roles & JSON restore are Owner-only.";
+    } else {
+      noticeBox.classList.add("hidden");
+    }
+  } else if (demoActive) {
+    const effMeta = getEffectivePerms();
+    navAuth.textContent = "Continue with Google";
+    navDemo.classList.add("hidden");
+    heroAuth.textContent = "Continue with Google";
+    heroDemo.classList.remove("hidden");
+    heroDemo.textContent = "Resume Demo Console";
+    cardAuth.textContent = "Continue with Google";
+
+    badge.className = "demo-tag";
+    badge.textContent = "DEMO MODE";
+    roleBadge.classList.remove("hidden");
+    roleBadge.textContent = `Demo: ${effMeta.label}`;
+    previewBadge.classList.add("hidden");
+
+    title.textContent = `StockChest — ${demoOrgName}`;
+    subtitle.textContent = "Editable browser sandbox · Zero Firebase writes · Switch roles or reset anytime";
+    nameEl.textContent = DEMO_USER_NAME;
+    emailEl.textContent = "100% isolated browser storage — Sign in with Google for live cloud sync";
+    avatar.textContent = "DM";
+
+    demoStrip.classList.add("visible");
+    wsBar.classList.remove("visible");
+    tabBar.classList.remove("hidden");
+    teamBtn.classList.remove("hidden");
+    ["OWNER", "MANAGER", "EMPLOYEE"].forEach((r) => {
+      const btn = document.getElementById(`demo-role-${r}`);
+      if (btn) btn.classList.toggle("active", demoRole === r);
+    });
+    if (demoRole === "EMPLOYEE") {
+      noticeBox.classList.remove("hidden");
+      noticeBox.textContent = "Demo Employee Mode active: Restricted to stock counts, movements, and PENDING PO requests.";
+    } else if (demoRole === "MANAGER") {
+      noticeBox.classList.remove("hidden");
+      noticeBox.textContent = "Demo Manager Mode active: Manage catalog, warehouses, batches, vehicles & PO approvals (no deletes/team/restore).";
+    } else {
+      noticeBox.classList.add("hidden");
+    }
+  } else {
+    navAuth.textContent = "Continue with Google";
+    navDemo.classList.remove("hidden");
+    heroAuth.textContent = "Continue with Google";
+    heroDemo.classList.remove("hidden");
+    heroDemo.textContent = "Continue with Demo Mode";
+    cardAuth.textContent = "Continue with Google";
+
+    badge.className = "demo-tag";
+    badge.textContent = "Pre-Login";
+    roleBadge.classList.add("hidden");
+    previewBadge.classList.add("hidden");
+
+    title.textContent = "StockChest — Welcome";
+    subtitle.textContent = "Explore Indian Demo Mode or sign in with Google";
+    nameEl.textContent = "Not Signed In";
+    emailEl.textContent = "Test full editable workflows offline or connect your Firebase cloud workspace";
+    avatar.textContent = "SC";
+
+    demoStrip.classList.remove("visible");
+    wsBar.classList.remove("visible");
+    tabBar.classList.add("hidden");
+    teamBtn.classList.add("hidden");
+    noticeBox.classList.add("hidden");
+  }
+  renderWorkspaceSelect();
+}
+
+function renderWorkspaceSelect() {
+  const sel = document.getElementById("workspace-select");
+  if (!sel || !currentUser) return;
+  const activeShared = sharedWorkspaces.filter((w) => w.status === "ACTIVE" && w.ownerUid !== currentUser.uid);
+  const opts = [
+    `<option value="${escapeHtml(currentUser.uid)}" ${activeWorkspaceUid === currentUser.uid ? "selected" : ""}>My Organization (Owner)</option>`,
+    ...activeShared.map((w) => {
+      const lbl = `${w.organizationName || w.ownerName || "Partner"} (${w.role})`;
+      return `<option value="${escapeHtml(w.ownerUid)}" ${activeWorkspaceUid === w.ownerUid ? "selected" : ""}>${escapeHtml(lbl)}</option>`;
+    }),
+  ];
+  sel.innerHTML = opts.join("");
+}
+
+// Firestore Subscription Lifecycle
+function clearMembersListListener() {
+  if (membersListUnsub) {
+    try { membersListUnsub(); } catch {}
+    membersListUnsub = null;
+  }
+}
+
+function clearWorkspaceListeners() {
+  clearMembersListListener();
+  while (workspaceUnsubs.length) {
+    const u = workspaceUnsubs.pop();
+    try { u(); } catch {}
+  }
+}
+
+function clearDirectoryListener() {
+  if (directoryUnsub) {
+    try { directoryUnsub(); } catch {}
+    directoryUnsub = null;
+  }
+}
+
+function sortMovementsDesc(list) {
+  return [...list].sort((a, b) => (b.timestampMillis || 0) - (a.timestampMillis || 0));
+}
+
+function handleRevokedFallback() {
+  if (!currentUser || activeWorkspaceUid === currentUser.uid) return;
+  showToast("Workspace access revoked or removed. Returning to My Organization.");
+  window.switchWorkspace(currentUser.uid);
+}
+
+function subscribeWorkspace(workspaceUid) {
+  if (!db || !currentUser || !workspaceUid) return;
+  clearWorkspaceListeners();
+  activeWorkspaceUid = workspaceUid;
+  localStorage.setItem(`stockchest_workspace_${currentUser.uid}`, workspaceUid);
+
+  const isOwn = workspaceUid === currentUser.uid;
+  const emailLower = normalizeEmail(currentUser.email);
+  actualRole = isOwn ? "OWNER" : "EMPLOYEE";
+  if (!isOwn) previewRole = null;
+
+  workspaceProfile = { organizationName: "", displayName: "" };
+  teamMembers = [];
+  liveItems = [];
+  liveOrders = [];
+  liveHubs = [];
+  liveBatches = [];
+  liveMovements = [];
+  liveBackups = [];
+  liveVehicles = [];
+  selectedWarehouseFilter = "All";
+  updateChrome();
+  renderCurrentTab();
+
+  const onSnapErr = (err) => {
+    console.error("Firestore sync error:", err);
+    if (err?.code === "permission-denied" && !isOwn) {
+      handleRevokedFallback();
+      return;
+    }
+    showAuthError(`Cloud sync error: ${err?.message || err}`);
+  };
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      doc(db, "users", workspaceUid),
+      (snap) => {
+        const d = snap.data() || {};
+        workspaceProfile = { organizationName: d.organizationName || "", displayName: d.displayName || "" };
+        updateChrome();
+        if (document.getElementById("team-modal")?.classList.contains("open")) renderTeamModal();
+      },
+      (err) => { if (err?.code === "permission-denied" && !isOwn) handleRevokedFallback(); }
+    )
+  );
+
+  const syncMembersRosterListener = (allowList) => {
+    if (!allowList) {
+      clearMembersListListener();
+      teamMembers = [];
+      return;
+    }
+    if (membersListUnsub) return;
+    membersListUnsub = onSnapshot(
+      collection(db, "users", workspaceUid, "members"),
+      (snap) => {
+        teamMembers = snap.docs.map((ds) => {
+          const d = ds.data();
+          return {
+            email: ds.id,
+            displayName: d.displayName || ds.id,
+            role: normalizeRole(d.role),
+            status: String(d.status || "ACTIVE").toUpperCase(),
+            ownerUid: d.ownerUid || workspaceUid,
+            ownerName: d.ownerName || "",
+            organizationName: d.organizationName || "",
+            createdAt: d.createdAt || null,
+          };
+        });
+        if (document.getElementById("team-modal")?.classList.contains("open")) renderTeamModal();
+      },
+      () => {
+        teamMembers = [];
+      }
+    );
+  };
+
+  if (!isOwn && emailLower) {
+    workspaceUnsubs.push(
+      onSnapshot(
+        doc(db, "users", workspaceUid, "members", emailLower),
+        (snap) => {
+          const d = snap.data();
+          if (!snap.exists() || !d || String(d.status || "").toUpperCase() !== "ACTIVE") {
+            handleRevokedFallback();
+            return;
+          }
+          actualRole = normalizeRole(d.role);
+          syncMembersRosterListener(actualRole === "MANAGER" || actualRole === "OWNER");
+          updateChrome();
+          renderCurrentTab();
+          if (document.getElementById("team-modal")?.classList.contains("open")) renderTeamModal();
+        },
+        (err) => { if (err?.code === "permission-denied") handleRevokedFallback(); }
+      )
+    );
+  } else {
+    syncMembersRosterListener(true);
+  }
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "items"),
+      (snap) => {
+        liveItems = snap.docs.map((ds) => {
+          const d = ds.data();
+          return {
+            docId: ds.id,
+            sku: d.sku || ds.id,
+            name: d.name || "Unnamed SKU",
+            category: d.category || "General",
+            supplier: d.supplier || "Supplier",
+            quantity: Number(d.quantity || 0),
+            reorderPoint: Math.max(1, Number(d.reorderPoint || 10)),
+            reorderQuantity: Math.max(1, Number(d.reorderQuantity || 25)),
+            dailyUsageRate: Math.max(0.1, Number(d.dailyUsageRate || 1)),
+            leadTimeDays: Math.max(1, Number(d.leadTimeDays || 3)),
+            unitCost: Number(d.unitCost || 0),
+            sellingPrice: Number(d.sellingPrice || 0),
+            reserveQuantity: Number(d.reserveQuantity || 0),
+            batchCode: d.batchCode || "",
+            expiryDateMillis: d.expiryDateMillis ?? null,
+            binLocation: d.binLocation || "",
+            warehouseQuantities: d.warehouseQuantities || {},
+            warehouseBins: d.warehouseBins || {},
+            autoReorderEnabled: d.autoReorderEnabled !== false,
+            hsnCode: d.hsnCode || "",
+            gstRatePercent: Number(d.gstRatePercent ?? 18),
+            updatedAtMillis: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? Date.now(),
+          };
+        });
+        aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), false);
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "warehouses"),
+      (snap) => {
+        liveHubs = snap.docs.map((ds) => {
+          const d = ds.data();
+          return {
+            docId: ds.id,
+            name: d.name || ds.id,
+            code: d.code || "",
+            binsCsv: d.binsCsv || "A1",
+            primaryLocation: Boolean(d.primaryLocation),
+          };
+        });
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "orders"),
+      (snap) => {
+        liveOrders = snap.docs
+          .map((ds) => {
+            const d = ds.data();
+            return {
+              docId: ds.id,
+              itemDocId: d.itemDocId || "",
+              itemName: d.itemName || "",
+              sku: d.sku || "",
+              supplier: d.supplier || "",
+              orderQuantity: Number(d.orderQuantity || 1),
+              estimatedCost: Number(d.estimatedCost || 0),
+              status: d.status || "PENDING",
+              autoGenerated: Boolean(d.autoGenerated),
+              rationale: d.rationale || "",
+              createdAtMillis: d.createdAt?.toMillis?.() ?? Date.now(),
+            };
+          })
+          .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "movements"),
+      (snap) => {
+        liveMovements = sortMovementsDesc(
+          snap.docs.map((ds) => {
+            const d = ds.data();
+            return {
+              docId: ds.id,
+              itemDocId: d.itemDocId || "",
+              itemName: d.itemName || "",
+              sku: d.sku || "",
+              type: d.type || "Adjustment",
+              delta: Number(d.delta || 0),
+              resultingQuantity: Number(d.resultingQuantity || 0),
+              reason: d.reason || "",
+              actor: d.actor || "",
+              warehouseName: d.warehouseName || "",
+              timestampMillis: d.createdAt?.toMillis?.() ?? Date.now(),
+            };
+          })
+        );
+        aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), false);
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "batches"),
+      (snap) => {
+        liveBatches = snap.docs
+          .map((ds) => {
+            const d = ds.data();
+            return {
+              docId: ds.id,
+              itemDocId: d.itemDocId || "",
+              sku: d.sku || "",
+              itemName: d.itemName || "",
+              code: d.code || "",
+              quantity: Number(d.quantity || 0),
+              expiryDateMillis: d.expiryDateMillis ?? null,
+            };
+          })
+          .sort((a, b) => (a.expiryDateMillis ?? 9e15) - (b.expiryDateMillis ?? 9e15));
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "vehicles"),
+      (snap) => {
+        liveVehicles = snap.docs.map((ds) => {
+          const d = ds.data();
+          return {
+            docId: ds.id,
+            plate: d.plate || "",
+            vehicleType: d.vehicleType || "",
+            supplier: d.supplier || "",
+            dayOffset: Number(d.dayOffset || 0),
+            hour: Number(d.hour ?? 9),
+            minute: Number(d.minute ?? 0),
+            dock: d.dock || "D1",
+            cargoSummary: d.cargoSummary || "",
+            cargoPairs: d.cargoPairs || "",
+          };
+        });
+        aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), false);
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  workspaceUnsubs.push(
+    onSnapshot(
+      collection(db, "users", workspaceUid, "backupSuppliers"),
+      (snap) => {
+        liveBackups = snap.docs.map((ds) => {
+          const d = ds.data();
+          return {
+            docId: ds.id,
+            mainSupplier: d.mainSupplier || "",
+            backupName: d.backupName || "",
+            leadTimeDays: Number(d.leadTimeDays || 2),
+            priceDeltaLabel: d.priceDeltaLabel || "+0%",
+          };
+        });
+        renderCurrentTab();
+      },
+      onSnapErr
+    )
+  );
+
+  // Roster subscription is dynamically managed by syncMembersRosterListener above
+}
+
+async function ensureOwnProfileDoc(user) {
+  if (!db || !user) return;
+  const userRef = doc(db, "users", user.uid);
+  await setDoc(
+    userRef,
+    {
+      uid: user.uid,
+      displayName: (user.displayName || "").slice(0, 120),
+      email: (user.email || "").slice(0, 160),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+if (firebaseReady && auth) {
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    clearDirectoryListener();
+    clearWorkspaceListeners();
+    showAuthError("");
+    if (user) {
+      demoActive = false;
+      localStorage.removeItem(DEMO_ACTIVE_KEY);
+      try {
+        await ensureOwnProfileDoc(user);
+      } catch (e) {
+        console.warn("Profile merge note:", e);
+      }
+      const emailLower = normalizeEmail(user.email);
+      if (emailLower) {
+        directoryUnsub = onSnapshot(
+          collection(db, "directory", emailLower, "workspaces"),
+          (snap) => {
+            sharedWorkspaces = snap.docs.map((ds) => {
+              const d = ds.data();
+              return {
+                ownerUid: d.ownerUid || ds.id,
+                ownerName: d.ownerName || "",
+                organizationName: d.organizationName || "",
+                role: normalizeRole(d.role),
+                status: String(d.status || "ACTIVE").toUpperCase(),
+              };
+            });
+            updateChrome();
+            if (document.getElementById("team-modal")?.classList.contains("open")) renderTeamModal();
+          },
+          () => {
+            sharedWorkspaces = [];
+          }
+        );
+      }
+      const savedWs = localStorage.getItem(`stockchest_workspace_${user.uid}`) || user.uid;
+      subscribeWorkspace(savedWs);
+    } else {
+      activeWorkspaceUid = null;
+      previewRole = null;
+      sharedWorkspaces = [];
+      teamMembers = [];
+      if (demoActive) {
+        hydrateDemo(false);
+      } else {
+        liveItems = [];
+        liveOrders = [];
+        liveHubs = [];
+        liveBatches = [];
+        liveMovements = [];
+        liveBackups = [];
+        liveVehicles = [];
+      }
+      updateChrome();
+      renderCurrentTab();
+    }
+  });
+} else {
+  if (demoActive) hydrateDemo(false);
+  updateChrome();
+  renderCurrentTab();
+}
+
+// Auth & Demo Session Actions
+window.handleAuthAction = async () => {
+  showAuthError("");
+  if (currentUser) {
+    try {
+      await signOut(auth);
+      try { sessionStorage.removeItem(GEMINI_SESSION_KEY); } catch {}
+      showToast("Signed out of StockChest.");
+    } catch (e) {
+      showAuthError(e?.message || "Failed to sign out.");
+    }
+    return;
+  }
+  if (!firebaseReady || !auth) {
+    showAuthError("Firebase Authentication is not initialized.");
+    return;
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try {
+    await signInWithPopup(auth, provider);
+    showToast("Signed in with Google.");
+  } catch (e) {
+    if (e?.code === "auth/unauthorized-domain") {
+      showAuthError(
+        `Domain (${window.location.hostname || "localhost"}) is not authorized in Firebase Auth. See Firebase Console -> Authentication -> Settings -> Authorized domains.`
+      );
+    } else if (e?.code !== "auth/popup-closed-by-user") {
+      showAuthError(e?.message || "Google Sign-In failed.");
+    }
+  }
+};
+
+window.enterDemoMode = () => {
+  if (currentUser) {
+    document.getElementById("console")?.scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  demoActive = true;
+  localStorage.setItem(DEMO_ACTIVE_KEY, "1");
+  hydrateDemo(false);
+  updateChrome();
+  renderCurrentTab();
+  showToast("Entered interactive Demo Mode (India sample data).");
+  document.getElementById("console")?.scrollIntoView({ behavior: "smooth" });
+};
+
+window.exitDemoMode = () => {
+  demoActive = false;
+  localStorage.removeItem(DEMO_ACTIVE_KEY);
+  liveItems = [];
+  liveOrders = [];
+  liveHubs = [];
+  liveBatches = [];
+  liveMovements = [];
+  liveBackups = [];
+  liveVehicles = [];
+  teamMembers = [];
+  updateChrome();
+  renderCurrentTab();
+  showToast("Exited Demo Mode.");
+};
+
+window.confirmResetDemoData = () => {
+  if (!isDemoSession()) return;
+  hydrateDemo(true);
+  window.closeModal("demo-reset-modal");
+  updateChrome();
+  renderCurrentTab();
+  showToast("Demo workspace restored to initial Indian dataset.");
+};
+
+window.setDemoRole = (role) => {
+  if (!isDemoSession()) return;
+  demoRole = normalizeRole(role);
+  persistDemo();
+  updateChrome();
+  renderCurrentTab();
+  showToast(`Switched Demo role to ${rolePermissions(demoRole).label}.`);
+};
+
+window.switchWorkspace = (uid) => {
+  if (!currentUser || !uid || uid === activeWorkspaceUid) return;
+  subscribeWorkspace(uid);
+  window.closeModal("team-modal");
+  showToast("Workspace switched.");
+};
+
+window.setOwnerPreviewRole = (role) => {
+  if (!currentUser || actualRole !== "OWNER") return;
+  previewRole = role && role !== "OWNER" ? normalizeRole(role) : null;
+  updateChrome();
+  renderCurrentTab();
+  showToast(previewRole ? `Previewing ${rolePermissions(previewRole).label} interface (UI only)` : "Returned to Owner view");
+};
+
+window.switchTab = (tab) => {
+  activeTab = tab;
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  renderCurrentTab();
+};
+
+window.switchOpsSubTab = (sub) => {
+  activeOpsSubTab = sub;
+  renderCurrentTab();
+};
+
+// Permission Guard Helpers
+function requirePerm(permKey, actionName) {
+  if (isWelcomeSession()) {
+    showToast("Enter Demo Mode or sign in with Google first.");
+    return false;
+  }
+  const perms = getEffectivePerms();
+  if (!perms[permKey]) {
+    showToast(`Permission denied: ${actionName} requires ${permKey === "canDeleteRecords" || permKey === "canManageTeam" || permKey === "canRestoreBackup" ? "Owner" : "Manager or Owner"} role.`);
+    return false;
+  }
+  return true;
+}
+
+function liveDocTarget(subcol, id) {
+  return doc(db, "users", activeWorkspaceUid, subcol, id);
+}
+
+// =====================================================================
+// INVENTORY & STOCK OPERATIONS (1:1 PARITY WITH InventoryRepository.kt)
+// =====================================================================
+
+window.openAddSkuModal = (prefillSku = "") => {
+  if (!requirePerm("canManageCatalog", "adding SKUs")) return;
+  editingSkuDocId = null;
+  document.getElementById("sku-modal-title").textContent = "Add Inventory SKU";
+  document.getElementById("sku-delete-btn").classList.add("hidden");
+  document.getElementById("sku-code").value = prefillSku || "";
+  document.getElementById("sku-name").value = "";
+  document.getElementById("sku-category").value = "General";
+  document.getElementById("sku-supplier").value = "";
+  const defaultWh = selectedWarehouseFilter !== "All"
+    ? selectedWarehouseFilter
+    : (liveHubs[0]?.name || "Mumbai Central Warehouse");
+  document.getElementById("sku-warehouse").value = defaultWh;
+  document.getElementById("sku-bin").value = "A1";
+  document.getElementById("sku-qty").value = "25";
+  document.getElementById("sku-min").value = "10";
+  document.getElementById("sku-order-qty").value = "25";
+  document.getElementById("sku-rate").value = "2.0";
+  document.getElementById("sku-lead").value = "3";
+  document.getElementById("sku-reserve").value = "0";
+  document.getElementById("sku-cost").value = "250";
+  document.getElementById("sku-price").value = "399";
+  document.getElementById("sku-hsn").value = "";
+  document.getElementById("sku-gst").value = "18";
+  document.getElementById("sku-batch").value = "";
+  document.getElementById("sku-exp-days").value = "";
+  document.getElementById("sku-auto-reorder").checked = true;
+  renderSkuModalHelperChips(null);
+  window.openModal("sku-modal");
+};
+
+window.openEditSkuModal = (docId) => {
+  if (!requirePerm("canManageCatalog", "editing SKUs")) return;
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item) return;
+  editingSkuDocId = docId;
+  document.getElementById("sku-modal-title").textContent = `Edit ${item.sku}`;
+  const delBtn = document.getElementById("sku-delete-btn");
+  delBtn.classList.toggle("hidden", !getEffectivePerms().canDeleteRecords);
+
+  document.getElementById("sku-code").value = item.sku;
+  document.getElementById("sku-name").value = item.name;
+  document.getElementById("sku-category").value = item.category;
+  document.getElementById("sku-supplier").value = item.supplier;
+  const wh = Object.keys(item.warehouseQuantities || {})[0] || liveHubs[0]?.name || "Mumbai Central Warehouse";
+  document.getElementById("sku-warehouse").value = wh;
+  document.getElementById("sku-bin").value = binForWarehouse(item, wh);
+  document.getElementById("sku-qty").value = String(item.quantity);
+  document.getElementById("sku-min").value = String(item.reorderPoint);
+  document.getElementById("sku-order-qty").value = String(item.reorderQuantity);
+  document.getElementById("sku-rate").value = String(item.dailyUsageRate);
+  document.getElementById("sku-lead").value = String(item.leadTimeDays);
+  document.getElementById("sku-reserve").value = String(item.reserveQuantity || 0);
+  document.getElementById("sku-cost").value = String(item.unitCost);
+  document.getElementById("sku-price").value = String(item.sellingPrice);
+  document.getElementById("sku-hsn").value = item.hsnCode || "";
+  document.getElementById("sku-gst").value = String(item.gstRatePercent ?? 18);
+  document.getElementById("sku-batch").value = item.batchCode || "";
+  const exp = daysUntilExpiry(item.expiryDateMillis);
+  document.getElementById("sku-exp-days").value = exp !== null && exp >= 0 ? String(exp) : "";
+  document.getElementById("sku-auto-reorder").checked = item.autoReorderEnabled !== false;
+  renderSkuModalHelperChips(item);
+  window.openModal("sku-modal");
+};
+
+function renderSkuModalHelperChips(existing) {
+  const hubBox = document.getElementById("sku-hub-chips");
+  if (hubBox) {
+    hubBox.innerHTML = liveHubs
+      .map((h) => {
+        const defaultBin = (existing && existing.warehouseBins?.[h.name]) || parsedBins(h.binsCsv)[0] || "A1";
+        return `<button type="button" class="chip" onclick="window.selectSkuModalHub(${jsAttr(h.name)},${jsAttr(defaultBin)})">${escapeHtml(h.name)}</button>`;
+      })
+      .join("");
+  }
+  window.refreshSkuBinChips();
+}
+
+window.selectSkuModalHub = (whName, defaultBin) => {
+  const whIn = document.getElementById("sku-warehouse");
+  const binIn = document.getElementById("sku-bin");
+  if (whIn) whIn.value = whName;
+  if (binIn) binIn.value = defaultBin || "A1";
+  window.refreshSkuBinChips();
+};
+
+window.refreshSkuBinChips = () => {
+  const binBox = document.getElementById("sku-bin-chips");
+  if (!binBox) return;
+  const activeWhName = (document.getElementById("sku-warehouse")?.value || "").trim().toLowerCase();
+  const matchedHub = liveHubs.find((h) => h.name.toLowerCase() === activeWhName);
+  const bins = parsedBins(matchedHub?.binsCsv || "A1, A2, B1, C1");
+  binBox.innerHTML = bins
+    .map((b) => `<button type="button" class="chip" onclick="document.getElementById('sku-bin').value=${jsAttr(b)}">Bin ${escapeHtml(b)}</button>`)
+    .join("");
+};
+
+window.saveSkuFromModal = async () => {
+  if (!requirePerm("canManageCatalog", "saving SKUs")) return;
+  const sku = (document.getElementById("sku-code").value || "").trim().toUpperCase().slice(0, 64);
+  const name = (document.getElementById("sku-name").value || "").trim().slice(0, 140);
+  const category = (document.getElementById("sku-category").value || "General").trim().slice(0, 64) || "General";
+  const supplier = (document.getElementById("sku-supplier").value || "").trim().slice(0, 100);
+  const warehouseName = (document.getElementById("sku-warehouse").value || "Mumbai Central Warehouse").trim().slice(0, 100);
+  const bin = (document.getElementById("sku-bin").value || "A1").trim().toUpperCase().slice(0, 64);
+  const quantity = Math.max(0, Math.trunc(Number(document.getElementById("sku-qty").value || 0)));
+  const reorderPoint = Math.max(1, Math.trunc(Number(document.getElementById("sku-min").value || 10)));
+  const reorderQuantity = Math.max(1, Math.trunc(Number(document.getElementById("sku-order-qty").value || 25)));
+  const dailyUsageRate = Math.max(0.1, Number(document.getElementById("sku-rate").value || 1));
+  const leadTimeDays = Math.max(1, Math.trunc(Number(document.getElementById("sku-lead").value || 3)));
+  const reserveQuantity = Math.max(0, Math.trunc(Number(document.getElementById("sku-reserve").value || 0)));
+  const unitCost = Math.max(0, Number(document.getElementById("sku-cost").value || 0));
+  const sellingPrice = Math.max(unitCost, Number(document.getElementById("sku-price").value || unitCost * 1.35));
+  const hsnCode = (document.getElementById("sku-hsn").value || "").trim().toUpperCase().slice(0, 24);
+  const gstRaw = Math.trunc(Number(document.getElementById("sku-gst").value ?? 18));
+  const gstRatePercent = [0, 5, 12, 18, 28].includes(gstRaw) ? gstRaw : 18;
+  const batchCode = (document.getElementById("sku-batch").value || "").trim().slice(0, 64);
+  const expRaw = document.getElementById("sku-exp-days").value.trim();
+  const expiryDateMillis = expRaw !== "" ? Date.now() + Math.max(0, Math.trunc(Number(expRaw))) * DAY_MS : null;
+  const autoReorderEnabled = document.getElementById("sku-auto-reorder").checked;
+
+  if (!sku || !name || !supplier) {
+    showToast("SKU, Name, and Supplier are required.");
+    return;
+  }
+
+  const existing = editingSkuDocId ? liveItems.find((i) => i.docId === editingSkuDocId) : null;
+  const whMap = { ...(existing?.warehouseQuantities || {}) };
+  if (warehouseName) {
+    if (!existing) {
+      whMap[warehouseName] = quantity;
+    } else {
+      const otherSum = Object.entries(whMap)
+        .filter(([k]) => k !== warehouseName)
+        .reduce((s, [, v]) => s + Number(v || 0), 0);
+      whMap[warehouseName] = Math.max(0, quantity - otherSum);
+    }
+  }
+  const binMap = { ...(existing?.warehouseBins || {}) };
+  if (warehouseName && bin) binMap[warehouseName] = bin;
+
+  const docId = existing ? existing.docId : `item_${sku.toLowerCase().replace(/[^a-z0-9]/g, "_")}_${Date.now().toString(36)}`;
+
+  if (isDemoSession()) {
+    const newItem = {
+      docId,
+      sku,
+      name,
+      category,
+      supplier,
+      quantity,
+      reorderPoint,
+      reorderQuantity,
+      dailyUsageRate,
+      leadTimeDays,
+      unitCost,
+      sellingPrice,
+      reserveQuantity,
+      batchCode: batchCode || `B-${sku.slice(0, 4)}`,
+      expiryDateMillis,
+      binLocation: bin,
+      warehouseQuantities: whMap,
+      warehouseBins: binMap,
+      autoReorderEnabled,
+      hsnCode,
+      gstRatePercent,
+      updatedAtMillis: Date.now(),
+    };
+    if (existing) {
+      liveItems = liveItems.map((i) => (i.docId === existing.docId ? newItem : i));
+    } else {
+      liveItems = [newItem, ...liveItems];
+      liveMovements = sortMovementsDesc([
+        {
+          docId: `mov_${Date.now()}`,
+          itemDocId: docId,
+          itemName: name,
+          sku,
+          type: "Receive",
+          delta: quantity,
+          resultingQuantity: quantity,
+          reason: "Initial SKU registration",
+          actor: getActorName(),
+          warehouseName,
+          timestampMillis: Date.now(),
+        },
+        ...liveMovements,
+      ]);
+      if (batchCode || expiryDateMillis != null) {
+        liveBatches = [
+          {
+            docId: `bat_${Date.now()}`,
+            itemDocId: docId,
+            sku,
+            itemName: name,
+            code: batchCode || `LOT-${sku.slice(0, 4)}`,
+            quantity,
+            expiryDateMillis,
+          },
+          ...liveBatches,
+        ];
+      }
+    }
+    persistDemo();
+    window.closeModal("sku-modal");
+    renderCurrentTab();
+    showToast(`${existing ? "Updated" : "Added"} ${sku} (Demo).`);
+    return;
+  }
+
+  try {
+    const payload = {
+      sku,
+      name,
+      category,
+      supplier,
+      quantity,
+      reorderPoint,
+      reorderQuantity,
+      dailyUsageRate,
+      leadTimeDays,
+      unitCost,
+      sellingPrice,
+      reserveQuantity,
+      batchCode: batchCode || "",
+      expiryDateMillis,
+      binLocation: bin,
+      warehouseQuantities: whMap,
+      warehouseBins: binMap,
+      autoReorderEnabled,
+      hsnCode,
+      gstRatePercent,
+      updatedAt: serverTimestamp(),
+    };
+    if (existing) {
+      await updateDoc(liveDocTarget("items", existing.docId), payload);
+    } else {
+      const ref = await addDoc(collection(db, "users", activeWorkspaceUid, "items"), {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+      await addDoc(collection(db, "users", activeWorkspaceUid, "movements"), {
+        itemDocId: ref.id,
+        itemName: name,
+        sku,
+        type: "Receive",
+        delta: quantity,
+        resultingQuantity: quantity,
+        reason: "Initial SKU registration",
+        actor: getActorName(),
+        warehouseName,
+        createdAt: serverTimestamp(),
+      });
+      if (batchCode || expiryDateMillis != null) {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "batches"), {
+          itemDocId: ref.id,
+          sku,
+          itemName: name,
+          code: (batchCode || `LOT-${sku.slice(0, 4)}`).slice(0, 64),
+          quantity,
+          expiryDateMillis,
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+    window.closeModal("sku-modal");
+    showToast(`${existing ? "Updated" : "Created"} ${sku}.`);
+  } catch (e) {
+    showToast(`Save failed: ${e?.message || e}`);
+  }
+};
+
+window.deleteSkuFromModal = async () => {
+  if (!requirePerm("canDeleteRecords", "deleting SKUs") || !editingSkuDocId) return;
+  const item = liveItems.find((i) => i.docId === editingSkuDocId);
+  if (!item) return;
+  if (isDemoSession()) {
+    liveItems = liveItems.filter((i) => i.docId !== item.docId);
+    persistDemo();
+    window.closeModal("sku-modal");
+    renderCurrentTab();
+    showToast(`Deleted ${item.sku} (Demo).`);
+    return;
+  }
+  try {
+    await deleteDoc(liveDocTarget("items", item.docId));
+    window.closeModal("sku-modal");
+    showToast(`Deleted ${item.sku}.`);
+  } catch (e) {
+    showToast(`Delete failed: ${e?.message || e}`);
+  }
+};
+
+// Adjust Modal & Stock Transactions (Employee-safe keys!)
+window.openAdjustModal = (docId) => {
+  if (!requirePerm("canAdjustStock", "adjusting stock")) return;
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item) return;
+  adjustingSkuDocId = docId;
+  adjustSelectedType = "Sale";
+  const whKeys = Object.keys(item.warehouseQuantities || {});
+  adjustSelectedWh =
+    (selectedWarehouseFilter !== "All" && whKeys.includes(selectedWarehouseFilter)
+      ? selectedWarehouseFilter
+      : whKeys[0]) || "";
+  document.getElementById("adjust-modal-title").textContent = item.name;
+  document.getElementById("adjust-modal-sub").textContent =
+    `${item.sku} · Floor: ${item.quantity} · Reserve: ${item.reserveQuantity || 0} · HSN ${item.hsnCode || "-"}`;
+  document.getElementById("adjust-units").value = "5";
+  document.getElementById("adjust-reason").value = "Retail / warehouse dispatch";
+  renderAdjustModalControls(item);
+  window.openModal("adjust-modal");
+};
+
+function renderAdjustModalControls(item) {
+  const perms = getEffectivePerms();
+  const whKeys = Object.keys(item.warehouseQuantities || {});
+  const whBox = document.getElementById("adjust-wh-chips");
+  whBox.innerHTML = whKeys.length
+    ? whKeys
+        .map((w) => {
+          const qty = item.warehouseQuantities[w] || 0;
+          const b = binForWarehouse(item, w);
+          const lbl = b ? `${w} (${b}): ${qty}` : `${w}: ${qty}`;
+          return `<button type="button" class="chip ${adjustSelectedWh === w ? "active" : ""}" onclick="window.selectAdjustWh(${jsAttr(w)})">${escapeHtml(lbl)}</button>`;
+        })
+        .join("")
+    : `<span class="small muted">Default floor stock</span>`;
+
+  const types = ["Sale", "Receive", "Return", "Damaged", "Lost", "Discrepancy"];
+  document.getElementById("adjust-type-chips").innerHTML = types
+    .map((t) => `<button type="button" class="chip ${adjustSelectedType === t ? "active" : ""}" onclick="window.selectAdjustType(${jsAttr(t)})">${escapeHtml(t)}</button>`)
+    .join("");
+
+  document.getElementById("adjust-units-label").textContent =
+    adjustSelectedType === "Discrepancy" ? "Counted Physical Units" : "Units";
+
+  const extra = document.getElementById("adjust-extra-actions");
+  const extraBtns = [];
+  if (perms.canManageWarehousesAndOps && (item.reserveQuantity || 0) > 0) {
+    extraBtns.push(`<button type="button" class="btn btn-secondary btn-xs" onclick="window.releaseReserve(${jsAttr(item.docId)});window.closeModal('adjust-modal')">Release ${item.reserveQuantity} Reserve</button>`);
+  }
+  if (perms.canManageWarehousesAndOps && item.quantity >= 10) {
+    extraBtns.push(`<button type="button" class="btn btn-secondary btn-xs" onclick="window.holdTenReserve(${jsAttr(item.docId)});window.closeModal('adjust-modal')">Hold 10 Reserve</button>`);
+  }
+  if (perms.canManageCatalog) {
+    extraBtns.push(`<button type="button" class="btn btn-secondary btn-xs" onclick="window.closeModal('adjust-modal');window.openEditSkuModal(${jsAttr(item.docId)})">Edit SKU</button>`);
+  }
+  extraBtns.push(`<button type="button" class="btn btn-primary btn-xs" onclick="window.createManualPo(${jsAttr(item.docId)});window.closeModal('adjust-modal')">${perms.canApproveOrders ? `Order +${item.reorderQuantity}` : `Request PO +${item.reorderQuantity}`}</button>`);
+  extra.innerHTML = extraBtns.join("");
+  window.updateAdjustPreview();
+}
+
+window.selectAdjustWh = (w) => {
+  adjustSelectedWh = w;
+  const item = liveItems.find((i) => i.docId === adjustingSkuDocId);
+  if (item) renderAdjustModalControls(item);
+};
+
+window.selectAdjustType = (t) => {
+  adjustSelectedType = t;
+  const item = liveItems.find((i) => i.docId === adjustingSkuDocId);
+  const reasons = {
+    Sale: "Retail / warehouse dispatch",
+    Receive: "Supplier delivery intake",
+    Return: "Customer return",
+    Damaged: "Damaged during handling",
+    Lost: "Missing during bin check",
+    Discrepancy: "Physical stocktake count",
+  };
+  document.getElementById("adjust-reason").value = reasons[t] || "Stock adjustment";
+  if (t === "Discrepancy" && item) document.getElementById("adjust-units").value = String(item.quantity);
+  if (item) renderAdjustModalControls(item);
+};
+
+window.updateAdjustPreview = () => {
+  const item = liveItems.find((i) => i.docId === adjustingSkuDocId);
+  if (!item) return;
+  const rawAmt = Math.max(0, Math.trunc(Number(document.getElementById("adjust-units").value || 0)));
+  const outbound = ["Sale", "Damaged", "Lost"].includes(adjustSelectedType);
+  const projected =
+    adjustSelectedType === "Discrepancy"
+      ? rawAmt
+      : outbound
+        ? item.quantity - rawAmt
+        : item.quantity + rawAmt;
+
+  const line = document.getElementById("adjust-preview-line");
+  const btn = document.getElementById("adjust-confirm-btn");
+  const valid = (adjustSelectedType === "Discrepancy" || rawAmt > 0) && projected >= 0;
+  btn.disabled = !valid;
+
+  if (projected < 0) {
+    line.style.color = "var(--danger)";
+    line.textContent = `Blocked: cannot go below 0 (available: ${item.quantity})`;
+  } else if (item.autoReorderEnabled && projected <= item.reorderPoint) {
+    line.style.color = "var(--amber)";
+    line.textContent = `New Stock: ${projected} units (triggers auto-reorder)`;
+  } else {
+    line.style.color = "var(--mint)";
+    line.textContent = `New Stock: ${projected} units`;
+  }
+};
+
+window.confirmAdjustModal = async () => {
+  if (!adjustingSkuDocId) return;
+  const units = Math.max(0, Math.trunc(Number(document.getElementById("adjust-units").value || 0)));
+  const reason = (document.getElementById("adjust-reason").value || "").trim().slice(0, 240);
+  const ok = await executeTransaction(adjustingSkuDocId, adjustSelectedType, units, reason, adjustSelectedWh);
+  if (ok) window.closeModal("adjust-modal");
+};
+
+window.quickAdjust = async (docId, delta) => {
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item) return;
+  const wh =
+    selectedWarehouseFilter !== "All" && item.warehouseQuantities?.[selectedWarehouseFilter] != null
+      ? selectedWarehouseFilter
+      : Object.keys(item.warehouseQuantities || {})[0] || "";
+  const type = delta >= 0 ? "Receive" : "Sale";
+  await executeTransaction(docId, type, Math.abs(delta), `Quick ${delta >= 0 ? "+1 intake" : "-1 sale"}`, wh);
+};
+
+async function executeTransaction(docId, type, units, reason, warehouseName = "") {
+  if (!requirePerm("canAdjustStock", "recording stock movements")) return false;
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item) return false;
+
+  const outbound = ["Sale", "Damaged", "Lost"].includes(type);
+  const delta =
+    type === "Discrepancy"
+      ? units - item.quantity
+      : outbound
+        ? -units
+        : units;
+
+  if (delta === 0 && type !== "Discrepancy") {
+    showToast("Enter a positive quantity.");
+    return false;
+  }
+
+  const nextQty = item.quantity + delta;
+  if (nextQty < 0) {
+    showToast(`Blocked: cannot go below 0 (${item.quantity} available).`);
+    return false;
+  }
+
+  const updatedWhMap = allocateQuantityDelta(item.warehouseQuantities, warehouseName, delta);
+  const whUsed = warehouseName || Object.keys(updatedWhMap)[0] || "";
+
+  // Auto-reorder check if stock dropped <= reorderPoint
+  const hasOpenPo = liveOrders.some(
+    (o) => o.itemDocId === item.docId && ["PENDING", "APPROVED", "SENT"].includes(o.status)
+  );
+  const triggerAutoPo = item.autoReorderEnabled && nextQty <= item.reorderPoint && !hasOpenPo;
+  const poQty = Math.max(1, item.reorderQuantity || 25);
+  const poCost = poQty * Number(item.unitCost || 0);
+
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) =>
+      i.docId === item.docId
+        ? { ...i, quantity: nextQty, warehouseQuantities: updatedWhMap, updatedAtMillis: Date.now() }
+        : i
+    );
+    liveMovements = sortMovementsDesc([
+      {
+        docId: `mov_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type,
+        delta,
+        resultingQuantity: nextQty,
+        reason: reason || type,
+        actor: getActorName(),
+        warehouseName: whUsed,
+        timestampMillis: Date.now(),
+      },
+      ...liveMovements,
+    ]);
+    if (triggerAutoPo) {
+      liveOrders = [
+        {
+          docId: `po_auto_${Date.now()}`,
+          itemDocId: item.docId,
+          itemName: item.name,
+          sku: item.sku,
+          supplier: item.supplier,
+          orderQuantity: poQty,
+          estimatedCost: poCost,
+          status: "PENDING",
+          autoGenerated: true,
+          rationale: `Auto-triggered: ${item.sku} hit ${nextQty} (reorder point ${item.reorderPoint}).`,
+          createdAtMillis: Date.now(),
+        },
+        ...liveOrders,
+      ];
+    }
+    persistDemo();
+    renderCurrentTab();
+    showToast(`${item.sku}: ${delta >= 0 ? `+${delta}` : delta} -> ${nextQty}u${triggerAutoPo ? " (+ Auto PO queued)" : ""}`);
+    return true;
+  }
+
+  try {
+    // CRITICAL RULE COMPLIANCE: Employees update ONLY quantity, warehouseQuantities, updatedAt
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("items", item.docId), {
+      quantity: nextQty,
+      warehouseQuantities: updatedWhMap,
+      updatedAt: serverTimestamp(),
+    });
+    const movRef = doc(collection(db, "users", activeWorkspaceUid, "movements"));
+    batch.set(movRef, {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      type,
+      delta,
+      resultingQuantity: nextQty,
+      reason: (reason || type).slice(0, 240),
+      actor: getActorName().slice(0, 100),
+      warehouseName: whUsed.slice(0, 100),
+      createdAt: serverTimestamp(),
+    });
+    if (triggerAutoPo) {
+      const poRef = doc(collection(db, "users", activeWorkspaceUid, "orders"));
+      batch.set(poRef, {
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        supplier: item.supplier,
+        orderQuantity: poQty,
+        estimatedCost: poCost,
+        status: "PENDING",
+        autoGenerated: true,
+        rationale: `Auto-triggered: ${item.sku} hit ${nextQty} (reorder point ${item.reorderPoint}).`,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    showToast(`${item.sku}: ${nextQty} units synced.${triggerAutoPo ? " Auto PO queued!" : ""}`);
+    return true;
+  } catch (e) {
+    showToast(`Sync failed: ${e?.message || e}`);
+    return false;
+  }
+}
+
+window.releaseReserve = async (docId) => {
+  if (!requirePerm("canManageWarehousesAndOps", "releasing safety reserve")) return;
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item || (item.reserveQuantity || 0) <= 0) return;
+  const released = item.reserveQuantity;
+  const nextQty = item.quantity + released;
+  const wh = Object.keys(item.warehouseQuantities || {})[0] || "";
+  const whMap = allocateQuantityDelta(item.warehouseQuantities, wh, released);
+
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) =>
+      i.docId === item.docId ? { ...i, quantity: nextQty, reserveQuantity: 0, warehouseQuantities: whMap, updatedAtMillis: Date.now() } : i
+    );
+    liveMovements = sortMovementsDesc([
+      {
+        docId: `mov_${Date.now()}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type: "Receive",
+        delta: released,
+        resultingQuantity: nextQty,
+        reason: "Released safety reserve to floor stock",
+        actor: getActorName(),
+        warehouseName: wh,
+        timestampMillis: Date.now(),
+      },
+      ...liveMovements,
+    ]);
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Released ${released} reserve units for ${item.sku}.`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("items", item.docId), {
+      quantity: nextQty,
+      reserveQuantity: 0,
+      warehouseQuantities: whMap,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(collection(db, "users", activeWorkspaceUid, "movements")), {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      type: "Receive",
+      delta: released,
+      resultingQuantity: nextQty,
+      reason: "Released safety reserve to floor stock",
+      actor: getActorName().slice(0, 100),
+      warehouseName: wh.slice(0, 100),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+    showToast(`Released ${released} reserve units.`);
+  } catch (e) {
+    showToast(`Failed: ${e?.message || e}`);
+  }
+};
+
+window.holdTenReserve = async (docId) => {
+  if (!requirePerm("canManageWarehousesAndOps", "holding safety reserve")) return;
+  const item = liveItems.find((i) => i.docId === docId);
+  if (!item || item.quantity < 10) {
+    showToast("Need at least 10 floor units to hold in reserve.");
+    return;
+  }
+  const nextQty = item.quantity - 10;
+  const nextRsv = (item.reserveQuantity || 0) + 10;
+  const wh = Object.keys(item.warehouseQuantities || {})[0] || "";
+  const whMap = allocateQuantityDelta(item.warehouseQuantities, wh, -10);
+
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) =>
+      i.docId === item.docId ? { ...i, quantity: nextQty, reserveQuantity: nextRsv, warehouseQuantities: whMap, updatedAtMillis: Date.now() } : i
+    );
+    liveMovements = sortMovementsDesc([
+      {
+        docId: `mov_${Date.now()}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type: "Reserve",
+        delta: -10,
+        resultingQuantity: nextQty,
+        reason: "Moved 10u into safety reserve vault",
+        actor: getActorName(),
+        warehouseName: wh,
+        timestampMillis: Date.now(),
+      },
+      ...liveMovements,
+    ]);
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Held 10 units of ${item.sku} in reserve.`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("items", item.docId), {
+      quantity: nextQty,
+      reserveQuantity: nextRsv,
+      warehouseQuantities: whMap,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(collection(db, "users", activeWorkspaceUid, "movements")), {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      type: "Reserve",
+      delta: -10,
+      resultingQuantity: nextQty,
+      reason: "Moved 10u into safety reserve vault",
+      actor: getActorName().slice(0, 100),
+      warehouseName: wh.slice(0, 100),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+    showToast(`Held 10 units in reserve.`);
+  } catch (e) {
+    showToast(`Failed: ${e?.message || e}`);
+  }
+};
+
+// =====================================================================
+// WAREHOUSES, TRANSFERS & FIFO BATCHES
+// =====================================================================
+
+window.toggleHubPanel = (key) => {
+  expandedHubSection = expandedHubSection === key ? "" : key;
+  renderCurrentTab();
+};
+
+window.toggleHubExpand = (hubId) => {
+  if (expandedHubIds.has(hubId)) expandedHubIds.delete(hubId);
+  else expandedHubIds.add(hubId);
+  renderCurrentTab();
+};
+
+window.filterStockByHub = (hubName) => {
+  selectedWarehouseFilter = hubName;
+  window.switchTab("stock");
+};
+
+window.applyHubPreset = (code) => {
+  const preset = INDIAN_HUB_PRESETS.find((p) => p.code === code);
+  if (!preset) return;
+  document.getElementById("wh-name-in").value = preset.name;
+  document.getElementById("wh-code-in").value = preset.code;
+  document.getElementById("wh-bins-in").value = preset.binsCsv;
+};
+
+window.createWarehouse = async () => {
+  if (!requirePerm("canManageWarehousesAndOps", "adding warehouses")) return;
+  const name = (document.getElementById("wh-name-in")?.value || "").trim().slice(0, 100);
+  const code = (document.getElementById("wh-code-in")?.value || "").trim().toUpperCase().slice(0, 24);
+  const binsCsv = (document.getElementById("wh-bins-in")?.value || "A1, A2, B1").trim().slice(0, 400);
+  if (!name) {
+    showToast("Warehouse name is required.");
+    return;
+  }
+  if (isDemoSession()) {
+    liveHubs = [...liveHubs, { docId: `wh_${Date.now()}`, name, code, binsCsv, primaryLocation: liveHubs.length === 0 }];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Added ${name} (Demo).`);
+    return;
+  }
+  try {
+    await addDoc(collection(db, "users", activeWorkspaceUid, "warehouses"), {
+      name,
+      code,
+      binsCsv,
+      primaryLocation: liveHubs.length === 0,
+      createdAt: serverTimestamp(),
+    });
+    showToast(`Added ${name}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.editHubBinsPrompt = async (hubDocId) => {
+  if (!requirePerm("canManageWarehousesAndOps", "updating warehouse bins")) return;
+  const hub = liveHubs.find((h) => h.docId === hubDocId);
+  if (!hub) return;
+  const next = window.prompt(`Update comma-separated rack/bin zones for ${hub.name}:`, hub.binsCsv || "A1, B1");
+  if (next === null) return;
+  const clean = next.trim().slice(0, 400);
+  if (isDemoSession()) {
+    liveHubs = liveHubs.map((h) => (h.docId === hubDocId ? { ...h, binsCsv: clean } : h));
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Updated bins for ${hub.name}.`);
+    return;
+  }
+  try {
+    await updateDoc(liveDocTarget("warehouses", hubDocId), { binsCsv: clean });
+    showToast(`Updated bins for ${hub.name}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.executeTransfer = async () => {
+  if (!requirePerm("canManageWarehousesAndOps", "transferring stock between hubs")) return;
+  const itemDocId = document.getElementById("xfer-sku-sel")?.value;
+  const fromWh = document.getElementById("xfer-from-sel")?.value;
+  const toWh = document.getElementById("xfer-to-sel")?.value;
+  const toBin = (document.getElementById("xfer-bin-in")?.value || "A1").trim().toUpperCase().slice(0, 64);
+  const qty = Math.max(1, Math.trunc(Number(document.getElementById("xfer-qty-in")?.value || 0)));
+
+  const item = liveItems.find((i) => i.docId === itemDocId);
+  if (!item || !fromWh || !toWh || fromWh === toWh) {
+    showToast("Pick an item and two different hubs.");
+    return;
+  }
+  const avail = Number(item.warehouseQuantities?.[fromWh] || 0);
+  if (qty > avail) {
+    showToast(`Only ${avail} units available in ${fromWh}.`);
+    return;
+  }
+  const whMap = { ...(item.warehouseQuantities || {}) };
+  whMap[fromWh] = avail - qty;
+  whMap[toWh] = Number(whMap[toWh] || 0) + qty;
+  const binMap = { ...(item.warehouseBins || {}) };
+  if (toBin) binMap[toWh] = toBin;
+  const totalQty = Object.values(whMap).reduce((s, v) => s + Number(v || 0), 0);
+
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) =>
+      i.docId === item.docId
+        ? { ...i, quantity: totalQty, warehouseQuantities: whMap, warehouseBins: binMap, updatedAtMillis: Date.now() }
+        : i
+    );
+    liveMovements = sortMovementsDesc([
+      {
+        docId: `mov_${Date.now()}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type: "Transfer",
+        delta: 0,
+        resultingQuantity: totalQty,
+        reason: `${qty} u: ${fromWh} -> ${toWh}${toBin ? ` (Bin ${toBin})` : ""}`,
+        actor: getActorName(),
+        warehouseName: toWh,
+        timestampMillis: Date.now(),
+      },
+      ...liveMovements,
+    ]);
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("items", item.docId), {
+      quantity: totalQty,
+      warehouseQuantities: whMap,
+      warehouseBins: binMap,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(collection(db, "users", activeWorkspaceUid, "movements")), {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      type: "Transfer",
+      delta: 0,
+      resultingQuantity: totalQty,
+      reason: `${qty} u: ${fromWh} -> ${toWh}${toBin ? ` (Bin ${toBin})` : ""}`,
+      actor: getActorName().slice(0, 100),
+      warehouseName: toWh.slice(0, 100),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+    showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
+  } catch (e) {
+    showToast(`Transfer failed: ${e?.message || e}`);
+  }
+};
+
+window.addFifoBatch = async () => {
+  if (!requirePerm("canManageWarehousesAndOps", "adding FIFO batches")) return;
+  const itemDocId = document.getElementById("bat-sku-sel")?.value;
+  const code = (document.getElementById("bat-code-in")?.value || "").trim().toUpperCase().slice(0, 64);
+  const qty = Math.max(0, Math.trunc(Number(document.getElementById("bat-qty-in")?.value || 0)));
+  const expDaysRaw = document.getElementById("bat-exp-in")?.value.trim();
+  const item = liveItems.find((i) => i.docId === itemDocId);
+  if (!item || !code) {
+    showToast("Select a SKU and enter a batch lot code.");
+    return;
+  }
+  const expiryDateMillis = expDaysRaw !== "" ? Date.now() + Math.max(0, Math.trunc(Number(expDaysRaw))) * DAY_MS : null;
+
+  if (isDemoSession()) {
+    liveBatches = [
+      { docId: `bat_${Date.now()}`, itemDocId: item.docId, sku: item.sku, itemName: item.name, code, quantity: qty, expiryDateMillis },
+      ...liveBatches,
+    ];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Added FIFO lot ${code} (Demo).`);
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "users", activeWorkspaceUid, "batches"), {
+      itemDocId: item.docId,
+      sku: item.sku,
+      itemName: item.name,
+      code,
+      quantity: qty,
+      expiryDateMillis,
+      createdAt: serverTimestamp(),
+    });
+    showToast(`Added FIFO lot ${code}.`);
+  } catch (e) {
+    showToast(`Failed: ${e?.message || e}`);
+  }
+};
+
+window.applyClearance = async (itemDocId, discountPercent = 20) => {
+  if (!requirePerm("canManageCatalog", "applying clearance pricing")) return;
+  const item = liveItems.find((i) => i.docId === itemDocId);
+  if (!item) return;
+  const nextPrice = computeClearanceSellingPrice(item, discountPercent);
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) => (i.docId === itemDocId ? { ...i, sellingPrice: nextPrice, updatedAtMillis: Date.now() } : i));
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Applied -${discountPercent}% clearance on ${item.sku}: ${formatInr(nextPrice)}.`);
+    return;
+  }
+  try {
+    await updateDoc(liveDocTarget("items", itemDocId), { sellingPrice: nextPrice, updatedAt: serverTimestamp() });
+    showToast(`Updated ${item.sku} MRP to ${formatInr(nextPrice)}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+// =====================================================================
+// PURCHASE ORDERS, VEHICLES & BACKUP SUPPLIERS
+// =====================================================================
+
+window.createManualPo = async (itemDocId, customQty = null, rationalePrefix = "Manual reorder requested") => {
+  if (!requirePerm("canRequestPendingOrder", "creating purchase orders")) return;
+  const item = liveItems.find((i) => i.docId === itemDocId);
+  if (!item) return;
+  const qty = Math.max(1, Math.trunc(Number(customQty ?? item.reorderQuantity ?? 25)));
+  const estCost = qty * Number(item.unitCost || 0);
+  const rationale = `${rationalePrefix} by ${getActorName()}.`;
+
+  if (isDemoSession()) {
+    liveOrders = [
+      {
+        docId: `po_${Date.now()}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        supplier: item.supplier,
+        orderQuantity: qty,
+        estimatedCost: estCost,
+        status: "PENDING",
+        autoGenerated: false,
+        rationale,
+        createdAtMillis: Date.now(),
+      },
+      ...liveOrders,
+    ];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Queued PENDING PO for ${item.sku} (${qty}u).`);
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "users", activeWorkspaceUid, "orders"), {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      supplier: item.supplier,
+      orderQuantity: qty,
+      estimatedCost: estCost,
+      status: "PENDING",
+      autoGenerated: false,
+      rationale: rationale.slice(0, 500),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    showToast(`Queued PENDING PO for ${item.sku}.`);
+  } catch (e) {
+    showToast(`PO create failed: ${e?.message || e}`);
+  }
+};
+
+window.autoOrderSweep = async () => {
+  if (!requirePerm("canRequestPendingOrder", "running low-stock reorder scan")) return;
+  const openIds = new Set(liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).map((o) => o.itemDocId));
+  const candidates = liveItems.filter((i) => i.autoReorderEnabled && i.quantity <= i.reorderPoint && !openIds.has(i.docId));
+  if (!candidates.length) {
+    showToast("No uncovered low-stock SKUs need new POs.");
+    return;
+  }
+  if (isDemoSession()) {
+    const newPos = candidates.map((i) => ({
+      docId: `po_scan_${Date.now()}_${i.sku}`,
+      itemDocId: i.docId,
+      itemName: i.name,
+      sku: i.sku,
+      supplier: i.supplier,
+      orderQuantity: Math.max(1, i.reorderQuantity || 25),
+      estimatedCost: Math.max(1, i.reorderQuantity || 25) * Number(i.unitCost || 0),
+      status: "PENDING",
+      autoGenerated: true,
+      rationale: `Auto-order sweep: ${i.quantity} <= reorder point ${i.reorderPoint}.`,
+      createdAtMillis: Date.now(),
+    }));
+    liveOrders = [...newPos, ...liveOrders];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Queued ${newPos.length} auto PO(s) (Demo).`);
+    return;
+  }
+  try {
+    const batch = writeBatch(db);
+    candidates.forEach((i) => {
+      const q = Math.max(1, i.reorderQuantity || 25);
+      batch.set(doc(collection(db, "users", activeWorkspaceUid, "orders")), {
+        itemDocId: i.docId,
+        itemName: i.name,
+        sku: i.sku,
+        supplier: i.supplier,
+        orderQuantity: q,
+        estimatedCost: q * Number(i.unitCost || 0),
+        status: "PENDING",
+        autoGenerated: true,
+        rationale: `Auto-order sweep: ${i.quantity} <= ${i.reorderPoint}.`,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+    showToast(`Queued ${candidates.length} auto PO(s).`);
+  } catch (e) {
+    showToast(`Sweep failed: ${e?.message || e}`);
+  }
+};
+
+window.setOrderStatus = async (poDocId, nextStatus) => {
+  if (!requirePerm("canApproveOrders", "updating purchase order status")) return;
+  if (isDemoSession()) {
+    liveOrders = liveOrders.map((o) => (o.docId === poDocId ? { ...o, status: nextStatus } : o));
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Order marked ${nextStatus} (Demo).`);
+    return;
+  }
+  try {
+    await updateDoc(liveDocTarget("orders", poDocId), { status: nextStatus, updatedAt: serverTimestamp() });
+    showToast(`Order marked ${nextStatus}.`);
+  } catch (e) {
+    showToast(`Update failed: ${e?.message || e}`);
+  }
+};
+
+window.approveAllPendingOrders = async () => {
+  if (!requirePerm("canApproveOrders", "approving all pending POs")) return;
+  const pending = liveOrders.filter((o) => o.status === "PENDING");
+  if (!pending.length) return;
+  if (isDemoSession()) {
+    liveOrders = liveOrders.map((o) => (o.status === "PENDING" ? { ...o, status: "APPROVED" } : o));
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Approved ${pending.length} pending PO(s) (Demo).`);
+    return;
+  }
+  try {
+    const batch = writeBatch(db);
+    pending.forEach((o) => {
+      batch.update(liveDocTarget("orders", o.docId), { status: "APPROVED", updatedAt: serverTimestamp() });
+    });
+    await batch.commit();
+    showToast(`Approved ${pending.length} pending PO(s).`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.openDispatchPoModal = (poDocId) => {
+  if (!requirePerm("canApproveOrders", "dispatching PO emails")) return;
+  const o = liveOrders.find((x) => x.docId === poDocId);
+  if (!o) return;
+  dispatchingPoDocId = poDocId;
+  const slug = (o.supplier || "supplier").toLowerCase().replace(/[^a-z0-9]/g, "");
+  document.getElementById("po-email-title").textContent = `Dispatch PO #${o.docId.slice(0, 6).toUpperCase()}`;
+  document.getElementById("po-email-recipient").value = `orders@${slug || "supplier"}.in`;
+  document.getElementById("po-email-summary").innerHTML =
+    `<div><strong>${escapeHtml(o.orderQuantity)} &times; ${escapeHtml(o.itemName)}</strong> (${escapeHtml(o.sku)}) &middot; ${escapeHtml(formatInr(o.estimatedCost))}</div>` +
+    `<div class="muted">Supplier: ${escapeHtml(o.supplier)}</div>` +
+    (requiresEWayBill(o) ? `<div class="status-pill status-warn" style="margin-top:6px;">GST e-Way Bill Required (&ge; ₹50,000)</div>` : "");
+  window.openModal("po-email-modal");
+};
+
+window.confirmDispatchPoEmail = async () => {
+  const o = liveOrders.find((x) => x.docId === dispatchingPoDocId);
+  const recipient = (document.getElementById("po-email-recipient")?.value || "").trim();
+  if (!o || !recipient.includes("@")) {
+    showToast("Enter a valid supplier email.");
+    return;
+  }
+  const code = o.docId.slice(0, 6).toUpperCase();
+  const subject = `StockChest Purchase Order #${code} — ${o.sku} (${o.orderQuantity} units)`;
+  const body =
+    `Purchase Order: #${code}\n` +
+    `Organization: ${getWorkspaceTitle()}\n` +
+    `Supplier: ${o.supplier}\n` +
+    `SKU: ${o.sku} — ${o.itemName}\n` +
+    `Quantity: ${o.orderQuantity} units\n` +
+    `Estimated Base Cost: ${formatInr(o.estimatedCost)}\n` +
+    (requiresEWayBill(o) ? `Compliance Note: Value >= ₹50,000 — please generate NIC e-Way Bill prior to dispatch.\n` : "") +
+    `Rationale: ${o.rationale}`;
+
+  await window.setOrderStatus(o.docId, "SENT");
+  window.closeModal("po-email-modal");
+
+  if (isDemoSession()) {
+    document.getElementById("sim-email-body").textContent = `To: ${recipient}\nSubject: ${subject}\n\n${body}`;
+    window.openModal("sim-email-modal");
+  } else {
+    window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+};
+
+window.receiveOrder = async (poDocId) => {
+  if (!requirePerm("canApproveOrders", "receiving purchase orders")) return;
+  const o = liveOrders.find((x) => x.docId === poDocId);
+  if (!o || o.status === "RECEIVED" || o.status === "CANCELLED") return;
+  const item = liveItems.find((i) => i.docId === o.itemDocId);
+
+  if (isDemoSession()) {
+    liveOrders = liveOrders.map((x) => (x.docId === poDocId ? { ...x, status: "RECEIVED" } : x));
+    if (item) {
+      const nextQty = item.quantity + o.orderQuantity;
+      const wh = Object.keys(item.warehouseQuantities || {})[0] || liveHubs[0]?.name || "Mumbai Central Warehouse";
+      const whMap = allocateQuantityDelta(item.warehouseQuantities, wh, o.orderQuantity);
+      liveItems = liveItems.map((i) =>
+        i.docId === item.docId ? { ...i, quantity: nextQty, warehouseQuantities: whMap, updatedAtMillis: Date.now() } : i
+      );
+      liveMovements = sortMovementsDesc([
+        {
+          docId: `mov_po_${Date.now()}`,
+          itemDocId: item.docId,
+          itemName: item.name,
+          sku: item.sku,
+          type: "Receive",
+          delta: o.orderQuantity,
+          resultingQuantity: nextQty,
+          reason: `PO #${poDocId.slice(0, 6).toUpperCase()} received (${o.supplier})`,
+          actor: getActorName(),
+          warehouseName: wh,
+          timestampMillis: Date.now(),
+        },
+        ...liveMovements,
+      ]);
+      liveBatches = [
+        {
+          docId: `bat_po_${Date.now()}`,
+          itemDocId: item.docId,
+          sku: item.sku,
+          itemName: item.name,
+          code: `PO-${poDocId.slice(0, 5).toUpperCase()}`,
+          quantity: o.orderQuantity,
+          expiryDateMillis: item.expiryDateMillis ?? null,
+        },
+        ...liveBatches,
+      ];
+    }
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Received +${o.orderQuantity} ${o.sku} into stock (Demo).`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("orders", o.docId), { status: "RECEIVED", updatedAt: serverTimestamp() });
+    if (item) {
+      const nextQty = item.quantity + o.orderQuantity;
+      const wh = Object.keys(item.warehouseQuantities || {})[0] || liveHubs[0]?.name || "Mumbai Central Warehouse";
+      const whMap = allocateQuantityDelta(item.warehouseQuantities, wh, o.orderQuantity);
+      batch.update(liveDocTarget("items", item.docId), {
+        quantity: nextQty,
+        warehouseQuantities: whMap,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(collection(db, "users", activeWorkspaceUid, "movements")), {
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        type: "Receive",
+        delta: o.orderQuantity,
+        resultingQuantity: nextQty,
+        reason: `PO #${poDocId.slice(0, 6).toUpperCase()} received (${o.supplier})`,
+        actor: getActorName().slice(0, 100),
+        warehouseName: wh.slice(0, 100),
+        createdAt: serverTimestamp(),
+      });
+      batch.set(doc(collection(db, "users", activeWorkspaceUid, "batches")), {
+        itemDocId: item.docId,
+        sku: item.sku,
+        itemName: item.name,
+        code: `PO-${poDocId.slice(0, 5).toUpperCase()}`,
+        quantity: o.orderQuantity,
+        expiryDateMillis: item.expiryDateMillis ?? null,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    showToast(`PO received (+${o.orderQuantity} ${o.sku}).`);
+  } catch (e) {
+    showToast(`Receive failed: ${e?.message || e}`);
+  }
+};
+
+// Vehicles & Backup Suppliers (Clean Firestore schema, NO extra docId field!)
+window.applyFleetPreset = (vType) => {
+  const el = document.getElementById("veh-type-in");
+  if (el) el.value = vType;
+};
+
+window.scheduleVehicle = async () => {
+  if (!requirePerm("canManageWarehousesAndOps", "scheduling delivery vehicles")) return;
+  const plate = (document.getElementById("veh-plate-in")?.value || "").trim().toUpperCase().slice(0, 40);
+  const vehicleType = (document.getElementById("veh-type-in")?.value || "Eicher Canter").trim().slice(0, 64);
+  const supplier = (document.getElementById("veh-sup-in")?.value || "").trim().slice(0, 100);
+  const dayOffset = Math.max(0, Math.min(30, Math.trunc(Number(document.getElementById("veh-day-in")?.value || 0))));
+  const hour = Math.max(0, Math.min(23, Math.trunc(Number(document.getElementById("veh-hour-in")?.value ?? 10))));
+  const minute = Math.max(0, Math.min(59, Math.trunc(Number(document.getElementById("veh-min-in")?.value ?? 0))));
+  const dock = (document.getElementById("veh-dock-in")?.value || "D1").trim().toUpperCase().slice(0, 24);
+  const cargoSummary = (document.getElementById("veh-cargo-sum")?.value || "").trim().slice(0, 300);
+  const cargoPairs = (document.getElementById("veh-cargo-pairs")?.value || "").trim().toUpperCase().slice(0, 300);
+
+  if (!plate || !supplier) {
+    showToast("Vehicle plate and supplier are required.");
+    return;
+  }
+  const summaryFinal = cargoSummary || cargoPairs || "Inbound consignment";
+
+  if (isDemoSession()) {
+    liveVehicles = [
+      ...liveVehicles,
+      { docId: `veh_${Date.now()}`, plate, vehicleType, supplier, dayOffset, hour, minute, dock, cargoSummary: summaryFinal, cargoPairs },
+    ];
+    aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), true);
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Scheduled ${plate} at Dock ${dock} (Demo).`);
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "users", activeWorkspaceUid, "vehicles"), {
+      plate,
+      vehicleType,
+      supplier,
+      dayOffset,
+      hour,
+      minute,
+      dock,
+      cargoSummary: summaryFinal,
+      cargoPairs,
+      createdAt: serverTimestamp(),
+    });
+    showToast(`Scheduled ${plate} at Dock ${dock}.`);
+  } catch (e) {
+    showToast(`Vehicle schedule failed: ${e?.message || e}`);
+  }
+};
+
+window.addBackupSupplier = async () => {
+  if (!requirePerm("canManageWarehousesAndOps", "adding backup suppliers")) return;
+  const mainSupplier = (document.getElementById("bak-main-in")?.value || "").trim().slice(0, 100);
+  const backupName = (document.getElementById("bak-name-in")?.value || "").trim().slice(0, 100);
+  const leadTimeDays = Math.max(1, Math.trunc(Number(document.getElementById("bak-lead-in")?.value || 2)));
+  const priceDeltaLabel = (document.getElementById("bak-delta-in")?.value || "+2%").trim().slice(0, 32);
+  if (!mainSupplier || !backupName) {
+    showToast("Main supplier and backup supplier name are required.");
+    return;
+  }
+  if (isDemoSession()) {
+    liveBackups = [...liveBackups, { docId: `bak_${Date.now()}`, mainSupplier, backupName, leadTimeDays, priceDeltaLabel }];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Added backup supplier ${backupName} (Demo).`);
+    return;
+  }
+  try {
+    await addDoc(collection(db, "users", activeWorkspaceUid, "backupSuppliers"), {
+      mainSupplier,
+      backupName,
+      leadTimeDays,
+      priceDeltaLabel,
+      createdAt: serverTimestamp(),
+    });
+    showToast(`Added backup supplier ${backupName}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.switchOrderBackup = async (bakDocId) => {
+  if (!requirePerm("canApproveOrders", "switching orders to backup supplier")) return;
+  const bak = liveBackups.find((b) => b.docId === bakDocId);
+  if (!bak) return;
+  const targets = liveOrders.filter(
+    (o) =>
+      ["PENDING", "APPROVED"].includes(o.status) &&
+      o.supplier.toLowerCase() === bak.mainSupplier.toLowerCase()
+  );
+  if (!targets.length) {
+    showToast(`No PENDING/APPROVED POs currently assigned to ${bak.mainSupplier}.`);
+    return;
+  }
+  const suffix = ` · Rerouted to backup ${bak.backupName} (${bak.priceDeltaLabel})`;
+
+  if (isDemoSession()) {
+    liveOrders = liveOrders.map((o) =>
+      targets.some((t) => t.docId === o.docId)
+        ? { ...o, supplier: bak.backupName, rationale: `${o.rationale}${suffix}`.slice(0, 500) }
+        : o
+    );
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Switched ${targets.length} PO(s) to ${bak.backupName} (Demo).`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    targets.forEach((o) => {
+      batch.update(liveDocTarget("orders", o.docId), {
+        supplier: bak.backupName,
+        rationale: `${o.rationale}${suffix}`.slice(0, 500),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+    showToast(`Switched ${targets.length} PO(s) to ${bak.backupName} in Firestore.`);
+  } catch (e) {
+    showToast(`Backup switch failed: ${e?.message || e}`);
+  }
+};
+
+// Stocktake, CSV, JSON Export & Owner-Only Backup Restore
+window.runPhysicalStocktake = async () => {
+  const itemDocId = document.getElementById("st-sku-sel")?.value;
+  const counted = Math.max(0, Math.trunc(Number(document.getElementById("st-count-in")?.value || 0)));
+  const note = (document.getElementById("st-note-in")?.value || "Physical stocktake count").trim();
+  if (!itemDocId) {
+    showToast("Select a SKU first.");
+    return;
+  }
+  await executeTransaction(itemDocId, "Discrepancy", counted, note);
+};
+
+window.downloadCsvFile = (kind) => {
+  const content = kind === "movements" ? exportMovementsCsv(liveMovements) : exportInventoryCsv(liveItems);
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = kind === "movements" ? "stockchest_movements.csv" : "stockchest_inventory.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`Downloaded ${a.download}.`);
+};
+
+window.copyInventoryCsv = async () => {
+  try {
+    await navigator.clipboard.writeText(exportInventoryCsv(liveItems));
+    showToast("Inventory CSV copied to clipboard.");
+  } catch {
+    showToast("Clipboard copy blocked by browser.");
+  }
+};
+
+window.toggleCsvPreview = () => {
+  csvPreviewOpen = !csvPreviewOpen;
+  renderCurrentTab();
+};
+
+window.openExecSummary = () => {
+  execSummaryText = buildExecutiveSummaryReport({
+    items: liveItems,
+    orders: liveOrders,
+    movements: liveMovements,
+    warehouses: liveHubs,
+    batches: liveBatches,
+    vehicles: liveVehicles,
+    isDemo: isDemoSession(),
+    orgName: getWorkspaceTitle(),
+  });
+  document.getElementById("exec-report-body").textContent = execSummaryText;
+  window.openModal("exec-report-modal");
+};
+
+window.copyExecSummary = async () => {
+  try {
+    await navigator.clipboard.writeText(execSummaryText);
+    showToast("Executive Summary copied.");
+  } catch {
+    showToast("Clipboard copy failed.");
+  }
+};
+
+window.downloadExecSummary = () => {
+  const blob = new Blob([execSummaryText], { type: "text/plain;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "stockchest_executive_summary.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+window.exportBackupJsonFile = () => {
+  const payload = buildBackupPayload({
+    items: liveItems,
+    movements: liveMovements,
+    orders: liveOrders,
+    warehouses: liveHubs,
+    batches: liveBatches,
+    vehicles: liveVehicles,
+    backupSuppliers: liveBackups,
+    isDemo: isDemoSession(),
+  });
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `stockchest_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast("Exported StockChest JSON backup.");
+};
+
+window.handleBackupFileRestore = async (input) => {
+  if (!requirePerm("canRestoreBackup", "restoring JSON backups")) {
+    input.value = "";
+    return;
+  }
+  const file = input.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  input.value = "";
+  const validated = validateBackupJson(text);
+  if (!validated.ok) {
+    showToast(validated.error);
+    return;
+  }
+  const b = validated.backup;
+
+  if (isDemoSession()) {
+    liveItems = b.items;
+    liveHubs = b.warehouses;
+    liveOrders = b.orders;
+    liveMovements = sortMovementsDesc(b.movements);
+    liveBatches = b.batches;
+    liveVehicles = b.vehicles;
+    liveBackups = b.backupSuppliers;
+    aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), true);
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Restored backup (${b.items.length} SKUs) into Demo.`);
+    return;
+  }
+
+  try {
+    // Delete existing workspace subcollections sequentially & re-write validated documents matching firestore.rules
+    const cols = ["items", "warehouses", "orders", "movements", "batches", "vehicles", "backupSuppliers"];
+    for (const c of cols) {
+      const snap = await getDocs(collection(db, "users", activeWorkspaceUid, c));
+      for (let i = 0; i < snap.docs.length; i += 350) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 350).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+
+    const writeGroup = async (colName, rows, mapper) => {
+      for (let i = 0; i < rows.length; i += 350) {
+        const batch = writeBatch(db);
+        rows.slice(i, i + 350).forEach((row) => {
+          const ref = doc(collection(db, "users", activeWorkspaceUid, colName));
+          batch.set(ref, mapper(row));
+        });
+        await batch.commit();
+      }
+    };
+
+    const ts = serverTimestamp();
+    await writeGroup("warehouses", b.warehouses, (w) => ({
+      name: String(w.name || "Hub").slice(0, 100),
+      code: String(w.code || "").slice(0, 24),
+      binsCsv: String(w.binsCsv || "A1").slice(0, 400),
+      primaryLocation: Boolean(w.primaryLocation),
+      createdAt: ts,
+    }));
+    await writeGroup("items", b.items, (i) => ({
+      sku: String(i.sku || "SKU").slice(0, 64),
+      name: String(i.name || "Item").slice(0, 140),
+      category: String(i.category || "General").slice(0, 64),
+      supplier: String(i.supplier || "Supplier").slice(0, 100),
+      quantity: Math.max(0, Math.trunc(Number(i.quantity || 0))),
+      reorderPoint: Math.max(1, Math.trunc(Number(i.reorderPoint || 10))),
+      reorderQuantity: Math.max(1, Math.trunc(Number(i.reorderQuantity || 25))),
+      dailyUsageRate: Math.max(0.1, Number(i.dailyUsageRate || 1)),
+      leadTimeDays: Math.max(1, Math.trunc(Number(i.leadTimeDays || 3))),
+      unitCost: Math.max(0, Number(i.unitCost || 0)),
+      sellingPrice: Math.max(0, Number(i.sellingPrice || 0)),
+      reserveQuantity: Math.max(0, Math.trunc(Number(i.reserveQuantity || 0))),
+      batchCode: String(i.batchCode || "").slice(0, 64),
+      expiryDateMillis: i.expiryDateMillis ?? null,
+      binLocation: String(i.binLocation || "").slice(0, 64),
+      warehouseQuantities: i.warehouseQuantities || {},
+      warehouseBins: i.warehouseBins || {},
+      autoReorderEnabled: i.autoReorderEnabled !== false,
+      hsnCode: String(i.hsnCode || "").slice(0, 24),
+      gstRatePercent: [0, 5, 12, 18, 28].includes(Number(i.gstRatePercent)) ? Number(i.gstRatePercent) : 18,
+      createdAt: ts,
+      updatedAt: ts,
+    }));
+    await writeGroup("orders", b.orders, (o) => ({
+      itemDocId: String(o.itemDocId || "restored").slice(0, 128),
+      itemName: String(o.itemName || "Item").slice(0, 140),
+      sku: String(o.sku || "SKU").slice(0, 64),
+      supplier: String(o.supplier || "Supplier").slice(0, 100),
+      orderQuantity: Math.max(1, Math.trunc(Number(o.orderQuantity || 1))),
+      estimatedCost: Math.max(0, Number(o.estimatedCost || 0)),
+      status: ["PENDING", "APPROVED", "SENT", "RECEIVED", "CANCELLED"].includes(o.status) ? o.status : "PENDING",
+      autoGenerated: Boolean(o.autoGenerated),
+      rationale: String(o.rationale || "").slice(0, 500),
+      createdAt: ts,
+      updatedAt: ts,
+    }));
+    await writeGroup("movements", b.movements, (m) => ({
+      itemDocId: String(m.itemDocId || "restored").slice(0, 128),
+      itemName: String(m.itemName || "Item").slice(0, 140),
+      sku: String(m.sku || "SKU").slice(0, 64),
+      type: String(m.type || "Adjustment").slice(0, 32),
+      delta: Math.trunc(Number(m.delta || 0)),
+      resultingQuantity: Math.max(0, Math.trunc(Number(m.resultingQuantity || 0))),
+      reason: String(m.reason || "").slice(0, 240),
+      actor: String(m.actor || getActorName()).slice(0, 100),
+      warehouseName: String(m.warehouseName || "").slice(0, 100),
+      createdAt: ts,
+    }));
+    await writeGroup("batches", b.batches, (x) => ({
+      itemDocId: String(x.itemDocId || "restored").slice(0, 128),
+      sku: String(x.sku || "SKU").slice(0, 64),
+      itemName: String(x.itemName || "Item").slice(0, 140),
+      code: String(x.code || "LOT").slice(0, 64),
+      quantity: Math.max(0, Math.trunc(Number(x.quantity || 0))),
+      expiryDateMillis: x.expiryDateMillis ?? null,
+      createdAt: ts,
+    }));
+    await writeGroup("vehicles", b.vehicles, (v) => ({
+      plate: String(v.plate || "MH00XX0000").slice(0, 40),
+      vehicleType: String(v.vehicleType || "Truck").slice(0, 64),
+      supplier: String(v.supplier || "Supplier").slice(0, 100),
+      dayOffset: Math.max(0, Math.min(30, Math.trunc(Number(v.dayOffset || 0)))),
+      hour: Math.max(0, Math.min(23, Math.trunc(Number(v.hour ?? 9)))),
+      minute: Math.max(0, Math.min(59, Math.trunc(Number(v.minute ?? 0)))),
+      dock: String(v.dock || "D1").slice(0, 24),
+      cargoSummary: String(v.cargoSummary || "").slice(0, 300),
+      cargoPairs: String(v.cargoPairs || "").slice(0, 300),
+      createdAt: ts,
+    }));
+    await writeGroup("backupSuppliers", b.backupSuppliers, (s) => ({
+      mainSupplier: String(s.mainSupplier || "Supplier").slice(0, 100),
+      backupName: String(s.backupName || "Backup").slice(0, 100),
+      leadTimeDays: Math.max(1, Math.trunc(Number(s.leadTimeDays || 2))),
+      priceDeltaLabel: String(s.priceDeltaLabel || "+0%").slice(0, 32),
+      createdAt: ts,
+    }));
+
+    showToast(`Restored ${b.items.length} SKUs and ${b.warehouses.length} hubs to Cloud Firestore.`);
+  } catch (e) {
+    showToast(`Restore failed: ${e?.message || e}`);
+  }
+};
+
+// =====================================================================
+// AI FORECASTING, BYOK GEMINI REST CLIENT & SAFETY CONTROLS
+// =====================================================================
+
+window.setAiMode = (mode) => {
+  aiMode = mode;
+  localStorage.setItem(AI_MODE_KEY, mode);
+  renderCurrentTab();
+};
+
+window.openGeminiKeyModal = () => {
+  const existing = getSessionGeminiKey();
+  document.getElementById("gemini-existing-status").textContent = existing
+    ? `Active session key: ${maskKey(existing)}`
+    : "No active session key set.";
+  document.getElementById("gemini-key-input").value = "";
+  document.getElementById("gemini-verify-msg").textContent = "";
+  window.openModal("gemini-key-modal");
+};
+
+window.clearSessionGeminiKey = () => {
+  try { sessionStorage.removeItem(GEMINI_SESSION_KEY); } catch {}
+  document.getElementById("gemini-existing-status").textContent = "No active session key set.";
+  document.getElementById("gemini-verify-msg").textContent = "Removed session key.";
+  renderCurrentTab();
+  showToast("Removed session Gemini API key.");
+};
+
+window.saveSessionGeminiKey = async (verifyFirst) => {
+  const key = (document.getElementById("gemini-key-input")?.value || "").trim();
+  const msgEl = document.getElementById("gemini-verify-msg");
+  if (key.length < 10) {
+    msgEl.textContent = "Enter a valid Gemini API key.";
+    return;
+  }
+  if (verifyFirst) {
+    msgEl.textContent = "Checking key against Google Gemini API...";
+    try {
+      const res = await fetch(GEMINI_API_BASE, { headers: { "x-goog-api-key": key } });
+      if (!res.ok) {
+        msgEl.textContent = `Key check returned HTTP ${res.status}. Verify key or use Save Without Test.`;
+        return;
+      }
+      msgEl.textContent = "Key verified & saved for this browser tab.";
+    } catch (e) {
+      msgEl.textContent = `Network check failed (${e?.message || "offline"}). Use Save Without Test if offline.`;
+      return;
+    }
+  }
+  try { sessionStorage.setItem(GEMINI_SESSION_KEY, key); } catch {}
+  window.closeModal("gemini-key-modal");
+  renderCurrentTab();
+  showToast("Saved Gemini API key in browser sessionStorage.");
+};
+
+window.runAiForecast = async () => {
+  if (isDemoSession() || aiMode === "builtin_math" || !getSessionGeminiKey()) {
+    aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), isDemoSession());
+    renderCurrentTab();
+    showToast(isDemoSession() ? "Simulated Demo AI + Math refreshed." : "Built-in Math forecast updated (0 tokens).");
+    return;
+  }
+
+  aiLoading = true;
+  renderCurrentTab();
+  const key = getSessionGeminiKey();
+  const snapshot = liveItems
+    .map(
+      (i) =>
+        `${i.sku}|${i.name}|qty=${i.quantity}|min=${i.reorderPoint}|rate=${i.dailyUsageRate}/d|lead=${i.leadTimeDays}d|cost=₹${i.unitCost}|gst=${i.gstRatePercent}%`
+    )
+    .join("\n");
+  try {
+    const res = await fetch(`${GEMINI_API_BASE}/${GEMINI_WEB_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: `Respond as JSON only {"headline":"...","projected7DaySeries":[7 ints],"forecasts":[{"sku":"...","predicted7DayDemand":int,"predicted30DayDemand":int,"daysUntilStockout":int,"recommendedReorderPoint":int,"recommendedOrderQty":int,"risk":"CRITICAL|WARNING|HEALTHY","confidencePercent":int,"rationale":"..."}]}.\nSKUs:\n${snapshot}`,
+              },
+            ],
+          },
+        ],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        safetySettings: [
+          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+        ],
+      }),
+    });
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(rawText);
+    const base = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), false);
+    const bySku = new Map((parsed.forecasts || []).map((f) => [String(f.sku || "").toUpperCase(), f]));
+    aiForecastSummary = {
+      ...base,
+      headline: String(parsed.headline || base.headline),
+      projected7DaySeries: Array.isArray(parsed.projected7DaySeries) && parsed.projected7DaySeries.length === 7
+        ? parsed.projected7DaySeries.map((n) => Math.max(0, Math.trunc(Number(n || 0))))
+        : base.projected7DaySeries,
+      forecasts: base.forecasts.map((f) => {
+        const g = bySku.get(String(f.sku || "").toUpperCase());
+        return g ? { ...f, ...g, itemId: f.itemId, itemName: f.itemName, currentQuantity: f.currentQuantity } : f;
+      }),
+      isOfflineDeterministic: false,
+    };
+    showToast("Live Gemini forecast updated.");
+  } catch (e) {
+    aiForecastSummary = computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), false);
+    showToast(`Gemini fallback to Built-in Math (${e?.message || "check key"}).`);
+  } finally {
+    aiLoading = false;
+    renderCurrentTab();
+  }
+};
+
+window.askAiQuestion = async (presetPrompt = null) => {
+  const q = presetPrompt !== null ? presetPrompt : (document.getElementById("ai-q-input")?.value || aiQuestionDraft);
+  const check = validateAiPrompt(q);
+  if (!check.ok) {
+    showToast(check.error);
+    return;
+  }
+  aiQuestionDraft = "";
+  const id = `msg_${Date.now()}`;
+  const key = getSessionGeminiKey();
+
+  if (isDemoSession() || aiMode === "builtin_math" || !key) {
+    const answer = buildSimulatedDemoAiAnswer(check.prompt, {
+      items: liveItems,
+      orders: liveOrders,
+      movements: liveMovements,
+      warehouses: liveHubs,
+      vehicles: liveVehicles,
+    });
+    const label = isDemoSession() ? answer : answer.replaceAll("[Simulated Demo AI]", "[Built-in Math Analytics]");
+    aiMessages = [{ id, q: check.prompt, a: label }, ...aiMessages];
+    renderCurrentTab();
+    return;
+  }
+
+  aiMessages = [{ id, q: check.prompt, a: "Querying Gemini using your session key..." }, ...aiMessages];
+  renderCurrentTab();
+  const context = liveItems
+    .slice(0, 30)
+    .map((i) => `- ${i.sku} (${i.name}): qty=${i.quantity}, rsv=${i.reserveQuantity}, min=${i.reorderPoint}, rate=${i.dailyUsageRate}/d, GST=${i.gstRatePercent}%`)
+    .join("\n");
+  try {
+    const res = await fetch(`${GEMINI_API_BASE}/${GEMINI_WEB_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: `You are StockChest AI (India INR & GST operations). Answer concisely from these real records:\n${context}\nOpen POs: ${liveOrders.length}\nScheduled Vehicles: ${liveVehicles.length}\nQuestion: ${check.prompt}`,
+              },
+            ],
+          },
+        ],
+        safetySettings: [
+          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+        ],
+      }),
+    });
+    const data = await res.json();
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || `HTTP ${res.status}: empty Gemini response.`;
+    aiMessages = aiMessages.map((m) => (m.id === id ? { ...m, a: reply } : m));
+  } catch (e) {
+    aiMessages = aiMessages.map((m) => (m.id === id ? { ...m, a: `Request failed: ${e?.message || e}` } : m));
+  }
+  renderCurrentTab();
+};
+
+window.flagAiMessage = (id) => {
+  aiMessages = aiMessages.filter((m) => m.id !== id);
+  renderCurrentTab();
+  showToast("AI response removed.");
+};
+
+window.askAiGapAssist = () => {
+  window.switchTab("ai");
+  window.askAiQuestion("Which SKUs have 14-day stockout gaps and how should I close them?");
+};
+
+window.applyAiRecommendation = async (itemDocId, recPoint, recOrderQty) => {
+  if (!requirePerm("canManageCatalog", "applying AI reorder tuning")) return;
+  const item = liveItems.find((i) => i.docId === itemDocId);
+  if (!item) return;
+  const rp = Math.max(1, Math.trunc(recPoint));
+  const rq = Math.max(1, Math.trunc(recOrderQty));
+  const est = rq * Number(item.unitCost || 0);
+
+  if (isDemoSession()) {
+    liveItems = liveItems.map((i) =>
+      i.docId === itemDocId ? { ...i, reorderPoint: rp, reorderQuantity: rq, updatedAtMillis: Date.now() } : i
+    );
+    liveOrders = [
+      {
+        docId: `po_ai_${Date.now()}`,
+        itemDocId: item.docId,
+        itemName: item.name,
+        sku: item.sku,
+        supplier: item.supplier,
+        orderQuantity: rq,
+        estimatedCost: est,
+        status: "PENDING",
+        autoGenerated: true,
+        rationale: `AI tuning applied: reorder @ ${rp}, ROQ ${rq}u.`,
+        createdAtMillis: Date.now(),
+      },
+      ...liveOrders,
+    ];
+    persistDemo();
+    renderCurrentTab();
+    showToast(`Applied AI tuning on ${item.sku} & queued PO.`);
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(liveDocTarget("items", item.docId), {
+      reorderPoint: rp,
+      reorderQuantity: rq,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(collection(db, "users", activeWorkspaceUid, "orders")), {
+      itemDocId: item.docId,
+      itemName: item.name,
+      sku: item.sku,
+      supplier: item.supplier,
+      orderQuantity: rq,
+      estimatedCost: est,
+      status: "PENDING",
+      autoGenerated: true,
+      rationale: `AI tuning applied: reorder @ ${rp}, ROQ ${rq}u.`,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    showToast(`Applied AI tuning on ${item.sku} & queued PO.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+// =====================================================================
+// BARCODE SCANNER, MOVEMENTS, TEAM RBAC, SETTINGS & DELETE ACCOUNT
+// =====================================================================
+
+window.openMovementsModal = () => {
+  const body = document.getElementById("movements-modal-body");
+  if (!liveMovements.length) {
+    body.innerHTML = `<div class="panel small muted">No stock movements recorded yet.</div>`;
+  } else {
+    body.innerHTML = liveMovements
+      .slice(0, 80)
+      .map((m) => {
+        const sign = m.delta >= 0 ? `+${m.delta}` : `${m.delta}`;
+        const cls = m.delta >= 0 ? "status-ok" : "status-crit";
+        return `
+          <div class="row-card">
+            <div class="row-top">
+              <div>
+                <div><span class="status-pill status-info">${escapeHtml(m.type)}</span> <strong>${escapeHtml(m.sku)}</strong> &middot; ${escapeHtml(m.itemName)}</div>
+                <div class="small muted">${escapeHtml(m.reason)}${m.warehouseName ? ` &middot; ${escapeHtml(m.warehouseName)}` : ""} &middot; by ${escapeHtml(m.actor)} &middot; ${escapeHtml(formatDateTime(m.timestampMillis))}</div>
+              </div>
+              <div style="text-align:right;">
+                <span class="status-pill ${cls}">${escapeHtml(sign)}</span>
+                <div class="small muted">Bal: ${m.resultingQuantity}</div>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+  window.openModal("movements-modal");
+};
+
+window.openScannerModal = (mode = "lookup") => {
+  scannerTargetMode = mode;
+  document.getElementById("scanner-code-input").value = "";
+  const chips = (liveItems.length ? liveItems.slice(0, 6).map((i) => ({ sku: i.sku, label: i.name })) : QUICK_SAMPLE_BARCODES)
+    .map((c) => `<button type="button" class="chip" onclick="document.getElementById('scanner-code-input').value=${jsAttr(c.sku)};window.submitScannedCode()">${escapeHtml(c.sku)}</button>`)
+    .join("");
+  document.getElementById("scanner-quick-chips").innerHTML = chips;
+  window.openModal("scanner-modal");
+};
+
+window.closeScannerModal = () => {
+  if (scannerTimer) { clearInterval(scannerTimer); scannerTimer = null; }
+  if (scannerStream) {
+    scannerStream.getTracks().forEach((t) => t.stop());
+    scannerStream = null;
+  }
+  document.getElementById("scanner-video-wrap")?.classList.add("hidden");
+  window.closeModal("scanner-modal");
+};
+
+window.startBrowserBarcodeCamera = async () => {
+  const status = document.getElementById("scanner-status");
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent = "Camera unavailable in this browser context. Enter or pick a SKU below.";
+    return;
+  }
+  try {
+    scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const video = document.getElementById("scanner-video");
+    video.srcObject = scannerStream;
+    document.getElementById("scanner-video-wrap").classList.remove("hidden");
+    if ("BarcodeDetector" in window) {
+      const detector = new window.BarcodeDetector({ formats: ["qr_code", "ean_13", "ean_8", "code_128", "upc_a"] });
+      status.textContent = "Scanning live camera feed...";
+      scannerTimer = setInterval(async () => {
+        try {
+          const hits = await detector.detect(video);
+          if (hits.length && hits[0].rawValue) {
+            document.getElementById("scanner-code-input").value = hits[0].rawValue;
+            window.submitScannedCode();
+          }
+        } catch {}
+      }, 450);
+    } else {
+      status.textContent = "Camera preview open. This browser lacks BarcodeDetector — type the code manually below.";
+    }
+  } catch (e) {
+    status.textContent = `Camera permission denied or unavailable (${e?.message || e}).`;
+  }
+};
+
+window.submitScannedCode = () => {
+  const code = (document.getElementById("scanner-code-input")?.value || "").trim().toUpperCase();
+  if (!code) {
+    showToast("Enter or scan a SKU / barcode.");
+    return;
+  }
+  window.closeScannerModal();
+  if (scannerTargetMode === "fill_sku") {
+    document.getElementById("sku-code").value = code;
+    return;
+  }
+  const found = liveItems.find((i) => i.sku.toUpperCase() === code);
+  if (found) {
+    window.switchTab("stock");
+    window.openAdjustModal(found.docId);
+  } else if (getEffectivePerms().canManageCatalog) {
+    window.switchTab("stock");
+    window.openAddSkuModal(code);
+  } else {
+    showToast(`Barcode '${code}' not found. Ask a Manager or Owner to register new SKUs.`);
+  }
+};
+
+window.openTeamModal = () => {
+  renderTeamModal();
+  window.openModal("team-modal");
+};
+
+function renderTeamModal() {
+  const body = document.getElementById("team-modal-body");
+  if (!body) return;
+  const demo = isDemoSession();
+  const eff = getEffectiveRole();
+  const effMeta = rolePermissions(eff);
+  const canOwner = demo ? true : actualRole === "OWNER";
+  const canViewRoster = demo ? (eff !== "EMPLOYEE") : (actualRole === "OWNER" || actualRole === "MANAGER");
+  const curOrg = demo ? demoOrgName : (workspaceProfile.organizationName || getWorkspaceTitle());
+
+  const parts = [];
+  if (demo) {
+    parts.push(`<div class="role-notice">DEMO SIMULATION: Switch Owner/Manager/Employee or manage sample teammates offline without touching Firebase.</div>`);
+    parts.push(`
+      <div class="row-card">
+        <div class="small" style="font-weight:700;">Demo Role Switcher</div>
+        <div class="row-actions">${["OWNER", "MANAGER", "EMPLOYEE"].map((r) => `<button type="button" class="chip ${demoRole === r ? "active" : ""}" onclick="window.setDemoRole('${r}');window.openTeamModal()">${rolePermissions(r).label}</button>`).join("")}</div>
+      </div>`);
+  }
+
+  parts.push(`
+    <div class="row-card">
+      <div class="small" style="font-weight:700;color:var(--mint);">Active Mode: ${escapeHtml(effMeta.label)}</div>
+      <div class="small muted">${escapeHtml(effMeta.subtitle)}</div>
+    </div>`);
+
+  if (!demo && currentUser) {
+    const activeShared = sharedWorkspaces.filter((w) => w.status === "ACTIVE" && w.ownerUid !== currentUser.uid);
+    parts.push(`
+      <div class="row-card">
+        <div class="small" style="font-weight:700;">Switch Workspace</div>
+        <button type="button" class="btn ${activeWorkspaceUid === currentUser.uid ? "btn-primary" : "btn-secondary"} btn-sm" onclick="window.switchWorkspace(${jsAttr(currentUser.uid)})">
+          My Organization (Owner)
+        </button>
+        ${activeShared.map((w) => `<button type="button" class="btn ${activeWorkspaceUid === w.ownerUid ? "btn-primary" : "btn-secondary"} btn-sm" onclick="window.switchWorkspace(${jsAttr(w.ownerUid)})">${escapeHtml(w.organizationName || w.ownerName || "Partner")} (${escapeHtml(w.role)})</button>`).join("") || `<div class="small muted">No external organizations shared with your Google email yet.</div>`}
+      </div>`);
+
+    if (actualRole === "OWNER") {
+      parts.push(`
+        <div class="row-card">
+          <div class="small" style="font-weight:700;">Owner UI Mode Preview</div>
+          <div class="row-actions">${["OWNER", "MANAGER", "EMPLOYEE"].map((r) => `<button type="button" class="chip ${(previewRole || "OWNER") === r ? "active" : ""}" onclick="window.setOwnerPreviewRole(${jsAttr(r)});window.openTeamModal()">${rolePermissions(r).label}</button>`).join("")}</div>
+        </div>`);
+    }
+  }
+
+  if (canOwner && (!demo || demoRole === "OWNER")) {
+    parts.push(`
+      <div class="row-card">
+        <label class="field-label" for="team-org-in">Organization Name</label>
+        <div style="display:flex;gap:8px;">
+          <input id="team-org-in" value="${escapeHtml(curOrg)}" />
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.saveOrgName()">Save</button>
+        </div>
+      </div>
+      <div class="row-card">
+        <div class="small" style="font-weight:700;">Grant Teammate Access (Normalized Google Email)</div>
+        <div class="form-grid">
+          <input id="team-inv-email" type="email" placeholder="teammate@company.com" />
+          <input id="team-inv-name" placeholder="Display Name (opt.)" />
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="team-inv-role" style="width:auto;">
+            <option value="MANAGER">Manager</option>
+            <option value="EMPLOYEE">Employee</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.grantTeamMember()">Grant Access</button>
+        </div>
+      </div>`);
+  }
+
+  if (canViewRoster) {
+    parts.push(`
+      <div class="row-card">
+        <div class="small" style="font-weight:700;">Team Roster (${teamMembers.length})</div>
+        ${teamMembers.length
+          ? teamMembers
+              .map((m) => {
+                const isAct = m.status === "ACTIVE";
+                const alt = m.role === "MANAGER" ? "EMPLOYEE" : "MANAGER";
+                return `
+                  <div class="row-card" style="background:var(--bg);">
+                    <div class="row-top">
+                      <div>
+                        <strong>${escapeHtml(m.displayName || m.email)}</strong>
+                        <div class="small muted">${escapeHtml(m.email)}</div>
+                      </div>
+                      <span class="status-pill ${isAct ? "status-ok" : "status-crit"}">${isAct ? escapeHtml(m.role) : "REVOKED"}</span>
+                    </div>
+                    ${canOwner && (!demo || demoRole === "OWNER")
+                      ? `<div class="row-actions">
+                          <button type="button" class="btn btn-secondary btn-xs" onclick="window.changeMemberRole(${jsAttr(m.email)},${jsAttr(m.displayName)},${jsAttr(alt)})">${isAct ? `Make ${rolePermissions(alt).label}` : `Reactivate (${rolePermissions(m.role).label})`}</button>
+                          ${isAct
+                            ? `<button type="button" class="btn btn-danger btn-xs" onclick="window.revokeTeamMember(${jsAttr(m.email)})">Revoke</button>`
+                            : `<button type="button" class="btn btn-danger btn-xs" onclick="window.removeTeamMember(${jsAttr(m.email)})">Remove</button>`}
+                        </div>`
+                      : ""}
+                  </div>`;
+              })
+              .join("")
+          : `<div class="small muted">No Managers or Employees added yet.</div>`}
+      </div>`);
+  }
+
+  body.innerHTML = parts.join("");
+}
+
+window.saveOrgName = async () => {
+  const clean = (document.getElementById("team-org-in")?.value || "").trim().slice(0, 120);
+  if (!clean) return;
+  if (isDemoSession()) {
+    demoOrgName = clean;
+    persistDemo();
+    updateChrome();
+    renderTeamModal();
+    showToast(`Organization renamed to ${clean} (Demo).`);
+    return;
+  }
+  if (!currentUser || actualRole !== "OWNER") return;
+  try {
+    const batch = writeBatch(db);
+    batch.set(
+      doc(db, "users", activeWorkspaceUid),
+      {
+        uid: currentUser.uid,
+        displayName: (currentUser.displayName || "").slice(0, 120),
+        email: (currentUser.email || "").slice(0, 160),
+        organizationName: clean,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    teamMembers.forEach((m) => {
+      batch.update(doc(db, "users", activeWorkspaceUid, "members", m.email), { organizationName: clean, updatedAt: serverTimestamp() });
+      batch.update(doc(db, "directory", m.email, "workspaces", activeWorkspaceUid), { organizationName: clean, updatedAt: serverTimestamp() });
+    });
+    await batch.commit();
+    showToast(`Organization saved: ${clean}`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.grantTeamMember = async () => {
+  const emailLower = normalizeEmail(document.getElementById("team-inv-email")?.value);
+  const nameRaw = (document.getElementById("team-inv-name")?.value || "").trim();
+  const role = normalizeRole(document.getElementById("team-inv-role")?.value);
+  if (!emailLower.includes("@") || !emailLower.includes(".")) {
+    showToast("Enter a valid Google email.");
+    return;
+  }
+  await window.changeMemberRole(emailLower, nameRaw || emailLower.split("@")[0], role);
+};
+
+window.changeMemberRole = async (emailLowerRaw, displayName, targetRole) => {
+  const emailLower = normalizeEmail(emailLowerRaw);
+  const role = targetRole === "MANAGER" ? "MANAGER" : "EMPLOYEE";
+  const org = isDemoSession() ? demoOrgName : (workspaceProfile.organizationName || getWorkspaceTitle());
+  if (isDemoSession()) {
+    const existing = teamMembers.find((m) => m.email === emailLower);
+    const updated = {
+      email: emailLower,
+      displayName: displayName || existing?.displayName || emailLower,
+      role,
+      status: "ACTIVE",
+      ownerUid: "demo-local-workspace",
+      ownerName: DEMO_USER_NAME,
+      organizationName: org,
+      updatedAtMillis: Date.now(),
+    };
+    teamMembers = existing ? teamMembers.map((m) => (m.email === emailLower ? updated : m)) : [...teamMembers, updated];
+    persistDemo();
+    renderTeamModal();
+    showToast(`Granted ${role} to ${emailLower} (Demo).`);
+    return;
+  }
+  if (!currentUser || actualRole !== "OWNER") return;
+  if (emailLower === normalizeEmail(currentUser.email)) {
+    showToast("You are already the workspace Owner.");
+    return;
+  }
+  try {
+    const existing = teamMembers.find((m) => m.email === emailLower);
+    const createdAtVal = existing?.createdAt || serverTimestamp();
+    const ownerName = (currentUser.displayName || currentUser.email || "").slice(0, 120);
+    const cleanOrg = String(org || "").slice(0, 120);
+    const cleanName = String(displayName || emailLower.split("@")[0] || emailLower).slice(0, 120);
+    const batch = writeBatch(db);
+    batch.set(doc(db, "users", activeWorkspaceUid, "members", emailLower), {
+      email: emailLower,
+      displayName: cleanName,
+      role,
+      status: "ACTIVE",
+      ownerUid: activeWorkspaceUid,
+      ownerName,
+      organizationName: cleanOrg,
+      grantedByUid: activeWorkspaceUid,
+      createdAt: createdAtVal,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, "directory", emailLower, "workspaces", activeWorkspaceUid), {
+      ownerUid: activeWorkspaceUid,
+      ownerName,
+      organizationName: cleanOrg,
+      memberEmail: emailLower,
+      role,
+      status: "ACTIVE",
+      createdAt: createdAtVal,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    showToast(`Granted ${role} access to ${emailLower}.`);
+  } catch (e) {
+    showToast(`Failed: ${e?.message || e}`);
+  }
+};
+
+window.revokeTeamMember = async (emailLowerRaw) => {
+  const emailLower = normalizeEmail(emailLowerRaw);
+  if (isDemoSession()) {
+    teamMembers = teamMembers.map((m) => (m.email === emailLower ? { ...m, status: "REVOKED" } : m));
+    persistDemo();
+    renderTeamModal();
+    showToast(`Revoked ${emailLower} (Demo).`);
+    return;
+  }
+  if (!currentUser || actualRole !== "OWNER") return;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, "users", activeWorkspaceUid, "members", emailLower), { status: "REVOKED", updatedAt: serverTimestamp() });
+    batch.update(doc(db, "directory", emailLower, "workspaces", activeWorkspaceUid), { status: "REVOKED", updatedAt: serverTimestamp() });
+    await batch.commit();
+    showToast(`Revoked ${emailLower}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+window.removeTeamMember = async (emailLowerRaw) => {
+  const emailLower = normalizeEmail(emailLowerRaw);
+  if (isDemoSession()) {
+    teamMembers = teamMembers.filter((m) => m.email !== emailLower);
+    persistDemo();
+    renderTeamModal();
+    showToast(`Removed ${emailLower} (Demo).`);
+    return;
+  }
+  if (!currentUser || actualRole !== "OWNER") return;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "users", activeWorkspaceUid, "members", emailLower));
+    batch.delete(doc(db, "directory", emailLower, "workspaces", activeWorkspaceUid));
+    await batch.commit();
+    showToast(`Removed ${emailLower}.`);
+  } catch (e) {
+    showToast(`Error: ${e?.message || e}`);
+  }
+};
+
+// Settings, Terms & Account Deletion Cascade
+window.openTermsModal = () => {
+  document.getElementById("terms-modal-body").innerHTML = TERMS_SECTIONS.map(
+    (s) => `<div class="row-card"><strong>${escapeHtml(s.title)}</strong><div class="small muted">${escapeHtml(s.body)}</div></div>`
+  ).join("");
+  window.openModal("terms-modal");
+};
+
+window.openSettingsModal = () => {
+  const demo = isDemoSession();
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const keyPreview = maskKey(getSessionGeminiKey());
+  const body = document.getElementById("settings-modal-body");
+
+  body.innerHTML = `
+    <div class="row-card">
+      <strong>${escapeHtml(demo ? DEMO_USER_NAME : (currentUser?.displayName || "Guest Visitor"))}</strong>
+      <div class="small muted">${escapeHtml(demo ? DEMO_USER_EMAIL : (currentUser?.email || "Not signed in"))}</div>
+      <div class="small" style="font-weight:700;color:var(--mint);">Workspace: ${escapeHtml(getWorkspaceTitle())} &middot; Role: ${escapeHtml(getEffectivePerms().label)}</div>
+      ${currentUser ? `<div class="small mono muted">UID: ${escapeHtml(currentUser.uid)}</div>` : ""}
+    </div>
+    ${currentUser ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.copyUid()">Copy User ID</button>` : ""}
+    ${demo ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.closeModal('settings-modal');window.handleAuthAction()">Continue with Google (Live Sync)</button>` : ""}
+    ${(currentUser || demo) ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.closeModal('settings-modal');window.openTeamModal()">${demo ? "Demo Roles & Simulated Team" : "Team, Roles & Workspaces"}</button>` : ""}
+    <button type="button" class="btn btn-secondary btn-sm" onclick="window.toggleTheme();window.openSettingsModal()">Theme: ${isDark ? "Slate Dark Mode (Switch to Light)" : "Daylight Light Mode (Switch to Dark)"}</button>
+    ${!demo ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.closeModal('settings-modal');window.openGeminiKeyModal()">${keyPreview ? `Gemini Session Key: ${escapeHtml(keyPreview)}` : "Setup Own Gemini API Key (Optional)"}</button>` : ""}
+    <button type="button" class="btn btn-secondary btn-sm" onclick="window.closeModal('settings-modal');window.openTermsModal()">Terms, Privacy &amp; Open Source</button>
+    <a class="btn btn-secondary btn-sm" href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">Open-Source GitHub Repo &middot; Teertha Koduri</a>
+    ${currentUser ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.openModal('delete-account-modal')">Delete Account &amp; Cloud Data</button>` : ""}
+    ${currentUser ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.handleAuthAction()">Sign Out</button>` : ""}
+    ${demo ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.closeModal('settings-modal');window.exitDemoMode()">Exit Demo Mode</button>` : ""}`;
+  window.openModal("settings-modal");
+};
+
+window.copyUid = async () => {
+  if (!currentUser) return;
+  try {
+    await navigator.clipboard.writeText(currentUser.uid);
+    showToast("User ID copied.");
+  } catch {
+    showToast("Clipboard copy failed.");
+  }
+};
+
+window.confirmDeleteAccountAndData = async () => {
+  if (!currentUser || !db || !auth) return;
+  const btn = document.getElementById("confirm-delete-acct-btn");
+  btn.disabled = true;
+  btn.textContent = "Deleting...";
+  const uid = currentUser.uid;
+  const emailLower = normalizeEmail(currentUser.email);
+
+  try {
+    // 1. Delete subcollections & teammate directory pointers matching InventoryRepository.deleteAllUserCloudData
+    const memSnap = await getDocs(collection(db, "users", uid, "members"));
+    for (const mDoc of memSnap.docs) {
+      await deleteDoc(doc(db, "directory", mDoc.id, "workspaces", uid)).catch(() => {});
+      await deleteDoc(mDoc.ref);
+    }
+
+    const subcols = ["items", "movements", "orders", "warehouses", "batches", "vehicles", "backupSuppliers"];
+    for (const c of subcols) {
+      const snap = await getDocs(collection(db, "users", uid, c));
+      for (let i = 0; i < snap.docs.length; i += 350) {
+        const batch = writeBatch(db);
+        snap.docs.slice(i, i + 350).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+
+    if (emailLower) {
+      const dirSnap = await getDocs(collection(db, "directory", emailLower, "workspaces"));
+      for (const d of dirSnap.docs) await deleteDoc(d.ref);
+    }
+
+    await deleteDoc(doc(db, "users", uid)).catch(() => {});
+    try { sessionStorage.removeItem(GEMINI_SESSION_KEY); } catch {}
+    localStorage.removeItem(`stockchest_workspace_${uid}`);
+
+    try {
+      await deleteUser(currentUser);
+    } catch (authErr) {
+      if (authErr?.code === "auth/requires-recent-login") {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await reauthenticateWithPopup(currentUser, provider);
+        await deleteUser(currentUser);
+      } else {
+        throw authErr;
+      }
+    }
+
+    window.closeModal("delete-account-modal");
+    showToast("Account and all personal Cloud Firestore data permanently deleted.");
+  } catch (e) {
+    showToast(`Deletion error: ${e?.message || e}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Permanently Delete";
+  }
+};
+
+// =====================================================================
+// SVG CHARTS & TAB RENDERING (HOME, HUBS, STOCK, AI, ORDERS & OPS)
+// =====================================================================
+
+function renderSvgHealthDonut(items) {
+  const total = Math.max(1, items.length);
+  const healthy = items.filter((i) => itemHealth(i) === "HEALTHY").length;
+  const low = items.filter((i) => itemHealth(i) === "LOW").length;
+  const crit = items.filter((i) => itemHealth(i) === "CRITICAL").length;
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  const segH = (healthy / total) * circ;
+  const segL = (low / total) * circ;
+  const segC = (crit / total) * circ;
+  return `
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <svg width="96" height="96" viewBox="0 0 96 96" aria-label="Stock health breakdown chart">
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--outline)" stroke-width="10" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#16a34a" stroke-width="10" stroke-dasharray="${segH} ${circ}" transform="rotate(-90 48 48)" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#d97706" stroke-width="10" stroke-dasharray="${segL} ${circ}" stroke-dashoffset="-${segH}" transform="rotate(-90 48 48)" />
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#dc2626" stroke-width="10" stroke-dasharray="${segC} ${circ}" stroke-dashoffset="-${segH + segL}" transform="rotate(-90 48 48)" />
+        <text x="48" y="52" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${items.length}</text>
+      </svg>
+      <div class="small" style="display:grid;gap:4px;">
+        <div><span class="status-pill status-ok">Healthy</span> <strong>${healthy}</strong> SKUs</div>
+        <div><span class="status-pill status-warn">Low</span> <strong>${low}</strong> SKUs</div>
+        <div><span class="status-pill status-crit">Critical</span> <strong>${crit}</strong> SKUs</div>
+      </div>
+    </div>`;
+}
+
+function renderSvg7DayBarChart(series, labelPrefix = "") {
+  const vals = (series && series.length ? series : [0, 0, 0, 0, 0, 0, 0]).slice(0, 7);
+  const maxVal = Math.max(1, ...vals);
+  const w = 320;
+  const h = 110;
+  const bw = 32;
+  const gap = 12;
+  const bars = vals
+    .map((v, idx) => {
+      const bh = Math.max(6, Math.round((v / maxVal) * 74));
+      const x = 14 + idx * (bw + gap);
+      const y = 86 - bh;
+      return `
+        <rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="var(--mint)" opacity="${0.65 + (idx % 3) * 0.12}" />
+        <text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="9" fill="currentColor">${v}</text>
+        <text x="${x + bw / 2}" y="102" text-anchor="middle" font-size="9" fill="var(--muted)">D${idx + 1}</text>`;
+    })
+    .join("");
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:130px;" aria-label="${escapeHtml(labelPrefix)} 7-day chart">${bars}</svg>`;
+}
+
+function renderSvg12MonthSalesChart(items) {
+  const baseRev = Math.max(25000, items.reduce((s, i) => s + Number(i.dailyUsageRate || 1) * Number(i.sellingPrice || 200) * 30, 0));
+  const factors = [0.78, 0.82, 0.91, 0.85, 0.88, 0.84, 0.8, 0.86, 0.95, 1.18, 1.24, 1.05, 1.08, 1.12, 1.16];
+  const labels = ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "Oct", "Nov", "Dec", "+1M", "+2M", "+3M"];
+  const pts = factors.map((f) => Math.round(baseRev * f));
+  const maxV = Math.max(1, ...pts);
+  const w = 520;
+  const h = 135;
+  const stepX = 32;
+  const coords = pts.map((v, idx) => ({
+    x: 22 + idx * stepX,
+    y: 105 - Math.round((v / maxV) * 82),
+    label: labels[idx],
+    forecast: idx >= 12,
+  }));
+  const histPath = coords.slice(0, 12).map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const fcPath = coords.slice(11).map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  return `
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:150px;" aria-label="12-month sales and 3-month forecast">
+      <path d="${histPath}" fill="none" stroke="var(--mint)" stroke-width="3" stroke-linecap="round" />
+      <path d="${fcPath}" fill="none" stroke="var(--amber)" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round" />
+      ${coords.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${p.forecast ? "var(--amber)" : "var(--mint)"}" /><text x="${p.x}" y="125" text-anchor="middle" font-size="9" fill="var(--muted)">${p.label}</text>`).join("")}
+    </svg>`;
+}
+
+function renderCurrentTab() {
+  const stage = document.getElementById("tab-stage");
+  if (!stage) return;
+
+  if (isWelcomeSession()) {
+    stage.innerHTML = `
+      <div class="welcome-gate">
+        <div>
+          <span class="pill">Pre-Login &middot; Ready in Seconds</span>
+          <h3 style="font-size:1.35rem;font-weight:800;margin-bottom:8px;">Welcome to StockChest (India Edition)</h3>
+          <p class="small muted">Explore an active Indian multi-warehouse business in editable Demo Mode before signing in, or connect your Google account to sync with Cloud Firestore.</p>
+          <div class="welcome-gate-bullets">
+            <div>&check; <strong>11 Realistic Indian SKUs</strong> (Rice, Atta, Oil, Thermal Printers, Apparel) with HSN codes &amp; 0–28% GST slabs</div>
+            <div>&check; <strong>4 Connected Hubs</strong> (Mumbai, Hyderabad, Bengaluru, Delhi NCR) with bin tracking &amp; transfers</div>
+            <div>&check; <strong>Owner / Manager / Employee RBAC</strong> testable live in Demo Mode and enforced in Firestore</div>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary" onclick="window.enterDemoMode()">Continue with Demo Mode</button>
+            <button type="button" class="btn btn-secondary" onclick="window.handleAuthAction()">Continue with Google</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.openTermsModal()">Terms &amp; Privacy</button>
+          </div>
+        </div>
+        <div class="welcome-preview-card">
+          <div style="font-weight:800;font-size:0.9rem;">What's Inside Demo Mode?</div>
+          <div class="kpi-grid-2" style="margin-bottom:0;">
+            <div class="kpi"><span>Hubs &amp; Bins</span><strong>4 Hubs</strong><small>MUM, HYD, BLR, DEL</small></div>
+            <div class="kpi ok"><span>Compliance</span><strong>&#8377;50k+</strong><small>GST &amp; e-Way Alerts</small></div>
+          </div>
+          <div class="small muted">Every add, edit, stock count, purchase order, vehicle schedule &amp; JSON backup works identically to the Android app.</div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (activeTab === "home") stage.innerHTML = renderHomeTab();
+  else if (activeTab === "hubs") stage.innerHTML = renderHubsTab();
+  else if (activeTab === "stock") stage.innerHTML = renderStockTab();
+  else if (activeTab === "ai") stage.innerHTML = renderAiTab();
+  else stage.innerHTML = renderOrdersOpsTab();
+}
+
+function renderHomeTab() {
+  const perms = getEffectivePerms();
+  const totalCost = liveItems.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.unitCost || 0), 0);
+  const totalGstCredit = liveItems.reduce((s, i) => s + computeTotalGstCredit(i), 0);
+  const totalUnits = liveItems.reduce((s, i) => s + Number(i.quantity || 0), 0);
+  const lowCount = liveItems.filter((i) => itemHealth(i) !== "HEALTHY").length;
+  const critItems = liveItems.filter((i) => itemHealth(i) === "CRITICAL");
+  const pendingCount = liveOrders.filter((o) => o.status === "PENDING").length;
+  const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status));
+  const dailyUnits = Math.max(1, Math.round(liveItems.reduce((s, i) => s + Number(i.dailyUsageRate || 0), 0)));
+  const dailySeries = [0.85, 0.92, 1.05, 0.98, 1.12, 1.2, 1.0].map((m) => Math.round(dailyUnits * m));
+
+  const todayDocks = ["D1", "D2", "D3", "D4"].map((d) => {
+    const veh = liveVehicles.find((v) => Number(v.dayOffset) === 0 && v.dock === d);
+    return { dock: d, label: veh ? `${String(veh.hour).padStart(2, "0")}:${String(veh.minute).padStart(2, "0")} (${veh.plate})` : "Free", busy: Boolean(veh) };
+  });
+
+  const tickerText = [
+    critItems.length ? `${critItems.length} Critical SKU alert (${critItems[0].sku})` : "All critical thresholds covered",
+    `${openPos.length} open POs (${openPos.filter(requiresEWayBill).length} e-Way Bill)`,
+    `${liveHubs.length} active hubs · GST Credit ${formatInrCompact(totalGstCredit)}`,
+  ].join("  •  ");
+
+  return `
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="row-top">
+        <div>
+          <h3 style="font-size:1.05rem;">${escapeHtml(getWorkspaceTitle())}</h3>
+          <div class="small muted">${liveItems.length} SKUs &middot; ${liveHubs.length} Warehouses &middot; GST Input Credit ${escapeHtml(formatInrCompact(totalGstCredit))}</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.openScannerModal('lookup')">Scan / Find SKU</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('hubs')">Open Hubs</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.autoOrderSweep()">Auto-Order Low</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticker-strip">${escapeHtml(tickerText)}</div>
+
+    <div class="kpi-grid-4">
+      <div class="kpi"><span>Stock Valuation (INR)</span><strong>${escapeHtml(formatInrCompact(totalCost))}</strong><small>GST Credit: ${escapeHtml(formatInrCompact(totalGstCredit))}</small></div>
+      <div class="kpi ${lowCount > 0 ? "crit" : "ok"}"><span>Low / Critical SKUs</span><strong>${lowCount}</strong><small>${critItems.length} critical right now</small></div>
+      <div class="kpi ${pendingCount > 0 ? "warn" : "ok"}"><span>Pending POs</span><strong>${pendingCount}</strong><small>${openPos.length} open in pipeline</small></div>
+      <div class="kpi ok"><span>Units On Hand</span><strong>${totalUnits}</strong><small>+ ${liveItems.reduce((s, i) => s + Number(i.reserveQuantity || 0), 0)} reserve units</small></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-head">
+        <h4>Operations Command Modules</h4>
+        <span class="small muted">Jump directly to workflow</span>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('hubs')">Transfers &amp; Batches</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('orders');window.switchOpsSubTab('inbound')">Fleet &amp; 14d Flow</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('orders');window.switchOpsSubTab('reserve')">Reserve &amp; Backup</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('orders');window.switchOpsSubTab('reports')">Reports &amp; 12m</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('orders');window.switchOpsSubTab('stocktake')">Stocktake &amp; JSON</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Stock Health Breakdown</h4><span class="small muted">${liveItems.length} total SKUs</span></div>
+        ${renderSvgHealthDonut(liveItems)}
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h4>7-Day Demand Trajectory (Units)</h4><span class="small muted">~${dailyUnits}u/day burn</span></div>
+        ${renderSvg7DayBarChart(dailySeries, "Home overview")}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Today's Dock &amp; Hub Status</h4><span class="small muted">${liveHubs.length} hubs</span></div>
+        <div class="filter-row">
+          ${todayDocks.map((d) => `<span class="status-pill ${d.busy ? "status-warn" : "status-ok"}">${d.dock}: ${escapeHtml(d.label)}</span>`).join("")}
+        </div>
+        <div class="row-list">
+          ${liveHubs.slice(0, 4).map((h) => {
+            const units = liveItems.reduce((s, i) => s + Number(i.warehouseQuantities?.[h.name] || 0), 0);
+            return `<div class="row-card" style="padding:8px 10px;"><div class="row-top"><strong>${escapeHtml(h.name)}</strong><span class="small muted">${units} units &middot; Bins: ${escapeHtml(h.binsCsv)}</span></div></div>`;
+          }).join("") || `<div class="small muted">No hubs created yet.</div>`}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h4>Needs Immediate Attention</h4><span class="small muted">Top critical / reserve alerts</span></div>
+        <div class="row-list">
+          ${critItems.slice(0, 4).map((i) => `
+            <div class="row-card" style="padding:8px 10px;">
+              <div class="row-top">
+                <div>
+                  <strong>${escapeHtml(i.sku)}</strong> &middot; ${escapeHtml(i.name)}
+                  <div class="small muted">${i.quantity}u left (${daysOfCover(i)}d cover) &middot; Reserve: ${i.reserveQuantity || 0}u</div>
+                </div>
+                <div class="row-actions">
+                  ${perms.canManageWarehousesAndOps && (i.reserveQuantity || 0) > 0 ? `<button type="button" class="btn btn-warn btn-xs" onclick="window.releaseReserve(${jsAttr(i.docId)})">Release Reserve</button>` : ""}
+                  <button type="button" class="btn btn-primary btn-xs" onclick="window.openAdjustModal(${jsAttr(i.docId)})">Adjust</button>
+                </div>
+              </div>
+            </div>`).join("") || `<div class="small muted">Everything is well above critical levels!</div>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderHubsTab() {
+  const perms = getEffectivePerms();
+  const totalBins = liveHubs.reduce((s, h) => s + parsedBins(h.binsCsv).length, 0);
+  const totalUnits = liveItems.reduce((s, i) => s + Object.values(i.warehouseQuantities || {}).reduce((a, b) => a + Number(b || 0), 0), 0);
+  const openIds = new Set(liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).map((o) => o.itemDocId));
+  const suggestions = liveItems.filter((i) => i.quantity <= i.reorderPoint || daysOfCover(i) <= i.leadTimeDays + 3);
+
+  return `
+    <div class="kpi-grid-4">
+      <div class="kpi"><span>Active Hubs</span><strong>${liveHubs.length}</strong></div>
+      <div class="kpi ok"><span>Rack Bins</span><strong>${totalBins}</strong></div>
+      <div class="kpi"><span>Hub Units</span><strong>${totalUnits}</strong></div>
+      <div class="kpi warn"><span>FIFO Batches</span><strong>${liveBatches.length}</strong></div>
+    </div>
+
+    ${perms.canManageWarehousesAndOps ? `
+      <div class="filter-row">
+        <button type="button" class="btn ${expandedHubSection === "add_hub" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="window.toggleHubPanel('add_hub')">+ Add Hub (Indian Presets)</button>
+        <button type="button" class="btn ${expandedHubSection === "transfer" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="window.toggleHubPanel('transfer')">Inter-Warehouse Transfer</button>
+        <button type="button" class="btn ${expandedHubSection === "batch" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="window.toggleHubPanel('batch')">+ Add FIFO Lot</button>
+      </div>` : ""}
+
+    ${expandedHubSection === "add_hub" && perms.canManageWarehousesAndOps ? `
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-head"><h4>Add Warehouse &amp; Rack Bins</h4></div>
+        <div class="filter-row">
+          ${INDIAN_HUB_PRESETS.map((p) => `<button type="button" class="chip" onclick="window.applyHubPreset('${escapeHtml(p.code)}')">${escapeHtml(p.shortLabel)}</button>`).join("")}
+        </div>
+        <div class="form-grid-3">
+          <div><label class="field-label" for="wh-name-in">Warehouse Name *</label><input id="wh-name-in" placeholder="Mumbai Bhiwandi Hub" /></div>
+          <div><label class="field-label" for="wh-code-in">Short Code</label><input id="wh-code-in" placeholder="MUM-01" /></div>
+          <div><label class="field-label" for="wh-bins-in">Bins (comma-separated)</label><input id="wh-bins-in" value="A1, A2, B1, C1" /></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.createWarehouse()">Create Hub</button>
+      </div>` : ""}
+
+    ${expandedHubSection === "transfer" && perms.canManageWarehousesAndOps ? `
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-head"><h4>Inter-Warehouse Stock Transfer</h4></div>
+        <div class="form-grid-3">
+          <div>
+            <label class="field-label" for="xfer-sku-sel">SKU</label>
+            <select id="xfer-sku-sel">${liveItems.map((i) => `<option value="${escapeHtml(i.docId)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (${i.quantity}u)</option>`).join("")}</select>
+          </div>
+          <div>
+            <label class="field-label" for="xfer-from-sel">From Hub</label>
+            <select id="xfer-from-sel">${liveHubs.map((h) => `<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join("")}</select>
+          </div>
+          <div>
+            <label class="field-label" for="xfer-to-sel">To Hub</label>
+            <select id="xfer-to-sel">${liveHubs.slice().reverse().map((h) => `<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join("")}</select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div><label class="field-label" for="xfer-qty-in">Quantity</label><input id="xfer-qty-in" type="number" min="1" value="5" /></div>
+          <div><label class="field-label" for="xfer-bin-in">Destination Bin</label><input id="xfer-bin-in" value="A1" /></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.executeTransfer()">Transfer Stock</button>
+      </div>` : ""}
+
+    ${expandedHubSection === "batch" && perms.canManageWarehousesAndOps ? `
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-head"><h4>Add Perishable / FIFO Batch Lot</h4></div>
+        <div class="form-grid">
+          <div>
+            <label class="field-label" for="bat-sku-sel">SKU</label>
+            <select id="bat-sku-sel">${liveItems.map((i) => `<option value="${escapeHtml(i.docId)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)}</option>`).join("")}</select>
+          </div>
+          <div><label class="field-label" for="bat-code-in">Batch Code *</label><input id="bat-code-in" placeholder="B26-LOT1" /></div>
+        </div>
+        <div class="form-grid">
+          <div><label class="field-label" for="bat-qty-in">Lot Qty</label><input id="bat-qty-in" type="number" min="1" value="20" /></div>
+          <div><label class="field-label" for="bat-exp-in">Expires in Days (opt.)</label><input id="bat-exp-in" type="number" min="0" placeholder="14" /></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.addFifoBatch()">Save Lot</button>
+      </div>` : ""}
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Warehouses &amp; Rack Zones</h4><span class="small muted">Tap to expand SKUs</span></div>
+        <div class="row-list">
+          ${liveHubs.map((h) => {
+            const hubSkus = liveItems.filter((i) => (i.warehouseQuantities?.[h.name] || 0) > 0 || i.warehouseBins?.[h.name]);
+            const hubUnits = liveItems.reduce((s, i) => s + Number(i.warehouseQuantities?.[h.name] || 0), 0);
+            const isOpen = expandedHubIds.has(h.docId);
+            return `
+              <div class="row-card">
+                <div class="row-top">
+                  <div style="cursor:pointer;flex:1;" onclick="window.toggleHubExpand(${jsAttr(h.docId)})">
+                    <strong>${escapeHtml(h.name)}</strong> ${h.code ? `<span class="status-pill status-info">${escapeHtml(h.code)}</span>` : ""}
+                    <div class="small muted">${hubUnits} units across ${hubSkus.length} SKUs &middot; Bins: ${escapeHtml(h.binsCsv || "None")}</div>
+                  </div>
+                  <div class="row-actions">
+                    ${perms.canManageWarehousesAndOps ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.editHubBinsPrompt(${jsAttr(h.docId)})">Bins</button>` : ""}
+                    <button type="button" class="btn btn-primary btn-xs" onclick="window.filterStockByHub(${jsAttr(h.name)})">Filter Stock</button>
+                  </div>
+                </div>
+                ${isOpen ? `<div class="row-list" style="margin-top:6px;">${hubSkus.map((i) => `<div class="small"><strong>${escapeHtml(i.sku)}</strong> (${escapeHtml(binForWarehouse(i, h.name) || "-")}) : <strong>${i.warehouseQuantities?.[h.name] || 0}</strong> units</div>`).join("") || `<div class="small muted">No SKUs assigned yet.</div>`}</div>` : ""}
+              </div>`;
+          }).join("") || `<div class="small muted">No warehouses added yet.</div>`}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h4>FIFO Batches &amp; Clearance</h4><span class="small muted">${liveBatches.length} active lots</span></div>
+        <div class="row-list">
+          ${liveBatches.map((b) => {
+            const exp = daysUntilExpiry(b.expiryDateMillis);
+            const expBadge = exp === null ? `<span class="status-pill status-info">No exp</span>` : exp <= 0 ? `<span class="status-pill status-crit">Expired</span>` : exp <= 10 ? `<span class="status-pill status-warn">${exp}d left</span>` : `<span class="status-pill status-ok">${exp}d left</span>`;
+            const showClr = perms.canManageCatalog && exp !== null && exp <= 10;
+            return `
+              <div class="row-card">
+                <div class="row-top">
+                  <div>
+                    <strong>${escapeHtml(b.code)}</strong> &middot; ${escapeHtml(b.sku)} (${b.quantity}u)
+                    <div class="small muted">${escapeHtml(b.itemName)}</div>
+                  </div>
+                  <div class="row-actions">
+                    ${expBadge}
+                    ${showClr ? `<button type="button" class="btn btn-warn btn-xs" onclick="window.applyClearance(${jsAttr(b.itemDocId)},20)">-20% Clearance</button>` : ""}
+                  </div>
+                </div>
+              </div>`;
+          }).join("") || `<div class="small muted">No batches recorded.</div>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h4>Lead-Time Reorder Suggestions</h4><span class="small muted">ceil(rate &times; (lead + 7) + min &minus; qty)</span></div>
+      <div class="row-list">
+        ${suggestions.map((i) => {
+          const sug = computeSuggestedReorderQty(i);
+          const hasOpen = openIds.has(i.docId);
+          return `
+            <div class="row-card">
+              <div class="row-top">
+                <div>
+                  <strong>${escapeHtml(i.sku)}</strong> &middot; ${escapeHtml(i.name)}
+                  <div class="small muted">${i.quantity}u on hand (${daysOfCover(i)}d cover, lead ${i.leadTimeDays}d) &middot; Suggested order: <strong>${sug}u</strong> (${escapeHtml(formatInr(sug * i.unitCost))})</div>
+                </div>
+                <div class="row-actions">
+                  ${hasOpen ? `<span class="status-pill status-ok">PO Open</span>` : `<button type="button" class="btn btn-primary btn-xs" onclick="window.createManualPo(${jsAttr(i.docId)},${sug},'Lead-time suggestion')">Draft PO (+${sug})</button>`}
+                </div>
+              </div>
+            </div>`;
+        }).join("") || `<div class="small muted">All SKUs have healthy runway past lead time.</div>`}
+      </div>
+    </div>`;
+}
+
+// Stock Tab Controls
+window.setStockSearch = (val) => {
+  stockSearch = val;
+  const listEl = document.getElementById("stock-list-container");
+  if (listEl) listEl.innerHTML = renderStockListHtml(getEffectivePerms());
+  else renderCurrentTab();
+};
+window.setStockStatusFilter = (f) => { statusFilter = f; renderCurrentTab(); };
+window.setStockCategoryFilter = (c) => { categoryFilter = c; renderCurrentTab(); };
+window.setStockWarehouseFilter = (w) => { selectedWarehouseFilter = w; renderCurrentTab(); };
+window.setStockSort = (s) => {
+  if (sortBy === s) sortAsc = !sortAsc;
+  else { sortBy = s; sortAsc = true; }
+  renderCurrentTab();
+};
+window.toggleQuickEntry = () => { quickEntryOpen = !quickEntryOpen; renderCurrentTab(); };
+window.runQuickEntry = async () => {
+  const id = document.getElementById("qe-sku-sel")?.value;
+  const type = document.getElementById("qe-type-sel")?.value || "Sale";
+  const qty = Math.max(1, Math.trunc(Number(document.getElementById("qe-qty-in")?.value || 1)));
+  if (!id) return;
+  await executeTransaction(id, type, qty, `Quick entry ${type}`);
+};
+
+function renderStockListHtml(perms) {
+  const q = stockSearch.trim().toLowerCase();
+  const filtered = liveItems.filter((i) => {
+    const matchText =
+      !q ||
+      i.sku.toLowerCase().includes(q) ||
+      i.name.toLowerCase().includes(q) ||
+      i.supplier.toLowerCase().includes(q) ||
+      i.category.toLowerCase().includes(q) ||
+      (i.hsnCode || "").toLowerCase().includes(q) ||
+      (i.binLocation || "").toLowerCase().includes(q) ||
+      Object.values(i.warehouseBins || {}).some((b) => String(b).toLowerCase().includes(q));
+    if (!matchText) return false;
+    if (selectedWarehouseFilter !== "All" && i.warehouseQuantities?.[selectedWarehouseFilter] == null) return false;
+    if (categoryFilter !== "All" && i.category !== categoryFilter) return false;
+    if (statusFilter === "Low / Out") return itemHealth(i) !== "HEALTHY";
+    if (statusFilter === "Critical") return itemHealth(i) === "CRITICAL";
+    if (statusFilter === "Expiring <=14d") {
+      const e = daysUntilExpiry(i.expiryDateMillis);
+      return e !== null && e <= 14;
+    }
+    if (statusFilter === "Auto-Reorder") return i.autoReorderEnabled;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === "priority") {
+      const rank = { CRITICAL: 0, LOW: 1, HEALTHY: 2 };
+      cmp = rank[itemHealth(a)] - rank[itemHealth(b)] || daysOfCover(a) - daysOfCover(b);
+    } else if (sortBy === "cover") cmp = daysOfCover(a) - daysOfCover(b);
+    else if (sortBy === "stock") cmp = a.quantity - b.quantity;
+    else if (sortBy === "name") cmp = a.name.localeCompare(b.name);
+    else if (sortBy === "price") cmp = a.sellingPrice - b.sellingPrice;
+    else cmp = a.sku.localeCompare(b.sku);
+    return sortAsc ? cmp : -cmp;
+  });
+
+  return (
+    sorted
+      .map((i) => {
+        const h = itemHealth(i);
+        const pillCls = h === "HEALTHY" ? "status-ok" : h === "LOW" ? "status-warn" : "status-crit";
+        const barCls = h === "CRITICAL" ? "crit" : h === "LOW" ? "warn" : "";
+        const pct = Math.min(100, Math.round((i.quantity / Math.max(1, i.reorderPoint * 2.5)) * 100));
+        const exp = daysUntilExpiry(i.expiryDateMillis);
+        const whBadges = Object.entries(i.warehouseQuantities || {})
+          .map(([wh, qty]) => `<span class="info-tag">${escapeHtml(wh.split(" ")[0])}(${escapeHtml(binForWarehouse(i, wh) || "-")}) : ${qty}</span>`)
+          .join("");
+        return `
+          <div class="row-card">
+            <div class="row-top">
+              <div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span class="status-pill ${pillCls}">${h}</span>
+                  <strong>${escapeHtml(i.sku)}</strong> &middot; <strong>${escapeHtml(i.name)}</strong>
+                  ${i.autoReorderEnabled ? `<span class="status-pill status-info">Auto-PO</span>` : ""}
+                  ${i.hsnCode ? `<span class="info-tag">HSN ${escapeHtml(i.hsnCode)}</span>` : ""}
+                  ${exp !== null && exp <= 14 ? `<span class="status-pill status-warn">${exp <= 0 ? "Expired" : `${exp}d exp`}</span>` : ""}
+                </div>
+                <div class="small muted" style="margin-top:3px;">
+                  ${escapeHtml(i.category)} &middot; ${escapeHtml(i.supplier)} &middot; <strong>${daysOfCover(i)}d cover</strong> &middot; Min ${i.reorderPoint}u &middot; Cost ${escapeHtml(formatInr(i.unitCost))} &middot; MRP ${escapeHtml(formatInr(i.sellingPrice))} (GST ${i.gstRatePercent ?? 18}%, Margin ${computeMarginPercent(i)}%)
+                  ${i.reserveQuantity > 0 ? ` &middot; <strong>Reserve: ${i.reserveQuantity}u</strong>` : ""}
+                </div>
+              </div>
+              <div class="row-actions">
+                <button type="button" class="btn btn-secondary btn-xs" onclick="window.quickAdjust(${jsAttr(i.docId)},-1)">-1</button>
+                <strong style="min-width:44px;text-align:center;">${i.quantity}u</strong>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="window.quickAdjust(${jsAttr(i.docId)},1)">+1</button>
+                <button type="button" class="btn btn-primary btn-xs" onclick="window.openAdjustModal(${jsAttr(i.docId)})">Adjust / Tx</button>
+                ${perms.canManageCatalog ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.openEditSkuModal(${jsAttr(i.docId)})">Edit</button>` : ""}
+              </div>
+            </div>
+            <div class="progress-track"><div class="progress-fill ${barCls}" style="width:${pct}%"></div></div>
+            ${whBadges ? `<div class="filter-row" style="margin-bottom:0;">${whBadges}</div>` : ""}
+          </div>`;
+      })
+      .join("") || `<div class="panel small muted">No matching inventory SKUs. Adjust filters or add your first SKU.</div>`
+  );
+}
+
+function renderStockTab() {
+  const perms = getEffectivePerms();
+  const categories = ["All", ...new Set(liveItems.map((i) => i.category).filter(Boolean))];
+  const hubNames = ["All", ...liveHubs.map((h) => h.name)];
+
+  return `
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="row-top" style="margin-bottom:10px;">
+        <div style="flex:1;min-width:210px;">
+          <input id="stock-search-input" value="${escapeHtml(stockSearch)}" placeholder="Search SKU, barcode, item, supplier, HSN, or bin..." oninput="window.setStockSearch(this.value)" />
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.openScannerModal('lookup')">Scan / Find</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.toggleQuickEntry()">Quick Entry</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.openMovementsModal()">Movement Log (${liveMovements.length})</button>
+          ${perms.canManageCatalog ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.openAddSkuModal()">+ Add SKU</button>` : ""}
+        </div>
+      </div>
+
+      ${quickEntryOpen ? `
+        <div class="row-card" style="margin-bottom:10px;background:var(--mint-soft-bg);">
+          <div class="form-grid-3" style="margin-bottom:0;align-items:end;">
+            <div>
+              <label class="field-label" for="qe-sku-sel">Quick Entry SKU</label>
+              <select id="qe-sku-sel">${liveItems.map((i) => `<option value="${escapeHtml(i.docId)}">${escapeHtml(i.sku)} (${i.quantity}u)</option>`).join("")}</select>
+            </div>
+            <div>
+              <label class="field-label" for="qe-type-sel">Movement Type</label>
+              <select id="qe-type-sel"><option>Sale</option><option>Receive</option><option>Damaged</option><option>Lost</option></select>
+            </div>
+            <div style="display:flex;gap:8px;align-items:end;">
+              <div style="flex:1;"><label class="field-label" for="qe-qty-in">Units</label><input id="qe-qty-in" type="number" min="1" value="1" /></div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.runQuickEntry()">Post</button>
+            </div>
+          </div>
+        </div>` : ""}
+
+      <div class="filter-row">
+        <span class="small muted">Status:</span>
+        ${["All", "Low / Out", "Critical", "Expiring <=14d", "Auto-Reorder"].map((s) => `<button type="button" class="chip ${statusFilter === s ? "active" : ""}" onclick="window.setStockStatusFilter(${jsAttr(s)})">${escapeHtml(s)}</button>`).join("")}
+      </div>
+      <div class="filter-row">
+        <span class="small muted">Hub:</span>
+        ${hubNames.map((h) => `<button type="button" class="chip ${selectedWarehouseFilter === h ? "active" : ""}" onclick="window.setStockWarehouseFilter(${jsAttr(h)})">${escapeHtml(h)}</button>`).join("")}
+      </div>
+      <div class="filter-row">
+        <span class="small muted">Category:</span>
+        ${categories.map((c) => `<button type="button" class="chip ${categoryFilter === c ? "active" : ""}" onclick="window.setStockCategoryFilter(${jsAttr(c)})">${escapeHtml(c)}</button>`).join("")}
+      </div>
+      <div class="filter-row" style="margin-bottom:0;">
+        <span class="small muted">Sort:</span>
+        ${[
+          ["priority", "Priority"],
+          ["cover", "AI Cover"],
+          ["stock", "Stock"],
+          ["name", "Name"],
+          ["price", "MRP"],
+          ["sku", "SKU"],
+        ].map(([k, lbl]) => `<button type="button" class="chip ${sortBy === k ? "active" : ""}" onclick="window.setStockSort(${jsAttr(k)})">${escapeHtml(lbl)}${sortBy === k ? (sortAsc ? " ↑" : " ↓") : ""}</button>`).join("")}
+      </div>
+    </div>
+
+    <div id="stock-list-container" class="row-list">
+      ${renderStockListHtml(perms)}
+    </div>`;
+}
+
+function renderAiTab() {
+  const perms = getEffectivePerms();
+  const sum = aiForecastSummary || computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), isDemoSession());
+  const sessionKey = getSessionGeminiKey();
+
+  return `
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-head">
+        <div>
+          <h4>AI Forecasting &amp; Runway Engine</h4>
+          <div class="small muted">${escapeHtml(sum.headline)}</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.runAiForecast()" ${aiLoading ? "disabled" : ""}>${aiLoading ? "Analyzing..." : "Run Analysis"}</button>
+          ${!isDemoSession() ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.openGeminiKeyModal()">${sessionKey ? `Key: ${escapeHtml(maskKey(sessionKey))}` : "Own Gemini Key"}</button>` : ""}
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.autoOrderSweep()">Auto-Order</button>
+          ${perms.canApproveOrders ? `<button type="button" class="btn btn-ok btn-sm" onclick="window.approveAllPendingOrders()">Approve All</button>` : ""}
+        </div>
+      </div>
+      <div class="filter-row" style="margin-bottom:0;">
+        <span class="small muted">Mode:</span>
+        ${[
+          ["both_optional", "Both (Flexible)"],
+          ["builtin_math", "Built-in Math (0 tokens)"],
+          ["gemini_byok", "Own Gemini Key"],
+        ].map(([k, lbl]) => `<button type="button" class="chip ${aiMode === k ? "active" : ""}" onclick="window.setAiMode('${k}')">${lbl}</button>`).join("")}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>7-Day Projected Demand Series</h4><span class="small muted">${sum.isOfflineDeterministic ? "Deterministic Math" : "Gemini Live"}</span></div>
+        ${renderSvg7DayBarChart(sum.projected7DaySeries, "AI Forecast")}
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h4>ABC Value Split &amp; Risk Diagnostics</h4></div>
+        <div class="kpi-grid-2" style="margin-bottom:8px;">
+          <div class="kpi"><span>ABC Value (70/20/10%)</span><strong>A:${sum.abcCounts.aCount} · B:${sum.abcCounts.bCount} · C:${sum.abcCounts.cCount}</strong></div>
+          <div class="kpi ${sum.expiryRisks.length ? "warn" : "ok"}"><span>Expiry Waste Alerts (&le;30d)</span><strong>${sum.expiryRisks.length} SKUs</strong></div>
+        </div>
+        <div class="small muted">
+          ${sum.expiryRisks.slice(0, 2).map((r) => `<div>&bull; <strong>${escapeHtml(r.sku)}</strong>: ~${r.unsoldUnitsAtRisk}u at risk in ${r.daysUntilExpiry}d (${escapeHtml(formatInr(r.valueAtRisk))})</div>`).join("") || "<div>&check; No perishable lots at risk of expiring unsold.</div>"}
+          ${sum.anomalies.slice(0, 2).map((a) => `<div style="color:var(--danger);">&bull; Anomaly: ${escapeHtml(a.sku)} ${escapeHtml(a.type)} (${a.delta}u) — ${escapeHtml(a.reason)}</div>`).join("")}
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-chat-panel" style="margin-bottom:14px;">
+      <div class="panel-head" style="margin-bottom:0;">
+        <h4>Ask StockChest AI Operations Assistant</h4>
+        <span class="small muted">${isDemoSession() ? "Simulated Demo AI" : sessionKey && aiMode !== "builtin_math" ? "Own Gemini Key + BLOCK_LOW_AND_ABOVE" : "Built-in Math (0 tokens)"}</span>
+      </div>
+      <div class="filter-row" style="margin-bottom:0;">
+        ${[
+          "What should I reorder first?",
+          "Check 14d delivery flow gaps",
+          "Which expiry batches need clearance?",
+          "How many e-Way Bill GST orders are open?",
+          "Balance stock across Indian hubs",
+        ].map((p) => `<button type="button" class="chip" onclick="window.askAiQuestion(${jsAttr(p)})">${escapeHtml(p)}</button>`).join("")}
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input id="ai-q-input" value="${escapeHtml(aiQuestionDraft)}" placeholder="Ask about reorders, GST credit, 14d gaps, or transfers..." oninput="aiQuestionDraft=this.value" />
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.askAiQuestion()">Ask</button>
+      </div>
+      <div class="row-list">
+        ${aiMessages.map((m) => `
+          <div class="ai-msg">
+            <div class="ai-msg-head">
+              <strong>You: ${escapeHtml(m.q)}</strong>
+              <button type="button" class="btn btn-danger btn-xs" onclick="window.flagAiMessage(${jsAttr(m.id)})">Flag / Remove</button>
+            </div>
+            <div>${escapeHtml(m.a)}</div>
+          </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h4>Itemized SKU Runway &amp; Reorder Tuning</h4><span class="small muted">${sum.forecasts.length} SKUs analyzed</span></div>
+      <div class="row-list">
+        ${sum.forecasts.map((f) => {
+          const cls = f.risk === "CRITICAL" ? "status-crit" : f.risk === "WARNING" ? "status-warn" : "status-ok";
+          return `
+            <div class="row-card">
+              <div class="row-top">
+                <div>
+                  <span class="status-pill ${cls}">${escapeHtml(f.risk)}</span> <strong>${escapeHtml(f.sku)}</strong> &middot; ${escapeHtml(f.itemName)}
+                  <div class="small muted">Now: ${f.currentQuantity}u &middot; 7d: ${f.predicted7DayDemand}u &middot; 30d: ${f.predicted30DayDemand}u &middot; Runway: <strong>${f.daysUntilStockout}d</strong> &middot; Conf: ${f.confidencePercent}%</div>
+                  <div class="small muted">${escapeHtml(f.rationale)}</div>
+                </div>
+                ${perms.canManageCatalog ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.applyAiRecommendation(${jsAttr(f.itemId)},${f.recommendedReorderPoint},${f.recommendedOrderQty})">Set Reorder @ ${f.recommendedReorderPoint} &amp; Queue PO (+${f.recommendedOrderQty})</button>` : ""}
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function renderOrdersOpsTab() {
+  const perms = getEffectivePerms();
+  const subtabs = [
+    ["pos", `Purchase Orders (${liveOrders.length})`],
+    ["inbound", `Inbound & 14d Flow (${liveVehicles.length})`],
+    ["reserve", "Reserve & Backup"],
+    ["reports", "Reports & 12m"],
+    ["stocktake", "Stocktake & JSON"],
+  ];
+
+  let body = "";
+  if (activeOpsSubTab === "pos") body = renderPoSubTab(perms);
+  else if (activeOpsSubTab === "inbound") body = renderInboundSubTab(perms);
+  else if (activeOpsSubTab === "reserve") body = renderReserveBackupSubTab(perms);
+  else if (activeOpsSubTab === "reports") body = renderReportsSubTab();
+  else body = renderStocktakeJsonSubTab(perms);
+
+  return `
+    <div class="subtab-bar">
+      ${subtabs.map(([k, lbl]) => `<button type="button" class="subtab-btn ${activeOpsSubTab === k ? "active" : ""}" onclick="window.switchOpsSubTab('${k}')">${escapeHtml(lbl)}</button>`).join("")}
+    </div>
+    ${body}`;
+}
+
+function renderPoSubTab(perms) {
+  const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status));
+  const openBudget = openPos.reduce((s, o) => s + Number(o.estimatedCost || 0), 0);
+  const eWayCount = openPos.filter(requiresEWayBill).length;
+
+  return `
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="row-top">
+        <div>
+          <h4>Purchase Orders Pipeline</h4>
+          <div class="small muted">Open PO Budget: <strong>${escapeHtml(formatInrCompact(openBudget))}</strong> (${openPos.length} open &middot; ${eWayCount} require &#8377;50,000+ e-Way Bill)</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.autoOrderSweep()">Auto-Order Scan</button>
+          ${perms.canApproveOrders ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.approveAllPendingOrders()">Approve All Pending</button>` : ""}
+        </div>
+      </div>
+    </div>
+    <div class="row-list">
+      ${liveOrders.map((o) => {
+        const cls = o.status === "RECEIVED" ? "status-ok" : o.status === "CANCELLED" ? "status-crit" : o.status === "PENDING" ? "status-warn" : "status-info";
+        return `
+          <div class="row-card">
+            <div class="row-top">
+              <div>
+                <div>
+                  <span class="status-pill ${cls}">${escapeHtml(o.status)}</span>
+                  <strong>${o.autoGenerated ? "AUTO #" : "PO #"}${escapeHtml(o.docId.slice(0, 6).toUpperCase())}</strong> &middot; ${escapeHtml(o.sku)} (${o.orderQuantity}u)
+                  ${requiresEWayBill(o) ? `<span class="status-pill status-warn">e-Way Bill &ge; ₹50k</span>` : ""}
+                </div>
+                <div class="small muted">${escapeHtml(o.itemName)} &middot; Supplier: <strong>${escapeHtml(o.supplier)}</strong> &middot; Base Est: <strong>${escapeHtml(formatInr(o.estimatedCost))}</strong> &middot; ${escapeHtml(formatDateTime(o.createdAtMillis))}</div>
+                <div class="small muted">${escapeHtml(o.rationale)}</div>
+              </div>
+              <div class="row-actions">
+                ${perms.canApproveOrders && o.status === "PENDING" ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.setOrderStatus(${jsAttr(o.docId)},'APPROVED')">Approve</button>` : ""}
+                ${perms.canApproveOrders && o.status === "APPROVED" ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.openDispatchPoModal(${jsAttr(o.docId)})">Email PO</button><button type="button" class="btn btn-secondary btn-xs" onclick="window.setOrderStatus(${jsAttr(o.docId)},'SENT')">Mark Sent</button>` : ""}
+                ${perms.canApproveOrders && ["APPROVED", "SENT"].includes(o.status) ? `<button type="button" class="btn btn-ok btn-xs" onclick="window.receiveOrder(${jsAttr(o.docId)})">Receive (+${o.orderQuantity})</button>` : ""}
+                ${perms.canApproveOrders && ["PENDING", "APPROVED"].includes(o.status) ? `<button type="button" class="btn btn-danger btn-xs" onclick="window.setOrderStatus(${jsAttr(o.docId)},'CANCELLED')">Cancel</button>` : ""}
+              </div>
+            </div>
+          </div>`;
+      }).join("") || `<div class="panel small muted">No purchase orders yet. Run Auto-Order Scan or request one from Stock.</div>`}
+    </div>`;
+}
+
+function renderInboundSubTab(perms) {
+  const flows = (aiForecastSummary?.flowProjections || computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles).flowProjections);
+  const byDay = Array.from({ length: 7 }, (_, d) => liveVehicles.filter((v) => Number(v.dayOffset) === d).length);
+  const busiestIdx = byDay.indexOf(Math.max(0, ...byDay));
+
+  return `
+    <div class="kpi-grid-4">
+      <div class="kpi"><span>Vehicles / Week</span><strong>${liveVehicles.length}</strong></div>
+      <div class="kpi ok"><span>Busiest Day</span><strong>Day +${busiestIdx}</strong></div>
+      <div class="kpi warn"><span>Today's Docks</span><strong>${liveVehicles.filter((v) => Number(v.dayOffset) === 0).length} scheduled</strong></div>
+      <div class="kpi crit"><span>14d Stockout SKUs</span><strong>${flows.filter((f) => f.daysWithoutStock > 0).length}</strong></div>
+    </div>
+
+    ${perms.canManageWarehousesAndOps ? `
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-head"><h4>Schedule Inbound Delivery Vehicle</h4></div>
+        <div class="filter-row">${INDIAN_FLEET_TYPES.map((t) => `<button type="button" class="chip" onclick="window.applyFleetPreset('${escapeHtml(t)}')">${escapeHtml(t)}</button>`).join("")}</div>
+        <div class="form-grid-3">
+          <div><label class="field-label" for="veh-plate-in">Plate *</label><input id="veh-plate-in" placeholder="MH-04-AB-1234" /></div>
+          <div><label class="field-label" for="veh-type-in">Vehicle Type</label><input id="veh-type-in" value="Eicher Canter" /></div>
+          <div><label class="field-label" for="veh-sup-in">Supplier *</label><input id="veh-sup-in" placeholder="Adani Wilmar Depot" /></div>
+        </div>
+        <div class="form-grid-3">
+          <div><label class="field-label" for="veh-day-in">Day Offset (0=Today..30)</label><input id="veh-day-in" type="number" min="0" max="30" value="1" /></div>
+          <div><label class="field-label" for="veh-hour-in">Hour (0–23)</label><input id="veh-hour-in" type="number" min="0" max="23" value="10" /></div>
+          <div><label class="field-label" for="veh-min-in">Minute (0–59)</label><input id="veh-min-in" type="number" min="0" max="59" value="30" /></div>
+        </div>
+        <div class="form-grid-3">
+          <div><label class="field-label" for="veh-dock-in">Dock</label><input id="veh-dock-in" value="D1" /></div>
+          <div><label class="field-label" for="veh-cargo-pairs">Cargo Pairs (SKU:QTY;...)</label><input id="veh-cargo-pairs" placeholder="OIL-SUN-15:30" /></div>
+          <div><label class="field-label" for="veh-cargo-sum">Cargo Summary</label><input id="veh-cargo-sum" placeholder="30x Sunflower Oil 15L" /></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.scheduleVehicle()">Schedule Vehicle</button>
+      </div>` : ""}
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Vehicles per Day &amp; Dock Queue</h4></div>
+        ${renderSvg7DayBarChart(byDay, "Vehicles per day")}
+        <div class="row-list" style="margin-top:8px;">
+          ${liveVehicles.map((v) => `
+            <div class="row-card" style="padding:9px 11px;">
+              <strong>${escapeHtml(v.plate)}</strong> &middot; ${escapeHtml(v.vehicleType)} &middot; <span class="status-pill status-info">Dock ${escapeHtml(v.dock)}</span>
+              <div class="small muted">${escapeHtml(formatDayMonth(v.dayOffset))} @ ${String(v.hour).padStart(2, "0")}:${String(v.minute).padStart(2, "0")} &middot; ${escapeHtml(v.supplier)} &middot; ${escapeHtml(v.cargoSummary)}</div>
+            </div>`).join("") || `<div class="small muted">No vehicles scheduled.</div>`}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h4>14-Day Stockout vs Delivery Flow</h4>
+          <button type="button" class="btn btn-primary btn-xs" onclick="window.askAiGapAssist()">Ask AI How to Close Gaps</button>
+        </div>
+        <div class="row-list">
+          ${flows.slice().sort((a, b) => b.daysWithoutStock - a.daysWithoutStock).slice(0, 8).map((f) => `
+            <div class="row-card" style="padding:9px 11px;">
+              <div class="row-top">
+                <div><strong>${escapeHtml(f.sku)}</strong> &middot; ${escapeHtml(f.itemName)}</div>
+                <span class="status-pill ${f.daysWithoutStock > 0 ? "status-crit" : "status-ok"}">${f.daysWithoutStock > 0 ? `${f.daysWithoutStock}d gap` : "Covered"}</span>
+              </div>
+              <div class="small muted">Next Delivery: ${escapeHtml(f.nextDeliveryLabel)} &middot; Reserve Cover: ${f.reserveCoverDays.toFixed(1)}d &middot; Risk: ${escapeHtml(formatInr(f.salesAtRisk))}</div>
+            </div>`).join("")}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderReserveBackupSubTab(perms) {
+  const reserveItems = liveItems.filter((i) => (i.reserveQuantity || 0) > 0 || i.quantity >= 10);
+  const totalRsvUnits = liveItems.reduce((s, i) => s + Number(i.reserveQuantity || 0), 0);
+  const totalRsvCost = liveItems.reduce((s, i) => s + Number(i.reserveQuantity || 0) * Number(i.unitCost || 0), 0);
+
+  return `
+    <div class="kpi-grid-4">
+      <div class="kpi"><span>Reserve Value</span><strong>${escapeHtml(formatInrCompact(totalRsvCost))}</strong></div>
+      <div class="kpi warn"><span>Reserve Units</span><strong>${totalRsvUnits}</strong></div>
+      <div class="kpi"><span>SKUs w/ Reserve</span><strong>${liveItems.filter((i) => i.reserveQuantity > 0).length}</strong></div>
+      <div class="kpi ok"><span>Backup Suppliers</span><strong>${liveBackups.length}</strong></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Safety Reserve Vault</h4><span class="small muted">Hold or release back to floor</span></div>
+        <div class="row-list">
+          ${reserveItems.map((i) => `
+            <div class="row-card" style="padding:9px 11px;">
+              <div class="row-top">
+                <div><strong>${escapeHtml(i.sku)}</strong> &middot; Floor: ${i.quantity}u &middot; <strong>Reserve: ${i.reserveQuantity || 0}u</strong></div>
+                ${perms.canManageWarehousesAndOps ? `
+                  <div class="row-actions">
+                    ${i.reserveQuantity > 0 ? `<button type="button" class="btn btn-warn btn-xs" onclick="window.releaseReserve(${jsAttr(i.docId)})">Release</button>` : ""}
+                    ${i.quantity >= 10 ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.holdTenReserve(${jsAttr(i.docId)})">Hold 10</button>` : ""}
+                  </div>` : ""}
+              </div>
+            </div>`).join("") || `<div class="small muted">No reserve stock eligible right now.</div>`}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h4>Backup Suppliers</h4><span class="small muted">Switch open POs with 1 tap</span></div>
+        ${perms.canManageWarehousesAndOps ? `
+          <div class="form-grid" style="margin-bottom:8px;">
+            <input id="bak-main-in" placeholder="Primary Supplier" />
+            <input id="bak-name-in" placeholder="Backup Supplier Name" />
+            <input id="bak-lead-in" type="number" min="1" value="2" placeholder="Lead days" />
+            <input id="bak-delta-in" value="+2%" placeholder="Price delta (e.g. +2%)" />
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" style="margin-bottom:10px;" onclick="window.addBackupSupplier()">Add Backup Supplier</button>` : ""}
+        <div class="row-list">
+          ${liveBackups.map((b) => `
+            <div class="row-card" style="padding:9px 11px;">
+              <div class="row-top">
+                <div>
+                  <strong>${escapeHtml(b.mainSupplier)}</strong> &rarr; <strong>${escapeHtml(b.backupName)}</strong>
+                  <div class="small muted">${b.leadTimeDays}d lead &middot; ${escapeHtml(b.priceDeltaLabel)}</div>
+                </div>
+                ${perms.canApproveOrders ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.switchOrderBackup(${jsAttr(b.docId)})">Switch Open POs</button>` : ""}
+              </div>
+            </div>`).join("") || `<div class="small muted">No backup suppliers configured.</div>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderReportsSubTab() {
+  const receivedUnits = liveMovements.filter((m) => m.delta > 0).reduce((s, m) => s + Number(m.delta), 0);
+  const removedUnits = liveMovements.filter((m) => m.delta < 0).reduce((s, m) => s + Math.abs(Number(m.delta)), 0);
+  const saleMovs = liveMovements.filter((m) => m.type === "Sale");
+  const totalCost = liveItems.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.unitCost || 0), 0);
+  const totalRetail = liveItems.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.sellingPrice || 0), 0);
+  const totalGst = liveItems.reduce((s, i) => s + computeTotalGstCredit(i), 0);
+
+  const byCat = {};
+  liveItems.forEach((i) => {
+    byCat[i.category || "General"] = (byCat[i.category || "General"] || 0) + Number(i.quantity || 0) * Number(i.sellingPrice || 0);
+  });
+  const maxCat = Math.max(1, ...Object.values(byCat));
+
+  return `
+    <div class="kpi-grid-4">
+      <div class="kpi ok"><span>Units Received</span><strong>+${receivedUnits}</strong></div>
+      <div class="kpi crit"><span>Units Removed</span><strong>-${removedUnits}</strong></div>
+      <div class="kpi"><span>Recorded Sales</span><strong>${saleMovs.length} tx</strong></div>
+      <div class="kpi"><span>GST Input Credit</span><strong>${escapeHtml(formatInrCompact(totalGst))}</strong></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-head">
+        <h4>Exports &amp; Executive Reports</h4>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.downloadCsvFile('inventory')">Inventory CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.downloadCsvFile('movements')">Movements CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.copyInventoryCsv()">Copy CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.toggleCsvPreview()">Preview CSV</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.openExecSummary()">Executive Summary</button>
+        </div>
+      </div>
+      <div class="small muted">Stock Cost: <strong>${escapeHtml(formatInr(totalCost))}</strong> &middot; Retail MRP: <strong>${escapeHtml(formatInr(totalRetail))}</strong></div>
+      ${csvPreviewOpen ? `<pre class="panel mono small" style="margin-top:10px;max-height:180px;overflow:auto;">${escapeHtml(exportInventoryCsv(liveItems))}</pre>` : ""}
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>12-Month Sales History &amp; 3-Month Forecast</h4><span class="small muted">Festive Oct–Nov trend</span></div>
+        ${renderSvg12MonthSalesChart(liveItems)}
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h4>Retail Valuation by Category</h4></div>
+        <div class="row-list">
+          ${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([cat, val]) => `
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:3px;"><strong>${escapeHtml(cat)}</strong><span>${escapeHtml(formatInr(val))}</span></div>
+              <div class="progress-track"><div class="progress-fill" style="width:${Math.round((val / maxCat) * 100)}%"></div></div>
+            </div>`).join("") || `<div class="small muted">No categories yet.</div>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderStocktakeJsonSubTab(perms) {
+  return `
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h4>Physical Stocktake / Cycle Count</h4><span class="small muted">Logs DISCREPANCY movement</span></div>
+        <div class="row-list">
+          <div>
+            <label class="field-label" for="st-sku-sel">Select SKU</label>
+            <select id="st-sku-sel">${liveItems.map((i) => `<option value="${escapeHtml(i.docId)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (System: ${i.quantity}u)</option>`).join("")}</select>
+          </div>
+          <div class="form-grid">
+            <div><label class="field-label" for="st-count-in">Counted Physical Qty</label><input id="st-count-in" type="number" min="0" value="0" /></div>
+            <div><label class="field-label" for="st-note-in">Count Note</label><input id="st-note-in" value="Physical cycle count" /></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.runPhysicalStocktake()">Record Physical Count</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h4>JSON Workspace Backup &amp; Restore</h4><span class="small muted">Restore is Owner-only</span></div>
+        <div class="row-list">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.exportBackupJsonFile()">Save Full Backup JSON</button>
+          ${perms.canRestoreBackup
+            ? `<div><label class="field-label" for="restore-json-file">Restore from Backup JSON File (Replaces workspace collections)</label><input id="restore-json-file" type="file" accept=".json,application/json" onchange="window.handleBackupFileRestore(this)" /></div>`
+            : `<div class="role-notice">Only Owners can restore full JSON backups into a workspace.</div>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+// Standalone GST Calculator
+window.updateGstCalc = () => {
+  const out = document.getElementById("gst-calc-output");
+  if (!out) return;
+  const qty = Math.max(0, Math.trunc(Number(document.getElementById("calc-qty")?.value || 0)));
+  const unitCost = Math.max(0, Number(document.getElementById("calc-cost")?.value || 0));
+  const mrp = Math.max(0, Number(document.getElementById("calc-mrp")?.value || 0));
+  const slab = Number(document.getElementById("calc-gst")?.value ?? 18);
+
+  const baseTotal = qty * unitCost;
+  const gstCredit = baseTotal * (slab / 100);
+  const halfTax = gstCredit / 2;
+  const invoiceTotal = baseTotal + gstCredit;
+  const marginPct = computeMarginPercent({ unitCost, sellingPrice: mrp });
+  const eWay = baseTotal >= 50_000;
+
+  out.innerHTML = `
+    <div style="display:grid;gap:8px;">
+      <div style="display:flex;justify-content:space-between;"><span class="muted">Taxable Value (${qty} &times; ${escapeHtml(formatInr(unitCost))})</span><strong>${escapeHtml(formatInr(baseTotal))}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span class="muted">GST Input Tax Credit (${slab}% · CGST+SGST)</span><strong>${escapeHtml(formatInr(gstCredit))} (${escapeHtml(formatInr(halfTax))} + ${escapeHtml(formatInr(halfTax))})</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span class="muted">Gross Purchase Invoice</span><strong>${escapeHtml(formatInr(invoiceTotal))}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span class="muted">Retail Margin @ MRP</span><strong>${marginPct}%</strong></div>
+      <div style="margin-top:4px;"><span class="status-pill ${eWay ? "status-warn" : "status-ok"}">${eWay ? "GST e-Way Bill Required (>= ₹50,000)" : "Below ₹50,000 e-Way Bill Threshold"}</span></div>
+    </div>`;
+};
+window.updateGstCalc();
