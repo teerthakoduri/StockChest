@@ -58,6 +58,7 @@ fun OperationsHubScreen(
   onExportMovementsCsv: () -> Unit,
   onCopyInventoryCsv: () -> Unit,
   onShareExecutiveSummary: () -> Unit,
+  onOpenTeamAccess: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -71,8 +72,12 @@ fun OperationsHubScreen(
           userId = uiState.userId,
           userName = uiState.userName,
           userEmail = uiState.userEmail,
+          workspaceTitle = uiState.workspaceDisplayTitle,
+          activeRole = uiState.effectiveRole,
+          isPreviewRole = uiState.isPreviewingRole,
           onOpenProfile = onOpenProfile,
           onSignOut = onSignOut,
+          onOpenTeamAccess = onOpenTeamAccess,
         )
       }
 

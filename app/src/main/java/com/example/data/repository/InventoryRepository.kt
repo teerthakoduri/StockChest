@@ -8,8 +8,11 @@ import com.example.data.local.MovementType
 import com.example.data.local.ProductBatch
 import com.example.data.local.ReorderOrder
 import com.example.data.local.ReorderStatus
+import com.example.data.local.SharedWorkspaceSummary
 import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
+import com.example.data.local.WorkspaceMembership
+import com.example.data.local.WorkspaceRole
 import com.example.util.IndiaFormat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.CollectionReference
@@ -31,6 +34,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
 
 enum class OperationType {
@@ -116,7 +120,12 @@ class InventoryRepository(
   private val firestore: FirebaseFirestore,
   private val uid: String,
   private val defaultActor: String,
+  private val currentUserUid: String = uid,
+  private val currentUserEmail: String = "",
+  private val currentUserName: String = defaultActor,
 ) {
+
+  private val currentEmailLower = WorkspaceRole.normalizeEmail(currentUserEmail)
 
   private fun userDoc() = firestore.collection("users").document(uid)
   private fun itemsCol(): CollectionReference = userDoc().collection("items")
@@ -126,6 +135,9 @@ class InventoryRepository(
   private fun batchesCol(): CollectionReference = userDoc().collection("batches")
   private fun vehiclesCol(): CollectionReference = userDoc().collection("vehicles")
   private fun backupsCol(): CollectionReference = userDoc().collection("backupSuppliers")
+  private fun membersCol(): CollectionReference = userDoc().collection("members")
+  private fun directoryWorkspacesCol(emailLower: String = currentEmailLower): CollectionReference =
+    firestore.collection("directory").document(emailLower).collection("workspaces")
 
   private val backupAdapter by lazy {
     Moshi.Builder().build().adapter(StockPulseBackup::class.java).indent("  ")
@@ -203,6 +215,294 @@ class InventoryRepository(
       path = "users/$uid/backupSuppliers",
       mapper = ::docToBackupSupplier,
     )
+
+  val teamMembers: Flow<List<WorkspaceMembership>> =
+    observeCollection(
+      query = membersCol().orderBy("email", Query.Direction.ASCENDING),
+      path = "users/$uid/members",
+      mapper = ::docToMembership,
+    )
+
+  val sharedWorkspaces: Flow<List<SharedWorkspaceSummary>> =
+    if (currentEmailLower.isBlank()) {
+      flowOf(emptyList())
+    } else {
+      observeCollection(
+        query = directoryWorkspacesCol(currentEmailLower),
+        path = "directory/$currentEmailLower/workspaces",
+        mapper = ::docToSharedWorkspace,
+      )
+    }
+
+  val workspaceProfile: Flow<Pair<String, String>> =
+    callbackFlow {
+      val registration =
+        userDoc().addSnapshotListener { snapshot, error ->
+          if (error != null) {
+            close(error)
+            return@addSnapshotListener
+          }
+          val orgName = snapshot?.getString("organizationName").orEmpty()
+          val ownerName = snapshot?.getString("displayName").orEmpty()
+          trySend(orgName to ownerName)
+        }
+      awaitClose { registration.remove() }
+    }.catch { err ->
+      if (err is CancellationException) throw err
+      val info = handleFirestoreError(OperationType.GET, "users/$uid", err)
+      if (info.isPermissionDenied) {
+        emit("" to "")
+      } else {
+        throw err
+      }
+    }
+
+  val currentUserMemberRole: Flow<WorkspaceRole?> =
+    when {
+      currentUserUid == uid -> flowOf(WorkspaceRole.OWNER)
+      currentEmailLower.isBlank() -> flowOf(null)
+      else ->
+        callbackFlow {
+          val docRef = membersCol().document(currentEmailLower)
+          val registration =
+            docRef.addSnapshotListener { snapshot, error ->
+              if (error != null) {
+                close(error)
+                return@addSnapshotListener
+              }
+              val membership = snapshot?.let(::docToMembership)
+              val activeRole =
+                if (membership != null && membership.isActive) membership.role else null
+              trySend(activeRole)
+            }
+          awaitClose { registration.remove() }
+        }.catch { err ->
+          if (err is CancellationException) throw err
+          val info =
+            handleFirestoreError(OperationType.GET, "users/$uid/members/$currentEmailLower", err)
+          if (info.isPermissionDenied) {
+            emit(null)
+          } else {
+            throw err
+          }
+        }
+    }
+
+  suspend fun ensureOwnWorkspaceProfile(preferredOrgName: String? = null) {
+    if (currentUserUid != uid) return
+    runCatching {
+      val snap = userDoc().get().await()
+      val existingOrg = snap.getString("organizationName").orEmpty()
+      val resolvedOrg =
+        preferredOrgName?.trim()?.takeIf { it.isNotEmpty() }
+          ?: existingOrg.ifBlank { "${currentUserName.ifBlank { defaultActor }} StockChest" }
+      val payload =
+        hashMapOf<String, Any>(
+          "uid" to uid,
+          "displayName" to currentUserName.ifBlank { defaultActor }.take(120),
+          "email" to currentEmailLower.take(160),
+          "organizationName" to resolvedOrg.take(120),
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      userDoc().set(payload).await()
+    }.onFailure {
+      if (it is CancellationException) throw it
+      handleFirestoreError(OperationType.WRITE, "users/$uid", it)
+    }
+  }
+
+  suspend fun updateOrganizationName(name: String): TransactionOutcome {
+    if (currentUserUid != uid) {
+      return TransactionOutcome(false, "Only the workspace Owner can rename the organization.")
+    }
+    val cleanOrg = name.trim().take(120)
+    if (cleanOrg.isEmpty()) {
+      return TransactionOutcome(false, "Enter an organization or store name.")
+    }
+    return try {
+      userDoc().set(
+        hashMapOf(
+          "uid" to uid,
+          "displayName" to currentUserName.ifBlank { defaultActor }.take(120),
+          "email" to currentEmailLower.take(160),
+          "organizationName" to cleanOrg,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      ).await()
+
+      val members = membersCol().get().await().documents.mapNotNull(::docToMembership)
+      if (members.isNotEmpty()) {
+        val wb = firestore.batch()
+        members.forEach { m ->
+          wb.update(
+            membersCol().document(m.email),
+            mapOf("organizationName" to cleanOrg, "updatedAt" to FieldValue.serverTimestamp()),
+          )
+          val dirRef = directoryWorkspacesCol(m.email).document(uid)
+          if (dirRef.get().await().exists()) {
+            wb.update(
+              dirRef,
+              mapOf("organizationName" to cleanOrg, "updatedAt" to FieldValue.serverTimestamp()),
+            )
+          }
+        }
+        wb.commit().await()
+      }
+      TransactionOutcome(true, "Organization updated to $cleanOrg")
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(OperationType.UPDATE, "users/$uid", e)
+      TransactionOutcome(false, e.localizedMessage ?: "Could not rename organization.")
+    }
+  }
+
+  suspend fun grantMemberAccess(
+    email: String,
+    displayName: String,
+    role: WorkspaceRole,
+    organizationName: String,
+  ): TransactionOutcome {
+    if (currentUserUid != uid) {
+      return TransactionOutcome(false, "Only the workspace Owner can grant team access.")
+    }
+    if (role == WorkspaceRole.OWNER) {
+      return TransactionOutcome(false, "Choose Manager or Employee for team members.")
+    }
+    val targetEmail = WorkspaceRole.normalizeEmail(email)
+    if (!targetEmail.contains("@") || !targetEmail.contains(".") || targetEmail.length > 160) {
+      return TransactionOutcome(false, "Enter a valid Google email address.")
+    }
+    if (currentEmailLower.isNotBlank() && targetEmail == currentEmailLower) {
+      return TransactionOutcome(false, "You are already the Owner of this workspace.")
+    }
+    val cleanName =
+      displayName.trim().ifBlank { targetEmail.substringBefore("@") }.take(120)
+    val cleanOrg =
+      organizationName.trim().ifBlank { "${currentUserName.ifBlank { defaultActor }} StockChest" }.take(120)
+    val cleanOwnerName = currentUserName.trim().ifBlank { defaultActor }.take(120)
+
+    return try {
+      val memberRef = membersCol().document(targetEmail)
+      val directoryRef = directoryWorkspacesCol(targetEmail).document(uid)
+      val existingMember = memberRef.get().await()
+      val existingDir = directoryRef.get().await()
+
+      val wb = firestore.batch()
+      if (existingMember.exists()) {
+        wb.update(
+          memberRef,
+          mapOf(
+            "displayName" to cleanName,
+            "role" to role.name,
+            "status" to "ACTIVE",
+            "ownerName" to cleanOwnerName,
+            "organizationName" to cleanOrg,
+            "updatedAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+      } else {
+        wb.set(
+          memberRef,
+          hashMapOf(
+            "email" to targetEmail,
+            "displayName" to cleanName,
+            "role" to role.name,
+            "status" to "ACTIVE",
+            "ownerUid" to uid,
+            "ownerName" to cleanOwnerName,
+            "organizationName" to cleanOrg,
+            "grantedByUid" to uid,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+      }
+
+      if (existingDir.exists()) {
+        wb.update(
+          directoryRef,
+          mapOf(
+            "ownerName" to cleanOwnerName,
+            "organizationName" to cleanOrg,
+            "role" to role.name,
+            "status" to "ACTIVE",
+            "updatedAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+      } else {
+        wb.set(
+          directoryRef,
+          hashMapOf(
+            "ownerUid" to uid,
+            "ownerName" to cleanOwnerName,
+            "organizationName" to cleanOrg,
+            "memberEmail" to targetEmail,
+            "role" to role.name,
+            "status" to "ACTIVE",
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp(),
+          ),
+        )
+      }
+
+      wb.commit().await()
+      TransactionOutcome(true, "Granted ${role.label} access to $targetEmail")
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(OperationType.WRITE, "users/$uid/members/$targetEmail", e)
+      TransactionOutcome(false, e.localizedMessage ?: "Could not grant access.")
+    }
+  }
+
+  suspend fun revokeMemberAccess(memberEmail: String): TransactionOutcome {
+    if (currentUserUid != uid) {
+      return TransactionOutcome(false, "Only the workspace Owner can revoke access.")
+    }
+    val targetEmail = WorkspaceRole.normalizeEmail(memberEmail)
+    return try {
+      val memberRef = membersCol().document(targetEmail)
+      val dirRef = directoryWorkspacesCol(targetEmail).document(uid)
+      val wb = firestore.batch()
+      wb.update(
+        memberRef,
+        mapOf("status" to "REVOKED", "updatedAt" to FieldValue.serverTimestamp()),
+      )
+      if (dirRef.get().await().exists()) {
+        wb.update(
+          dirRef,
+          mapOf("status" to "REVOKED", "updatedAt" to FieldValue.serverTimestamp()),
+        )
+      }
+      wb.commit().await()
+      TransactionOutcome(true, "Revoked access for $targetEmail")
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(OperationType.UPDATE, "users/$uid/members/$targetEmail", e)
+      TransactionOutcome(false, e.localizedMessage ?: "Failed to revoke access.")
+    }
+  }
+
+  suspend fun removeMemberAccess(memberEmail: String): TransactionOutcome {
+    if (currentUserUid != uid) {
+      return TransactionOutcome(false, "Only the workspace Owner can remove teammates.")
+    }
+    val targetEmail = WorkspaceRole.normalizeEmail(memberEmail)
+    return try {
+      val wb = firestore.batch()
+      wb.delete(membersCol().document(targetEmail))
+      wb.delete(directoryWorkspacesCol(targetEmail).document(uid))
+      wb.commit().await()
+      TransactionOutcome(true, "Removed $targetEmail from workspace")
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(OperationType.DELETE, "users/$uid/members/$targetEmail", e)
+      TransactionOutcome(false, e.localizedMessage ?: "Failed to remove teammate.")
+    }
+  }
 
   private fun <T> observeCollection(
     query: Query,
@@ -351,55 +651,71 @@ class InventoryRepository(
     warehouseName: String = "",
   ): TransactionOutcome {
     return try {
-      val doc = itemsCol().document(itemDocId).get().await()
-      val item = docToItem(doc) ?: return TransactionOutcome(false, "Product not found.")
       if (amountOrCount < 0 || (type != MovementType.DISCREPANCY && amountOrCount == 0)) {
         return TransactionOutcome(false, "Enter a valid quantity.")
       }
 
-      val delta =
-        when (type) {
-          MovementType.SALE,
-          MovementType.DAMAGED,
-          MovementType.LOST,
-          MovementType.RESERVE -> -amountOrCount
-          MovementType.RECEIVE,
-          MovementType.RETURN -> amountOrCount
-          MovementType.DISCREPANCY -> amountOrCount - item.quantity
-          MovementType.TRANSFER -> 0
-        }
+      val itemRef = itemsCol().document(itemDocId)
+      val txResult =
+        firestore.runTransaction { tx ->
+          val snapshot = tx.get(itemRef)
+          val item = docToItem(snapshot) ?: return@runTransaction null
+          val delta =
+            when (type) {
+              MovementType.SALE,
+              MovementType.DAMAGED,
+              MovementType.LOST,
+              MovementType.RESERVE -> -amountOrCount
+              MovementType.RECEIVE,
+              MovementType.RETURN -> amountOrCount
+              MovementType.DISCREPANCY -> amountOrCount - item.quantity
+              MovementType.TRANSFER -> 0
+            }
 
-      val newQuantity = item.quantity + delta
-      if (newQuantity < 0) {
-        return TransactionOutcome(
-          false,
-          "Blocked: ${type.label} of $amountOrCount exceeds available stock (${item.quantity}).",
-        )
-      }
+          val newQuantity = item.quantity + delta
+          if (newQuantity < 0) {
+            throw IllegalStateException(
+              "Blocked: ${type.label} of $amountOrCount exceeds available stock (${item.quantity})."
+            )
+          }
 
-      val primaryWh =
-        warehouseName.takeIf { it.isNotBlank() }
-          ?: item.warehouseQuantities.keys.firstOrNull()
-          ?: ""
-      val updatedWhMap = StockMath.allocateQuantityDelta(item.warehouseQuantities, primaryWh, delta)
-      val newReserve =
-        if (type == MovementType.RESERVE) item.reserveQuantity + amountOrCount else item.reserveQuantity
+          val primaryWh =
+            warehouseName.takeIf { it.isNotBlank() }
+              ?: item.warehouseQuantities.keys.firstOrNull()
+              ?: ""
+          val updatedWhMap = StockMath.allocateQuantityDelta(item.warehouseQuantities, primaryWh, delta)
+          val newReserve =
+            if (type == MovementType.RESERVE) item.reserveQuantity + amountOrCount else item.reserveQuantity
 
-      itemsCol().document(itemDocId).update(
-        mapOf(
-          "quantity" to newQuantity,
-          "reserveQuantity" to newReserve,
-          "warehouseQuantities" to updatedWhMap.mapValues { it.value.toLong() },
-          "updatedAt" to FieldValue.serverTimestamp(),
-        )
-      ).await()
+          val updateFields =
+            hashMapOf<String, Any>(
+              "quantity" to newQuantity,
+              "warehouseQuantities" to updatedWhMap.mapValues { it.value.toLong() },
+              "updatedAt" to FieldValue.serverTimestamp(),
+            )
+          if (newReserve != item.reserveQuantity) {
+            updateFields["reserveQuantity"] = newReserve
+          }
+          tx.update(itemRef, updateFields)
 
-      applyFifoBatchDelta(item.copy(quantity = newQuantity), delta)
+          val updatedItem =
+            item.copy(
+              quantity = newQuantity,
+              reserveQuantity = newReserve,
+              warehouseQuantities = updatedWhMap,
+            )
+          Triple(updatedItem, delta, primaryWh)
+        }.await() ?: return TransactionOutcome(false, "Product not found.")
+
+      val (updatedItem, delta, primaryWh) = txResult
+      val newQuantity = updatedItem.quantity
+
+      runCatching { applyFifoBatchDelta(updatedItem, delta) }
 
       logMovement(
         itemDocId = itemDocId,
-        itemName = item.name,
-        sku = item.sku,
+        itemName = updatedItem.name,
+        sku = updatedItem.sku,
         type = type.label,
         delta = delta,
         resultingQuantity = newQuantity,
@@ -408,20 +724,16 @@ class InventoryRepository(
         warehouseName = primaryWh,
       )
 
-      val updatedItem =
-        item.copy(
-          quantity = newQuantity,
-          reserveQuantity = newReserve,
-          warehouseQuantities = updatedWhMap,
-        )
       val autoOrder = triggerAutoReorderIfNeeded(updatedItem)
       TransactionOutcome(
         success = true,
-        message = "${type.label} recorded. ${item.name} now $newQuantity.",
+        message = "${type.label} recorded. ${updatedItem.name} now $newQuantity.",
         autoOrder = autoOrder,
       )
     } catch (e: CancellationException) {
       throw e
+    } catch (e: IllegalStateException) {
+      TransactionOutcome(false, e.message ?: "Blocked by stock check.")
     } catch (e: Exception) {
       handleFirestoreError(OperationType.UPDATE, "users/$uid/items/$itemDocId", e)
       TransactionOutcome(false, e.localizedMessage ?: "Failed to update stock.")
@@ -1291,20 +1603,34 @@ class InventoryRepository(
     ).await()
   }
 
-  suspend fun deleteAllUserCloudData(): Result<Unit> =
+  suspend fun deleteAllUserCloudData(
+    personalUid: String = uid,
+    personalEmail: String = currentUserEmail,
+  ): Result<Unit> =
     runCatching {
-      clearCollection(itemsCol())
-      clearCollection(movementsCol())
-      clearCollection(ordersCol())
-      clearCollection(warehousesCol())
-      clearCollection(batchesCol())
-      clearCollection(vehiclesCol())
-      clearCollection(backupsCol())
-      userDoc().delete().await()
+      val personalDoc = firestore.collection("users").document(personalUid)
+      clearCollection(personalDoc.collection("items"))
+      clearCollection(personalDoc.collection("movements"))
+      clearCollection(personalDoc.collection("orders"))
+      clearCollection(personalDoc.collection("warehouses"))
+      clearCollection(personalDoc.collection("batches"))
+      clearCollection(personalDoc.collection("vehicles"))
+      clearCollection(personalDoc.collection("backupSuppliers"))
+      val personalMembers = personalDoc.collection("members").get().await()
+      personalMembers.documents.forEach { doc ->
+        val memberEmail = doc.id
+        runCatching { directoryWorkspacesCol(memberEmail).document(personalUid).delete().await() }
+      }
+      clearCollection(personalDoc.collection("members"))
+      val normEmail = WorkspaceRole.normalizeEmail(personalEmail)
+      if (normEmail.isNotBlank()) {
+        runCatching { clearCollection(directoryWorkspacesCol(normEmail)) }
+      }
+      personalDoc.delete().await()
       Unit
     }.onFailure {
       if (it is CancellationException) throw it
-      handleFirestoreError(OperationType.DELETE, "users/$uid", it)
+      handleFirestoreError(OperationType.DELETE, "users/$personalUid", it)
     }
 
   private suspend fun clearCollection(col: CollectionReference) {
@@ -1475,6 +1801,39 @@ class InventoryRepository(
       backupName = data["backupName"] as? String ?: "",
       leadTimeDays = ((data["leadTimeDays"] as? Number)?.toInt() ?: 2).coerceAtLeast(1),
       priceDeltaLabel = data["priceDeltaLabel"] as? String ?: "+0%",
+    )
+  }
+
+  private fun docToMembership(doc: DocumentSnapshot): WorkspaceMembership? {
+    val data = doc.data ?: return null
+    val ts =
+      doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+        ?: 0L
+    return WorkspaceMembership(
+      email = data["email"] as? String ?: doc.id,
+      displayName = data["displayName"] as? String ?: "",
+      role = WorkspaceRole.fromString(data["role"] as? String),
+      status = data["status"] as? String ?: "ACTIVE",
+      ownerUid = data["ownerUid"] as? String ?: uid,
+      ownerName = data["ownerName"] as? String ?: "",
+      organizationName = data["organizationName"] as? String ?: "",
+      updatedAtMillis = ts,
+    )
+  }
+
+  private fun docToSharedWorkspace(doc: DocumentSnapshot): SharedWorkspaceSummary? {
+    val data = doc.data ?: return null
+    val ts =
+      doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+        ?: 0L
+    return SharedWorkspaceSummary(
+      ownerUid = data["ownerUid"] as? String ?: doc.id,
+      ownerName = data["ownerName"] as? String ?: "",
+      organizationName = data["organizationName"] as? String ?: "",
+      memberEmail = data["memberEmail"] as? String ?: currentEmailLower,
+      role = WorkspaceRole.fromString(data["role"] as? String),
+      status = data["status"] as? String ?: "ACTIVE",
+      updatedAtMillis = ts,
     )
   }
 

@@ -197,6 +197,7 @@ fun WelcomeHeroBanner(
   onScanClick: () -> Unit,
   onOpenHubsClick: () -> Unit,
   onAutoOrderClick: () -> Unit,
+  showAutoOrderButton: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val greeting = remember {
@@ -295,15 +296,17 @@ fun WelcomeHeroBanner(
           Spacer(Modifier.width(5.dp))
           Text("Hubs", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(
-          onClick = onAutoOrderClick,
-          shape = RoundedCornerShape(10.dp),
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-          modifier = Modifier.weight(1f).testTag("hero_auto_order_button"),
-        ) {
-          Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text("Auto-PO", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (showAutoOrderButton) {
+          OutlinedButton(
+            onClick = onAutoOrderClick,
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.weight(1f).testTag("hero_auto_order_button"),
+          ) {
+            Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Auto-PO", maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
         }
       }
     }

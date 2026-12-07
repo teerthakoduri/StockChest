@@ -80,6 +80,7 @@ fun OverviewScreen(
   onOpenOpsSection: (OrdersOpsSection) -> Unit,
   onOpenProfile: () -> Unit,
   onSignOut: () -> Unit,
+  onOpenTeamAccess: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val bulletinEntries =
@@ -136,8 +137,12 @@ fun OverviewScreen(
           userId = uiState.userId,
           userName = uiState.userName,
           userEmail = uiState.userEmail,
+          workspaceTitle = uiState.workspaceDisplayTitle,
+          activeRole = uiState.effectiveRole,
+          isPreviewRole = uiState.isPreviewingRole,
           onOpenProfile = onOpenProfile,
           onSignOut = onSignOut,
+          onOpenTeamAccess = onOpenTeamAccess,
         )
       }
 
@@ -150,6 +155,7 @@ fun OverviewScreen(
           onScanClick = onOpenScanner,
           onOpenHubsClick = onOpenHubs,
           onAutoOrderClick = onRunAutoSweep,
+          showAutoOrderButton = uiState.effectiveRole.canManageCatalog,
         )
       }
 
@@ -252,7 +258,7 @@ fun OverviewScreen(
                   overflow = TextOverflow.Ellipsis,
                 )
               }
-              if (item.quantity <= 0 && item.reserveQuantity > 0) {
+              if (uiState.effectiveRole.canManageCatalog && item.quantity <= 0 && item.reserveQuantity > 0) {
                 Button(
                   onClick = { onReleaseReserve(item) },
                   shape = RoundedCornerShape(10.dp),

@@ -65,6 +65,7 @@ fun ReordersSectionContent(
   onCancelOrder: (String) -> Unit,
   onRunAutoSweep: () -> Unit,
 ) {
+  val canApproveOps = uiState.effectiveRole.canApproveOrders
   val openPoBudget = remember(uiState.orders) {
     uiState.orders
       .filter {
@@ -96,17 +97,35 @@ fun ReordersSectionContent(
           maxLines = 1,
         )
       }
-      FilledTonalButton(
-        onClick = onRunAutoSweep,
-        modifier = Modifier.testTag("reorders_sweep_button"),
-      ) {
-        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Scan", maxLines = 1)
+      if (canApproveOps) {
+        FilledTonalButton(
+          onClick = onRunAutoSweep,
+          modifier = Modifier.testTag("reorders_sweep_button"),
+        ) {
+          Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Scan", maxLines = 1)
+        }
       }
     }
 
-    if (uiState.pendingOrderCount > 0) {
+    if (!canApproveOps) {
+      Surface(
+        modifier = Modifier.fillMaxWidth().testTag("employee_po_notice"),
+        shape = RoundedCornerShape(10.dp),
+        color = StatusWarning.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.3f)),
+      ) {
+        Text(
+          text = "Employee mode: You can request pending POs from Stock Catalog. Approving, sending, receiving, or cancelling POs requires Manager or Owner access.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.padding(12.dp),
+        )
+      }
+    }
+
+    if (canApproveOps && uiState.pendingOrderCount > 0) {
       Button(
         onClick = onApproveAllPending,
         modifier = Modifier.fillMaxWidth().testTag("approve_all_orders_button"),
@@ -121,13 +140,14 @@ fun ReordersSectionContent(
       EmptyStateShowcaseCard(
         title = stringResource(R.string.empty_reorders_title),
         body = stringResource(R.string.empty_reorders_body),
-        actionLabel = "Run Low-Stock Scan",
-        onAction = onRunAutoSweep,
+        actionLabel = if (canApproveOps) "Run Low-Stock Scan" else null,
+        onAction = if (canApproveOps) onRunAutoSweep else null,
       )
     } else {
       uiState.orders.forEach { order ->
         ReorderOrderCard(
           order = order,
+          canApproveOps = canApproveOps,
           onApprove = { onApproveOrder(order.id) },
           onMarkSent = { onMarkOrderSent(order.id) },
           onSendEmail = { onSendOrderEmail(order) },
@@ -176,6 +196,7 @@ fun ReordersScreen(
 @Composable
 private fun ReorderOrderCard(
   order: ReorderOrder,
+  canApproveOps: Boolean,
   onApprove: () -> Unit,
   onMarkSent: () -> Unit,
   onSendEmail: () -> Unit,
@@ -281,75 +302,77 @@ private fun ReorderOrderCard(
         color = MaterialTheme.colorScheme.onSurface,
       )
 
-      when (order.statusEnum) {
-        ReorderStatus.PENDING -> {
-          Spacer(Modifier.height(12.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-              onClick = onApprove,
-              modifier = Modifier.weight(1f).testTag("approve_order_${order.id}"),
-            ) {
-              Text("Approve PO", maxLines = 1)
-            }
-            OutlinedButton(
-              onClick = onCancel,
-              modifier = Modifier.testTag("cancel_order_${order.id}"),
-            ) {
-              Text("Cancel", maxLines = 1)
-            }
-          }
-        }
-        ReorderStatus.APPROVED -> {
-          Spacer(Modifier.height(12.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(
-              onClick = onSendEmail,
-              modifier = Modifier.weight(1f).testTag("email_order_${order.id}"),
-            ) {
-              Icon(Icons.Filled.MailOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(4.dp))
-              Text("Email PO", maxLines = 1)
-            }
-            OutlinedButton(
-              onClick = onMarkSent,
-              modifier = Modifier.weight(1f).testTag("send_order_${order.id}"),
-            ) {
-              Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(4.dp))
-              Text("Mark Sent", maxLines = 1)
+      if (canApproveOps) {
+        when (order.statusEnum) {
+          ReorderStatus.PENDING -> {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Button(
+                onClick = onApprove,
+                modifier = Modifier.weight(1f).testTag("approve_order_${order.id}"),
+              ) {
+                Text("Approve PO", maxLines = 1)
+              }
+              OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.testTag("cancel_order_${order.id}"),
+              ) {
+                Text("Cancel", maxLines = 1)
+              }
             }
           }
-          Spacer(Modifier.height(6.dp))
-          Button(
-            onClick = onReceive,
-            modifier = Modifier.fillMaxWidth().testTag("receive_order_${order.id}"),
-          ) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Receive (+${order.orderQuantity})", maxLines = 1)
-          }
-        }
-        ReorderStatus.SENT -> {
-          Spacer(Modifier.height(12.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          ReorderStatus.APPROVED -> {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              FilledTonalButton(
+                onClick = onSendEmail,
+                modifier = Modifier.weight(1f).testTag("email_order_${order.id}"),
+              ) {
+                Icon(Icons.Filled.MailOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Email PO", maxLines = 1)
+              }
+              OutlinedButton(
+                onClick = onMarkSent,
+                modifier = Modifier.weight(1f).testTag("send_order_${order.id}"),
+              ) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Mark Sent", maxLines = 1)
+              }
+            }
+            Spacer(Modifier.height(6.dp))
             Button(
               onClick = onReceive,
-              modifier = Modifier.weight(1f).testTag("receive_order_${order.id}"),
+              modifier = Modifier.fillMaxWidth().testTag("receive_order_${order.id}"),
             ) {
               Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(6.dp))
               Text("Receive (+${order.orderQuantity})", maxLines = 1)
             }
-            OutlinedButton(
-              onClick = onCancel,
-              modifier = Modifier.testTag("cancel_order_${order.id}"),
-            ) {
-              Text("Cancel", maxLines = 1)
+          }
+          ReorderStatus.SENT -> {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Button(
+                onClick = onReceive,
+                modifier = Modifier.weight(1f).testTag("receive_order_${order.id}"),
+              ) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Receive (+${order.orderQuantity})", maxLines = 1)
+              }
+              OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.testTag("cancel_order_${order.id}"),
+              ) {
+                Text("Cancel", maxLines = 1)
+              }
             }
           }
+          ReorderStatus.RECEIVED,
+          ReorderStatus.CANCELLED -> Unit
         }
-        ReorderStatus.RECEIVED,
-        ReorderStatus.CANCELLED -> Unit
       }
     }
   }

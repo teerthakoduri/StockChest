@@ -103,6 +103,13 @@ class AppPreferencesStore(context: Context) : UserGeminiKeyProvider {
     _aiForecastMode.value = mode
   }
 
+  fun getSelectedWorkspaceId(userUid: String): String =
+    appPrefs.getString("selected_ws_$userUid", userUid)?.takeIf { it.isNotBlank() } ?: userUid
+
+  fun setSelectedWorkspaceId(userUid: String, workspaceId: String) {
+    appPrefs.edit().putString("selected_ws_$userUid", workspaceId).apply()
+  }
+
   fun saveUserGeminiKey(rawKey: String): Boolean {
     val clean = rawKey.trim()
     if (clean.isBlank()) return false

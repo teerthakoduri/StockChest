@@ -6,7 +6,7 @@
   <title>StockChest (India Edition) — Built by Teertha Koduri</title>
   <meta
     name="description"
-    content="Open-source Android & Web multi-warehouse inventory tracker for India (INR, GST, HSN, e-Way Bill alerts, barcode scanning, and optional Gemini AI) built by Teertha Koduri."
+    content="Open-source Android &amp; Web multi-warehouse inventory tracker for India (INR, GST, HSN, e-Way Bill alerts, institutional Owner/Manager/Employee RBAC, barcode scanning, and optional Gemini AI) built by Teertha Koduri."
   />
   <style>
     :root,
@@ -218,7 +218,7 @@
     .hero {
       padding: 40px 0 32px;
       display: grid;
-      grid-template-columns: 0.96fr 1.04fr;
+      grid-template-columns: 0.94fr 1.06fr;
       gap: 28px;
       align-items: start;
     }
@@ -325,6 +325,16 @@
       border: 1px solid rgba(22, 163, 74, 0.35);
     }
 
+    .role-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--mint-soft-bg);
+      color: var(--mint);
+      border: 1px solid var(--mint-soft-border);
+    }
+
     .auth-banner {
       display: flex;
       align-items: center;
@@ -334,8 +344,40 @@
       border-radius: 12px;
       background: var(--bg);
       border: 1px solid var(--outline);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .workspace-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--outline);
       margin-bottom: 12px;
       flex-wrap: wrap;
+    }
+
+    .workspace-bar.visible {
+      display: flex;
+    }
+
+    .workspace-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 190px;
+    }
+
+    .workspace-select-wrap select {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      background: var(--surface);
     }
 
     .auth-user {
@@ -374,6 +416,16 @@
       border: 1px solid rgba(220, 38, 38, 0.35);
       color: var(--status-crit-fg);
       display: none;
+    }
+
+    .role-notice {
+      margin-bottom: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.77rem;
+      background: var(--mint-soft-bg);
+      border: 1px solid var(--mint-soft-border);
+      color: var(--text);
     }
 
     .tab-bar {
@@ -690,7 +742,7 @@
     }
 
     .modal-card {
-      width: min(520px, 100%);
+      width: min(560px, 100%);
       max-height: 90vh;
       overflow-y: auto;
       background: var(--surface);
@@ -713,6 +765,36 @@
       gap: 10px;
       margin-top: 16px;
       flex-wrap: wrap;
+    }
+
+    .team-section {
+      border-top: 1px solid var(--outline);
+      padding-top: 14px;
+      margin-top: 14px;
+    }
+
+    .team-section:first-of-type {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
+    }
+
+    .team-section h4 {
+      font-size: 0.92rem;
+      margin-bottom: 8px;
+    }
+
+    .member-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--outline);
+      background: var(--bg);
+      flex-wrap: wrap;
+      margin-bottom: 8px;
     }
 
     .toast {
@@ -809,16 +891,16 @@
       <div>
         <div class="pill">
           <span class="pulse-dot"></span>
-          v3.2 • India Edition • Built by Teertha Koduri
+          v3.2 • Institutional RBAC • Built by Teertha Koduri
         </div>
         <h1>
           Multi-Warehouse Inventory &amp;
           <span class="gradient-text">GST Tracker</span>
         </h1>
         <p>
-          An open-source Android &amp; Web inventory workspace for Indian hubs. Sign in with the
-          same Google account you use in the Android app to <strong>view, add, edit, adjust, and save</strong>
-          live stock across Mumbai, Delhi NCR, Bengaluru, Chennai &amp; Pune hubs, manage purchase orders, and track ₹50,000 e-Way Bill alerts.
+          An open-source Android &amp; Web inventory workspace for Indian organizations. Sign in with Google to
+          <strong>switch between your own and shared company workspaces</strong>, enforce <strong>Owner / Manager / Employee</strong>
+          permissions, manage Mumbai, Delhi NCR, Bengaluru, Chennai &amp; Pune hubs, and track ₹50,000 e-Way Bill alerts.
         </p>
         <div class="hero-actions">
           <button id="hero-google-btn" class="btn btn-primary" type="button" onclick="handleGoogleAuthAction()">
@@ -836,19 +918,22 @@
         <div class="hero-meta">
           <span><strong>License:</strong> MIT Open Source</span>
           <span><strong>Android:</strong> API 24–36</span>
-          <span><strong>Cloud:</strong> 2-Way Firebase Sync</span>
+          <span><strong>Cloud:</strong> Role-Enforced Firestore</span>
         </div>
       </div>
 
       <div id="preview" class="phone-preview" aria-label="Interactive dashboard">
         <div class="preview-header">
           <div>
-            <strong style="font-size: 0.98rem;">StockChest — Editable Web Console</strong>
+            <strong id="console-title" style="font-size: 0.98rem;">StockChest — Editable Web Console</strong>
             <div id="preview-subtitle" style="font-size: 0.76rem; color: var(--muted);">
               Sign in with Google to edit and save your live Android cloud stock
             </div>
           </div>
-          <span id="mode-badge" class="demo-tag">Demo Mode</span>
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <span id="role-badge" class="role-tag" style="display: none;">Owner</span>
+            <span id="mode-badge" class="demo-tag">Demo Mode</span>
+          </div>
         </div>
 
         <div class="auth-banner">
@@ -868,6 +953,16 @@
           </button>
         </div>
 
+        <div id="workspace-bar" class="workspace-bar">
+          <div class="workspace-select-wrap">
+            <label for="workspace-select" style="margin: 0; white-space: nowrap;">Workspace:</label>
+            <select id="workspace-select" onchange="switchWorkspace(this.value)"></select>
+          </div>
+          <button id="team-access-btn" class="btn btn-secondary btn-sm" type="button" onclick="openTeamModal()">
+            Team &amp; Roles
+          </button>
+        </div>
+
         <div id="auth-error-box" class="auth-error"></div>
 
         <div class="tab-bar" role="tablist">
@@ -884,18 +979,18 @@
     <section id="features">
       <div class="section-head">
         <h2>Everything Inside StockChest</h2>
-        <p>Built for fast warehouse floor operations, clean GST compliance, and complete user control.</p>
+        <p>Built for fast warehouse floor operations, clean GST compliance, and institutional team access control.</p>
       </div>
       <div class="feature-grid">
+        <article class="card">
+          <div class="card-icon">👥</div>
+          <h3>Institutional RBAC Roles</h3>
+          <p>Owners rename their organization, grant/revoke Manager or Employee access by Google email, and preview role modes; rules enforce every permission on Android &amp; Web.</p>
+        </article>
         <article class="card">
           <div class="card-icon">🏭</div>
           <h3>Multi-Warehouse &amp; Bins</h3>
           <p>Track stock across Mumbai, Delhi NCR, Bengaluru, Chennai, and Pune hubs with bin racks and inter-hub transfers synced across Android &amp; Web.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon">✏️</div>
-          <h3>2-Way Web &amp; App Editing</h3>
-          <p>Sign in with Google on this website to add SKUs, edit prices/GST, tap +1 / -1 stock adjustments, create hubs, and approve or receive POs.</p>
         </article>
         <article class="card">
           <div class="card-icon">🇮🇳</div>
@@ -915,7 +1010,7 @@
         <article class="card">
           <div class="card-icon">🌗</div>
           <h3>Dark &amp; Light Theme Toggle</h3>
-          <p>Switch effortlessly between sleek charcoal dark mode and crisp daylight theme across both the Android app and this web console.</p>
+          <p>Switch effortlessly between crisp daylight theme and sleek charcoal dark mode across both the Android app and this web console.</p>
         </article>
       </div>
     </section>
@@ -1115,6 +1210,17 @@
     </div>
   </div>
 
+  <!-- Institutional Team & Roles Modal -->
+  <div id="team-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="team-modal-title">Team Access &amp; Institutional Roles</h3>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeTeamModal()">Close</button>
+      </div>
+      <div id="team-modal-body"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module">
@@ -1131,11 +1237,14 @@
       collection,
       deleteDoc,
       doc,
+      getDoc,
+      getDocs,
       getFirestore,
       onSnapshot,
       serverTimestamp,
       setDoc,
-      updateDoc
+      updateDoc,
+      writeBatch
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1145,6 +1254,48 @@
       storageBucket: "gen-lang-client-0628677415.firebasestorage.app"
     };
     const FIRESTORE_DB_ID = "ai-studio-android-stockpul-eecf6bc7-73ee-442c-9378-b23e705faac9";
+
+    const ROLE_PERMISSIONS = {
+      OWNER: {
+        label: "Owner",
+        canManageCatalog: true,
+        canAdjustStock: true,
+        canManageHubs: true,
+        canCreatePo: true,
+        canApproveOrders: true,
+        canDeleteRecords: true,
+        canManageTeam: true,
+        canViewTeam: true,
+        canRenameOrg: true,
+        canPreviewModes: true
+      },
+      MANAGER: {
+        label: "Manager",
+        canManageCatalog: true,
+        canAdjustStock: true,
+        canManageHubs: true,
+        canCreatePo: true,
+        canApproveOrders: true,
+        canDeleteRecords: false,
+        canManageTeam: false,
+        canViewTeam: true,
+        canRenameOrg: false,
+        canPreviewModes: false
+      },
+      EMPLOYEE: {
+        label: "Employee",
+        canManageCatalog: false,
+        canAdjustStock: true,
+        canManageHubs: false,
+        canCreatePo: true,
+        canApproveOrders: false,
+        canDeleteRecords: false,
+        canManageTeam: false,
+        canViewTeam: false,
+        canRenameOrg: false,
+        canPreviewModes: false
+      }
+    };
 
     function createDemoSkus() {
       return [
@@ -1182,13 +1333,54 @@
     }
 
     let currentUser = null;
+    let activeWorkspaceUid = null;
+    let actualRole = "OWNER";
+    let previewRole = null;
+    let workspaceProfile = { organizationName: "", displayName: "" };
+    let sharedWorkspaces = [];
+    let teamMembers = [];
     let activeTab = "overview";
     let selectedHub = "All";
     let searchFilter = "";
-    let unsubscribes = [];
+    let directoryUnsub = null;
+    let workspaceUnsubs = [];
     let liveSkus = createDemoSkus();
     let liveOrders = createDemoOrders();
     let liveHubs = createDemoHubs();
+
+    function normalizeEmail(email) {
+      return String(email || "").trim().toLowerCase();
+    }
+
+    function normalizeRole(role) {
+      const upper = String(role || "").trim().toUpperCase();
+      return ROLE_PERMISSIONS[upper] ? upper : "EMPLOYEE";
+    }
+
+    function getEffectiveRole() {
+      if (!currentUser) return "OWNER";
+      if (actualRole === "OWNER" && previewRole && ROLE_PERMISSIONS[previewRole]) {
+        return previewRole;
+      }
+      return actualRole;
+    }
+
+    function getEffectivePerms() {
+      return ROLE_PERMISSIONS[getEffectiveRole()] || ROLE_PERMISSIONS.EMPLOYEE;
+    }
+
+    function getWorkspaceTitle() {
+      if (!currentUser) return "Demo Store";
+      if (workspaceProfile.organizationName) return workspaceProfile.organizationName;
+      if (activeWorkspaceUid === currentUser.uid) {
+        return (currentUser.displayName || "My") + " Organization";
+      }
+      const shared = sharedWorkspaces.find((w) => w.ownerUid === activeWorkspaceUid);
+      if (shared && (shared.organizationName || shared.ownerName)) {
+        return shared.organizationName || shared.ownerName + "'s Organization";
+      }
+      return "Shared Organization";
+    }
 
     function applyTheme(theme) {
       const clean = theme === "dark" ? "dark" : "light";
@@ -1243,9 +1435,45 @@
       }
     }
 
-    function clearListeners() {
-      unsubscribes.forEach((fn) => { try { fn(); } catch (_) {} });
-      unsubscribes = [];
+    function clearWorkspaceListeners() {
+      workspaceUnsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      workspaceUnsubs = [];
+    }
+
+    function clearAllListeners() {
+      if (directoryUnsub) {
+        try { directoryUnsub(); } catch (_) {}
+        directoryUnsub = null;
+      }
+      clearWorkspaceListeners();
+    }
+
+    function renderWorkspaceSwitcher() {
+      const bar = document.getElementById("workspace-bar");
+      const select = document.getElementById("workspace-select");
+      if (!currentUser) {
+        bar.classList.remove("visible");
+        select.innerHTML = "";
+        return;
+      }
+      bar.classList.add("visible");
+      const ownTitle =
+        (activeWorkspaceUid === currentUser.uid && workspaceProfile.organizationName)
+          ? workspaceProfile.organizationName
+          : "My Organization";
+      const options = [
+        `<option value="${escapeHtml(currentUser.uid)}" ${activeWorkspaceUid === currentUser.uid ? "selected" : ""}>${escapeHtml(ownTitle)} (Owner)</option>`
+      ];
+      sharedWorkspaces
+        .filter((w) => w.status === "ACTIVE" && w.ownerUid && w.ownerUid !== currentUser.uid)
+        .forEach((w) => {
+          const title = w.organizationName || (w.ownerName ? w.ownerName + "'s Workspace" : w.ownerUid);
+          const roleLabel = ROLE_PERMISSIONS[normalizeRole(w.role)].label;
+          options.push(
+            `<option value="${escapeHtml(w.ownerUid)}" ${activeWorkspaceUid === w.ownerUid ? "selected" : ""}>${escapeHtml(title)} (${escapeHtml(roleLabel)})</option>`
+          );
+        });
+      select.innerHTML = options.join("");
     }
 
     function updateAuthUi(user) {
@@ -1253,18 +1481,29 @@
       const heroBtn = document.getElementById("hero-google-btn");
       const cardBtn = document.getElementById("card-google-btn");
       const badge = document.getElementById("mode-badge");
+      const roleBadge = document.getElementById("role-badge");
+      const consoleTitle = document.getElementById("console-title");
       const subtitle = document.getElementById("preview-subtitle");
       const avatar = document.getElementById("user-avatar");
       const nameEl = document.getElementById("user-display-name");
       const emailEl = document.getElementById("user-email-label");
 
       if (user) {
+        const effRole = getEffectiveRole();
+        const effLabel = (ROLE_PERMISSIONS[effRole] || ROLE_PERMISSIONS.EMPLOYEE).label;
+        const isPreview = actualRole === "OWNER" && Boolean(previewRole);
+
         navBtn.textContent = "Sign Out";
         heroBtn.textContent = "Signed In: " + (user.displayName || "Google User") + " (Sign Out)";
         cardBtn.textContent = "Sign Out";
         badge.className = "live-tag";
         badge.textContent = "Live Cloud Sync";
-        subtitle.textContent = "Editing saves live to your Android Cloud Firestore workspace";
+        roleBadge.style.display = "inline-flex";
+        roleBadge.textContent = isPreview ? `Preview: ${effLabel}` : effLabel;
+        consoleTitle.textContent = `StockChest — ${getWorkspaceTitle()}`;
+        subtitle.textContent = activeWorkspaceUid === user.uid
+          ? "Managing your own Android & Web Firestore workspace"
+          : `Connected as ${effLabel} to shared institutional workspace`;
         nameEl.textContent = user.displayName || "Warehouse Owner";
         emailEl.textContent = user.email || user.uid;
         if (user.photoURL) {
@@ -1278,39 +1517,105 @@
         cardBtn.textContent = "Google Sign-In";
         badge.className = "demo-tag";
         badge.textContent = "Demo Mode";
+        roleBadge.style.display = "none";
+        consoleTitle.textContent = "StockChest — Editable Web Console";
         subtitle.textContent = "Sign in with Google to edit and save your live Android cloud stock";
         nameEl.textContent = "Not signed in";
         emailEl.textContent = "Changes stay in browser Demo Mode until Google Sign-In";
         avatar.textContent = "G";
       }
+      renderWorkspaceSwitcher();
     }
 
-    async function subscribeCloudWorkspace(user) {
-      if (!db || !user) return;
-      clearListeners();
-      try {
-        await setDoc(
-          doc(db, "users", user.uid),
-          {
-            uid: user.uid,
-            displayName: (user.displayName || "Warehouse Owner").slice(0, 120),
-            email: (user.email || "").slice(0, 160),
-            updatedAt: serverTimestamp()
-          },
-          { merge: true }
-        );
-      } catch (err) {
-        console.warn("User profile sync note:", err);
-      }
+    function handleRevokedMembershipFallback() {
+      if (!currentUser || activeWorkspaceUid === currentUser.uid) return;
+      showToast("Access to that workspace was revoked or removed. Returning to your workspace.");
+      window.switchWorkspace(currentUser.uid);
+    }
+
+    function subscribeWorkspace(workspaceUid) {
+      if (!db || !currentUser || !workspaceUid) return;
+      clearWorkspaceListeners();
+      activeWorkspaceUid = workspaceUid;
+      localStorage.setItem("stockchest_workspace_" + currentUser.uid, workspaceUid);
+
+      const emailLower = normalizeEmail(currentUser.email);
+      const isOwn = workspaceUid === currentUser.uid;
+      actualRole = isOwn ? "OWNER" : "EMPLOYEE";
+      if (!isOwn) previewRole = null;
+
+      workspaceProfile = { organizationName: "", displayName: "" };
+      teamMembers = [];
+      liveSkus = [];
+      liveOrders = [];
+      liveHubs = [];
+      selectedHub = "All";
+      updateAuthUi(currentUser);
+      renderTab(activeTab);
 
       const handleSnapshotError = (err) => {
         console.error("Firestore snapshot error:", err);
+        if (err && err.code === "permission-denied" && !isOwn) {
+          handleRevokedMembershipFallback();
+          return;
+        }
         showAuthError("Cloud sync error: " + escapeHtml(err.message));
       };
 
-      unsubscribes.push(
+      // Profile listener
+      workspaceUnsubs.push(
         onSnapshot(
-          collection(db, "users", user.uid, "items"),
+          doc(db, "users", workspaceUid),
+          (snap) => {
+            const d = snap.data() || {};
+            workspaceProfile = {
+              organizationName: d.organizationName || "",
+              displayName: d.displayName || ""
+            };
+            updateAuthUi(currentUser);
+            if (document.getElementById("team-modal").classList.contains("open")) {
+              renderTeamModal();
+            }
+          },
+          (err) => {
+            if (err && err.code === "permission-denied" && !isOwn) {
+              handleRevokedMembershipFallback();
+            }
+          }
+        )
+      );
+
+      // Membership listener when viewing someone else's workspace
+      if (!isOwn && emailLower) {
+        workspaceUnsubs.push(
+          onSnapshot(
+            doc(db, "users", workspaceUid, "members", emailLower),
+            (snap) => {
+              const d = snap.data();
+              if (!snap.exists() || !d || String(d.status || "ACTIVE").toUpperCase() !== "ACTIVE") {
+                handleRevokedMembershipFallback();
+                return;
+              }
+              actualRole = normalizeRole(d.role);
+              updateAuthUi(currentUser);
+              renderTab(activeTab);
+              if (document.getElementById("team-modal").classList.contains("open")) {
+                renderTeamModal();
+              }
+            },
+            (err) => {
+              if (err && err.code === "permission-denied") {
+                handleRevokedMembershipFallback();
+              }
+            }
+          )
+        );
+      }
+
+      // Items, orders, warehouses listeners
+      workspaceUnsubs.push(
+        onSnapshot(
+          collection(db, "users", workspaceUid, "items"),
           (snap) => {
             liveSkus = snap.docs.map((dSnap) => {
               const d = dSnap.data();
@@ -1349,7 +1654,7 @@
           handleSnapshotError
         ),
         onSnapshot(
-          collection(db, "users", user.uid, "orders"),
+          collection(db, "users", workspaceUid, "orders"),
           (snap) => {
             liveOrders = snap.docs.map((dSnap) => {
               const d = dSnap.data();
@@ -1372,7 +1677,7 @@
           handleSnapshotError
         ),
         onSnapshot(
-          collection(db, "users", user.uid, "warehouses"),
+          collection(db, "users", workspaceUid, "warehouses"),
           (snap) => {
             liveHubs = snap.docs.map((dSnap) => {
               const d = dSnap.data();
@@ -1388,7 +1693,425 @@
           handleSnapshotError
         )
       );
+
+      // Members roster listener for Owner (always) or shared workspace check (ignore denial for Employee)
+      if (isOwn || actualRole === "MANAGER") {
+        subscribeTeamRoster(workspaceUid);
+      }
     }
+
+    function subscribeTeamRoster(workspaceUid) {
+      if (!db || !currentUser || !workspaceUid) return;
+      workspaceUnsubs.push(
+        onSnapshot(
+          collection(db, "users", workspaceUid, "members"),
+          (snap) => {
+            teamMembers = snap.docs.map((dSnap) => {
+              const d = dSnap.data();
+              return {
+                email: d.email || dSnap.id,
+                displayName: d.displayName || dSnap.id,
+                role: normalizeRole(d.role),
+                status: String(d.status || "ACTIVE").toUpperCase(),
+                ownerUid: d.ownerUid || workspaceUid,
+                organizationName: d.organizationName || ""
+              };
+            }).sort((a, b) => a.email.localeCompare(b.email));
+            if (document.getElementById("team-modal").classList.contains("open")) {
+              renderTeamModal();
+            }
+          },
+          (err) => {
+            if (err && err.code === "permission-denied") {
+              teamMembers = [];
+            }
+          }
+        )
+      );
+    }
+
+    async function subscribeCloudSession(user) {
+      if (!db || !user) return;
+      clearAllListeners();
+      const emailLower = normalizeEmail(user.email);
+
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          {
+            uid: user.uid,
+            displayName: (user.displayName || "Warehouse Owner").slice(0, 120),
+            email: emailLower.slice(0, 160),
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.warn("User profile sync note:", err);
+      }
+
+      if (emailLower) {
+        directoryUnsub = onSnapshot(
+          collection(db, "directory", emailLower, "workspaces"),
+          (snap) => {
+            sharedWorkspaces = snap.docs.map((dSnap) => {
+              const d = dSnap.data();
+              return {
+                ownerUid: d.ownerUid || dSnap.id,
+                ownerName: d.ownerName || "",
+                organizationName: d.organizationName || "",
+                role: normalizeRole(d.role),
+                status: String(d.status || "ACTIVE").toUpperCase()
+              };
+            });
+            const activeValid =
+              activeWorkspaceUid === user.uid ||
+              sharedWorkspaces.some((w) => w.ownerUid === activeWorkspaceUid && w.status === "ACTIVE");
+            if (!activeValid && activeWorkspaceUid && activeWorkspaceUid !== user.uid) {
+              handleRevokedMembershipFallback();
+            } else {
+              updateAuthUi(currentUser);
+            }
+          },
+          (err) => {
+            console.warn("Directory listener error:", err);
+          }
+        );
+      }
+
+      const savedWs = localStorage.getItem("stockchest_workspace_" + user.uid);
+      subscribeWorkspace(savedWs || user.uid);
+    }
+
+    window.switchWorkspace = function (targetUid) {
+      if (!currentUser || !targetUid) return;
+      previewRole = null;
+      subscribeWorkspace(targetUid);
+    };
+
+    window.setPreviewRole = function (mode) {
+      if (actualRole !== "OWNER") return;
+      previewRole = mode && ROLE_PERMISSIONS[mode] && mode !== "OWNER" ? mode : null;
+      updateAuthUi(currentUser);
+      renderTab(activeTab);
+      renderTeamModal();
+      showToast(previewRole ? `UI Preview: ${ROLE_PERMISSIONS[previewRole].label} Mode` : "Returned to live Owner view");
+    };
+
+    window.openTeamModal = function () {
+      if (!currentUser) {
+        showToast("Sign in with Google to manage team roles and organizations.");
+        return;
+      }
+      if (actualRole === "MANAGER" && teamMembers.length === 0) {
+        subscribeTeamRoster(activeWorkspaceUid);
+      }
+      renderTeamModal();
+      document.getElementById("team-modal").classList.add("open");
+    };
+
+    window.closeTeamModal = function () {
+      document.getElementById("team-modal").classList.remove("open");
+    };
+
+    function renderTeamModal() {
+      const body = document.getElementById("team-modal-body");
+      if (!currentUser) {
+        body.innerHTML = `<p style="color: var(--muted);">Sign in with Google to view or manage institutional workspaces.</p>`;
+        return;
+      }
+
+      const isOwnWorkspace = activeWorkspaceUid === currentUser.uid;
+      const effRole = getEffectiveRole();
+      const effPerms = getEffectivePerms();
+      const orgTitle = getWorkspaceTitle();
+
+      let html = `
+        <div class="team-section">
+          <h4>Active Workspace: ${escapeHtml(orgTitle)}</h4>
+          <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 10px;">
+            Your server role: <strong>${escapeHtml(ROLE_PERMISSIONS[actualRole].label)}</strong>
+            ${previewRole ? ` (UI Previewing <strong>${escapeHtml(effPerms.label)}</strong>)` : ""}
+          </p>
+      `;
+
+      if (actualRole === "OWNER" && isOwnWorkspace) {
+        html += `
+          <div style="margin-bottom: 10px;">
+            <label style="margin-bottom: 6px;">Owner UI Preview (simulates teammate restrictions only)</label>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="chip ${!previewRole ? "active" : ""}" onclick="setPreviewRole('OWNER')">Owner (Full)</button>
+              <button type="button" class="chip ${previewRole === "MANAGER" ? "active" : ""}" onclick="setPreviewRole('MANAGER')">Preview Manager</button>
+              <button type="button" class="chip ${previewRole === "EMPLOYEE" ? "active" : ""}" onclick="setPreviewRole('EMPLOYEE')">Preview Employee</button>
+            </div>
+          </div>
+          <form onsubmit="saveOrganizationName(event)" style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 190px;">
+              <label for="org-name-input">Organization / Store Name</label>
+              <input id="org-name-input" maxlength="120" required value="${escapeHtml(workspaceProfile.organizationName || orgTitle)}" />
+            </div>
+            <button class="btn btn-secondary btn-sm" type="submit">Save Name</button>
+          </form>
+        `;
+      }
+      html += `</div>`;
+
+      if (actualRole === "OWNER" && isOwnWorkspace && !previewRole) {
+        html += `
+          <div class="team-section">
+            <h4>Grant Team Access (Owner Only)</h4>
+            <form onsubmit="grantTeamAccess(event)">
+              <div class="field-grid">
+                <div>
+                  <label for="tm-email">Teammate Google Email *</label>
+                  <input id="tm-email" type="email" required maxlength="160" placeholder="manager@company.com" />
+                </div>
+                <div>
+                  <label for="tm-name">Display Name *</label>
+                  <input id="tm-name" required maxlength="120" placeholder="Rohan Sharma" />
+                </div>
+                <div>
+                  <label for="tm-role">Role *</label>
+                  <select id="tm-role">
+                    <option value="MANAGER">Manager (Catalog, Hubs, PO Approvals)</option>
+                    <option value="EMPLOYEE">Employee (Floor Stock &amp; Pending PO Requests)</option>
+                  </select>
+                </div>
+                <div style="display: flex; align-items: end;">
+                  <button class="btn btn-primary btn-sm" style="width: 100%;" type="submit">Grant Access</button>
+                </div>
+              </div>
+            </form>
+            <p style="font-size: 0.74rem; color: var(--muted); margin-top: 8px;">
+              Access is saved to Firestore immediately—no automated email is sent. Your teammate receives access when they sign in with that Google email and select your workspace.
+            </p>
+          </div>
+        `;
+      }
+
+      if (effPerms.canViewTeam || actualRole === "OWNER" || actualRole === "MANAGER") {
+        const listHtml = teamMembers.length
+          ? teamMembers.map((m) => {
+              const statusBadge = m.status === "ACTIVE"
+                ? `<span class="status-badge status-ok">ACTIVE</span>`
+                : `<span class="status-badge status-crit">REVOKED</span>`;
+              const roleBadge = `<span class="status-badge status-warn">${escapeHtml(ROLE_PERMISSIONS[m.role].label)}</span>`;
+              const ownerControls = (actualRole === "OWNER" && isOwnWorkspace && !previewRole)
+                ? `
+                  <div class="sku-actions">
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="changeMemberRole('${escapeHtml(m.email)}', '${m.role === "MANAGER" ? "EMPLOYEE" : "MANAGER"}')">
+                      Make ${m.role === "MANAGER" ? "Employee" : "Manager"}
+                    </button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="toggleMemberStatus('${escapeHtml(m.email)}', '${m.status === "ACTIVE" ? "REVOKED" : "ACTIVE"}')">
+                      ${m.status === "ACTIVE" ? "Revoke" : "Re-activate"}
+                    </button>
+                    <button class="btn btn-danger btn-sm" type="button" onclick="removeMember('${escapeHtml(m.email)}')">Remove</button>
+                  </div>
+                `
+                : "";
+              return `
+                <div class="member-row">
+                  <div style="min-width: 180px;">
+                    <strong style="font-size: 0.84rem; display: block;">${escapeHtml(m.displayName)}</strong>
+                    <span style="font-size: 0.74rem; color: var(--muted); display: block;">${escapeHtml(m.email)}</span>
+                    <div style="display: flex; gap: 5px; margin-top: 4px;">${roleBadge} ${statusBadge}</div>
+                  </div>
+                  ${ownerControls}
+                </div>
+              `;
+            }).join("")
+          : `<p style="font-size: 0.8rem; color: var(--muted);">No teammates added yet.</p>`;
+
+        html += `
+          <div class="team-section">
+            <h4>Workspace Team Roster (${teamMembers.length})</h4>
+            ${listHtml}
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="team-section">
+            <h4>Employee Permissions Summary</h4>
+            <p style="font-size: 0.8rem; color: var(--muted);">
+              As an Employee, you can log stock receipts/sales (+/-), view hub allocations and purchase orders, and request Pending POs. Only Managers and Owners edit SKU pricing, create hubs, or approve POs.
+            </p>
+          </div>
+        `;
+      }
+
+      body.innerHTML = html;
+    }
+
+    window.saveOrganizationName = async function (ev) {
+      ev.preventDefault();
+      if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
+      const orgName = document.getElementById("org-name-input").value.trim().slice(0, 120);
+      if (!orgName) return;
+      const emailLower = normalizeEmail(currentUser.email);
+      try {
+        await setDoc(doc(db, "users", currentUser.uid), {
+          uid: currentUser.uid,
+          displayName: (currentUser.displayName || "Warehouse Owner").slice(0, 120),
+          email: emailLower.slice(0, 160),
+          organizationName: orgName,
+          updatedAt: serverTimestamp()
+        });
+        const memberSnap = await getDocs(collection(db, "users", currentUser.uid, "members"));
+        if (!memberSnap.empty) {
+          const wb = writeBatch(db);
+          for (const dSnap of memberSnap.docs) {
+            wb.update(dSnap.ref, { organizationName: orgName, updatedAt: serverTimestamp() });
+            const dirRef = doc(db, "directory", dSnap.id, "workspaces", currentUser.uid);
+            const dirSnap = await getDoc(dirRef);
+            if (dirSnap.exists()) {
+              wb.update(dirRef, { organizationName: orgName, updatedAt: serverTimestamp() });
+            }
+          }
+          await wb.commit();
+        }
+        showToast("Organization renamed to " + orgName);
+      } catch (err) {
+        showToast("Rename failed: " + err.message);
+      }
+    };
+
+    window.grantTeamAccess = async function (ev) {
+      ev.preventDefault();
+      if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
+      const targetEmail = normalizeEmail(document.getElementById("tm-email").value);
+      const displayName = (document.getElementById("tm-name").value.trim() || targetEmail.split("@")[0]).slice(0, 120);
+      const role = normalizeRole(document.getElementById("tm-role").value);
+      const selfEmail = normalizeEmail(currentUser.email);
+
+      if (!targetEmail.includes("@") || !targetEmail.includes(".") || targetEmail.length > 160) {
+        showToast("Enter a valid Google email address.");
+        return;
+      }
+      if (selfEmail && targetEmail === selfEmail) {
+        showToast("You are already the Owner of this workspace.");
+        return;
+      }
+      if (role === "OWNER") return;
+
+      const orgName = getWorkspaceTitle().slice(0, 120);
+      const ownerName = (currentUser.displayName || "Warehouse Owner").slice(0, 120);
+      try {
+        const memberRef = doc(db, "users", currentUser.uid, "members", targetEmail);
+        const dirRef = doc(db, "directory", targetEmail, "workspaces", currentUser.uid);
+        const [existingMem, existingDir] = await Promise.all([getDoc(memberRef), getDoc(dirRef)]);
+        const wb = writeBatch(db);
+        if (existingMem.exists()) {
+          wb.update(memberRef, {
+            displayName,
+            role,
+            status: "ACTIVE",
+            ownerName,
+            organizationName: orgName,
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          wb.set(memberRef, {
+            email: targetEmail,
+            displayName,
+            role,
+            status: "ACTIVE",
+            ownerUid: currentUser.uid,
+            ownerName,
+            organizationName: orgName,
+            grantedByUid: currentUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+        if (existingDir.exists()) {
+          wb.update(dirRef, {
+            ownerName,
+            organizationName: orgName,
+            role,
+            status: "ACTIVE",
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          wb.set(dirRef, {
+            ownerUid: currentUser.uid,
+            ownerName,
+            organizationName: orgName,
+            memberEmail: targetEmail,
+            role,
+            status: "ACTIVE",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        }
+        await wb.commit();
+        document.getElementById("tm-email").value = "";
+        document.getElementById("tm-name").value = "";
+        showToast(`Granted ${ROLE_PERMISSIONS[role].label} access to ${targetEmail}`);
+      } catch (err) {
+        showToast("Grant failed: " + err.message);
+      }
+    };
+
+    window.changeMemberRole = async function (emailLower, nextRole) {
+      if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
+      const role = normalizeRole(nextRole);
+      if (role === "OWNER") return;
+      try {
+        const wb = writeBatch(db);
+        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), {
+          role,
+          status: "ACTIVE",
+          updatedAt: serverTimestamp()
+        });
+        const dirRef = doc(db, "directory", emailLower, "workspaces", currentUser.uid);
+        if ((await getDoc(dirRef)).exists()) {
+          wb.update(dirRef, {
+            role,
+            status: "ACTIVE",
+            updatedAt: serverTimestamp()
+          });
+        }
+        await wb.commit();
+        showToast(`Updated ${emailLower} to ${ROLE_PERMISSIONS[role].label}`);
+      } catch (err) {
+        showToast("Role update failed: " + err.message);
+      }
+    };
+
+    window.toggleMemberStatus = async function (emailLower, nextStatus) {
+      if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
+      try {
+        const wb = writeBatch(db);
+        wb.update(doc(db, "users", currentUser.uid, "members", emailLower), {
+          status: nextStatus,
+          updatedAt: serverTimestamp()
+        });
+        const dirRef = doc(db, "directory", emailLower, "workspaces", currentUser.uid);
+        if ((await getDoc(dirRef)).exists()) {
+          wb.update(dirRef, {
+            status: nextStatus,
+            updatedAt: serverTimestamp()
+          });
+        }
+        await wb.commit();
+        showToast(`${nextStatus === "REVOKED" ? "Revoked" : "Re-activated"} ${emailLower}`);
+      } catch (err) {
+        showToast("Status update failed: " + err.message);
+      }
+    };
+
+    window.removeMember = async function (emailLower) {
+      if (!currentUser || !db || actualRole !== "OWNER" || activeWorkspaceUid !== currentUser.uid) return;
+      try {
+        const wb = writeBatch(db);
+        wb.delete(doc(db, "users", currentUser.uid, "members", emailLower));
+        wb.delete(doc(db, "directory", emailLower, "workspaces", currentUser.uid));
+        await wb.commit();
+        showToast(`Removed ${emailLower} from workspace`);
+      } catch (err) {
+        showToast("Remove failed: " + err.message);
+      }
+    };
 
     window.handleGoogleAuthAction = async function () {
       showAuthError("");
@@ -1397,6 +2120,7 @@
         return;
       }
       if (currentUser) {
+        clearAllListeners();
         await signOut(auth);
         return;
       }
@@ -1435,6 +2159,8 @@
     };
 
     window.adjustSkuQty = async function (docId, delta) {
+      const perms = getEffectivePerms();
+      if (!perms.canAdjustStock) return;
       const item = liveSkus.find((s) => s.docId === docId);
       if (!item) return;
       const newQty = Math.max(0, Math.round(item.qty + delta));
@@ -1445,7 +2171,7 @@
       const primaryHub = item.hub || Object.keys(nextWhMap)[0] || "Mumbai Hub";
       nextWhMap[primaryHub] = Math.max(0, (Number(nextWhMap[primaryHub] || 0) + actualDelta));
 
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         item.qty = newQty;
         item.warehouseQuantities = nextWhMap;
         showToast(`${item.sku}: ${newQty} units (Demo)`);
@@ -1454,12 +2180,12 @@
       }
 
       try {
-        await updateDoc(doc(db, "users", currentUser.uid, "items", item.docId), {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "items", item.docId), {
           quantity: newQty,
           warehouseQuantities: nextWhMap,
           updatedAt: serverTimestamp()
         });
-        await addDoc(collection(db, "users", currentUser.uid, "movements"), {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "movements"), {
           itemDocId: item.docId,
           itemName: item.name.slice(0, 140),
           sku: item.sku.slice(0, 64),
@@ -1478,6 +2204,11 @@
     };
 
     window.openSkuModal = function (docId = "") {
+      const perms = getEffectivePerms();
+      if (!perms.canManageCatalog) {
+        showToast("Only Managers and Owners can add or edit SKU specs.");
+        return;
+      }
       const existing = docId ? liveSkus.find((s) => s.docId === docId) : null;
       document.getElementById("sku-modal-title").textContent = existing ? `Edit ${existing.sku}` : "Add Inventory SKU";
       document.getElementById("f-doc-id").value = existing ? existing.docId : "";
@@ -1495,7 +2226,7 @@
       document.getElementById("f-price").value = existing ? existing.sellingPrice : 399;
       document.getElementById("f-hsn").value = existing ? existing.hsnCode : "";
       document.getElementById("f-gst").value = String(existing ? existing.gst : 18);
-      document.getElementById("delete-sku-btn").style.display = existing ? "inline-flex" : "none";
+      document.getElementById("delete-sku-btn").style.display = (existing && perms.canDeleteRecords) ? "inline-flex" : "none";
       document.getElementById("save-sku-submit").textContent = currentUser ? "Save to Cloud" : "Save (Demo)";
       document.getElementById("sku-modal").classList.add("open");
     };
@@ -1506,6 +2237,7 @@
 
     window.saveSkuFromModal = async function (ev) {
       ev.preventDefault();
+      if (!getEffectivePerms().canManageCatalog) return;
       const docId = document.getElementById("f-doc-id").value.trim();
       const existing = docId ? liveSkus.find((s) => s.docId === docId) : null;
       const sku = document.getElementById("f-sku").value.trim().toUpperCase().slice(0, 64);
@@ -1521,7 +2253,8 @@
       const unitCost = Math.max(0, Number(document.getElementById("f-cost").value) || 0);
       const sellingPrice = Math.max(0, Number(document.getElementById("f-price").value) || 0);
       const hsnCode = document.getElementById("f-hsn").value.trim().toUpperCase().slice(0, 24);
-      const gst = Math.min(28, Math.max(0, Math.round(Number(document.getElementById("f-gst").value) || 0)));
+      const gstRaw = Math.round(Number(document.getElementById("f-gst").value) || 0);
+      const gst = [0, 5, 12, 18, 28].includes(gstRaw) ? gstRaw : 18;
 
       if (!sku || !name || !supplier) return;
 
@@ -1530,7 +2263,7 @@
       const binMap = existing ? { ...(existing.warehouseBins || {}) } : {};
       if (bin) binMap[hub] = bin;
 
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         const demoObj = {
           docId: docId || ("demo-" + Date.now()),
           sku, name, category, supplier, hub, bin, qty, min, orderQty,
@@ -1572,10 +2305,10 @@
 
       try {
         if (existing && docId) {
-          await updateDoc(doc(db, "users", currentUser.uid, "items", docId), commonFields);
+          await updateDoc(doc(db, "users", activeWorkspaceUid, "items", docId), commonFields);
         } else {
           const targetId = sku.replace(/[^A-Z0-9_-]/g, "_");
-          await setDoc(doc(db, "users", currentUser.uid, "items", targetId), {
+          await setDoc(doc(db, "users", activeWorkspaceUid, "items", targetId), {
             ...commonFields,
             createdAt: serverTimestamp()
           });
@@ -1588,9 +2321,13 @@
     };
 
     window.deleteEditingSku = async function () {
+      if (!getEffectivePerms().canDeleteRecords) {
+        showToast("Only the workspace Owner can delete SKUs.");
+        return;
+      }
       const docId = document.getElementById("f-doc-id").value.trim();
       if (!docId) return;
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         liveSkus = liveSkus.filter((s) => s.docId !== docId);
         closeSkuModal();
         showToast("Removed SKU (Demo Mode)");
@@ -1598,7 +2335,7 @@
         return;
       }
       try {
-        await deleteDoc(doc(db, "users", currentUser.uid, "items", docId));
+        await deleteDoc(doc(db, "users", activeWorkspaceUid, "items", docId));
         closeSkuModal();
         showToast("Deleted SKU from Cloud Firestore");
       } catch (err) {
@@ -1607,6 +2344,10 @@
     };
 
     window.openHubModal = function () {
+      if (!getEffectivePerms().canManageHubs) {
+        showToast("Only Managers and Owners can add warehouse hubs.");
+        return;
+      }
       document.getElementById("h-name").value = "";
       document.getElementById("h-code").value = "";
       document.getElementById("h-bins").value = "A1, A2, B1";
@@ -1619,12 +2360,13 @@
 
     window.saveHubFromModal = async function (ev) {
       ev.preventDefault();
+      if (!getEffectivePerms().canManageHubs) return;
       const name = document.getElementById("h-name").value.trim().slice(0, 100);
       const code = document.getElementById("h-code").value.trim().toUpperCase().slice(0, 24);
       const binsCsv = document.getElementById("h-bins").value.trim().slice(0, 400);
       if (!name) return;
 
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         liveHubs.push({ docId: "hub-" + Date.now(), name, code, binsCsv });
         closeHubModal();
         showToast(`Added hub ${name} (Demo)`);
@@ -1633,7 +2375,7 @@
       }
 
       try {
-        await addDoc(collection(db, "users", currentUser.uid, "warehouses"), {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "warehouses"), {
           name,
           code,
           binsCsv,
@@ -1648,12 +2390,13 @@
     };
 
     window.createQuickPo = async function (docId) {
+      if (!getEffectivePerms().canCreatePo) return;
       const item = liveSkus.find((s) => s.docId === docId);
       if (!item) return;
       const qty = Math.max(1, item.orderQty || 20);
       const cost = Math.round(qty * item.unitCost * (1 + item.gst / 100));
 
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         liveOrders.unshift({
           docId: "po-" + Date.now(),
           itemDocId: item.docId,
@@ -1672,7 +2415,7 @@
       }
 
       try {
-        await addDoc(collection(db, "users", currentUser.uid, "orders"), {
+        await addDoc(collection(db, "users", activeWorkspaceUid, "orders"), {
           itemDocId: item.docId,
           itemName: item.name.slice(0, 140),
           sku: item.sku.slice(0, 64),
@@ -1685,7 +2428,7 @@
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
-        showToast(`Created PO for ${qty}x ${item.sku}`);
+        showToast(`Created Pending PO for ${qty}x ${item.sku}`);
         switchTab("gst", document.querySelectorAll(".tab-btn")[2]);
       } catch (err) {
         showToast("PO creation failed: " + err.message);
@@ -1693,10 +2436,14 @@
     };
 
     window.advanceOrderStatus = async function (orderDocId, nextStatus) {
+      if (!getEffectivePerms().canApproveOrders) {
+        showToast("Only Managers and Owners can approve or receive purchase orders.");
+        return;
+      }
       const order = liveOrders.find((o) => o.docId === orderDocId);
       if (!order) return;
 
-      if (!currentUser || !db) {
+      if (!currentUser || !db || !activeWorkspaceUid) {
         order.status = nextStatus;
         if (nextStatus === "RECEIVED") {
           const item = liveSkus.find((s) => s.docId === order.itemDocId || s.sku === order.sku);
@@ -1708,7 +2455,7 @@
       }
 
       try {
-        await updateDoc(doc(db, "users", currentUser.uid, "orders", order.docId), {
+        await updateDoc(doc(db, "users", activeWorkspaceUid, "orders", order.docId), {
           status: nextStatus,
           updatedAt: serverTimestamp()
         });
@@ -1723,11 +2470,15 @@
     };
 
     function renderSkuRow(s) {
+      const perms = getEffectivePerms();
       const badge = s.qty === 0
         ? '<span class="status-badge status-crit">Out</span>'
         : s.qty <= s.min
           ? '<span class="status-badge status-warn">Low</span>'
           : '<span class="status-badge status-ok">Healthy</span>';
+      const editBtn = perms.canManageCatalog
+        ? `<button class="btn btn-secondary btn-sm" type="button" onclick="openSkuModal('${escapeHtml(s.docId)}')">Edit</button>`
+        : "";
       return `
         <div class="sku-row">
           <div class="sku-info">
@@ -1737,7 +2488,7 @@
           <div class="sku-actions">
             <button class="qty-pill-btn" type="button" title="Decrease stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', -1)">-</button>
             <button class="qty-pill-btn" type="button" title="Increase stock by 1" onclick="adjustSkuQty('${escapeHtml(s.docId)}', 1)">+</button>
-            <button class="btn btn-secondary btn-sm" type="button" onclick="openSkuModal('${escapeHtml(s.docId)}')">Edit</button>
+            ${editBtn}
           </div>
         </div>
       `;
@@ -1745,11 +2496,17 @@
 
     function renderTab(tab) {
       const el = document.getElementById("tab-content");
+      const perms = getEffectivePerms();
+      const effRole = getEffectiveRole();
       const totalValue = liveSkus.reduce((acc, s) => acc + s.qty * s.unitCost, 0);
       const lowCount = liveSkus.filter((s) => s.qty <= s.min).length;
       const healthyCount = Math.max(0, liveSkus.length - lowCount);
       const openPos = liveOrders.filter((o) => o.status === "PENDING" || o.status === "APPROVED" || o.status === "SENT").length;
       const q = searchFilter.trim().toLowerCase();
+
+      const previewBanner = (currentUser && actualRole === "OWNER" && previewRole)
+        ? `<div class="role-notice"><strong>UI Preview Mode:</strong> Simulating <strong>${escapeHtml(perms.label)}</strong> controls. <button class="btn btn-secondary btn-sm" style="margin-left: 6px;" type="button" onclick="setPreviewRole('OWNER')">Reset to Owner</button></div>`
+        : "";
 
       if (tab === "overview") {
         const filtered = q
@@ -1761,8 +2518,13 @@
           : liveSkus;
         const listHtml = filtered.length
           ? filtered.map(renderSkuRow).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No matching SKUs</strong><span>Click "+ Add SKU" to create your first inventory item.</span></div></div>`;
+          : `<div class="sku-row"><div class="sku-info"><strong>No matching SKUs</strong><span>${perms.canManageCatalog ? 'Click "+ Add SKU" to create an inventory item.' : "No SKUs match your search in this workspace."}</span></div></div>`;
+        const employeeHint = currentUser && effRole === "EMPLOYEE"
+          ? `<div class="role-notice">Employee floor mode: you can adjust stock (+/-) and request Pending POs. Only Managers &amp; Owners add or edit SKU specs.</div>`
+          : "";
         el.innerHTML = `
+          ${previewBanner}
+          ${employeeHint}
           <div class="kpi-grid">
             <div class="kpi emerald"><small>Total Value</small><strong>${formatInrCompact(totalValue)}</strong></div>
             <div class="kpi orange"><small>Low / Out Alerts</small><strong>${lowCount} SKUs</strong></div>
@@ -1771,7 +2533,7 @@
           </div>
           <div class="console-toolbar">
             <input class="console-search" type="search" value="${escapeHtml(searchFilter)}" placeholder="Search SKU, name, or hub..." oninput="onSearchInput(this.value)" />
-            <button class="btn btn-primary btn-sm" type="button" onclick="openSkuModal()">+ Add SKU</button>
+            ${perms.canManageCatalog ? '<button class="btn btn-primary btn-sm" type="button" onclick="openSkuModal()">+ Add SKU</button>' : ""}
           </div>
           <div class="sku-list">${listHtml}</div>
         `;
@@ -1782,24 +2544,30 @@
         const filtered = selectedHub === "All" ? liveSkus : liveSkus.filter((s) => s.hub === selectedHub);
         const listHtml = filtered.length
           ? filtered.map(renderSkuRow).join("")
-          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs in ${escapeHtml(selectedHub)}</strong><span>Add or edit an SKU to assign stock to this hub.</span></div></div>`;
+          : `<div class="sku-row"><div class="sku-info"><strong>No SKUs in ${escapeHtml(selectedHub)}</strong><span>${perms.canManageCatalog ? "Add or edit an SKU to assign stock to this hub." : "Select All or another hub."}</span></div></div>`;
         el.innerHTML = `
+          ${previewBanner}
           <div class="console-toolbar">
             <div class="hub-chips" style="margin-bottom: 0; flex: 1;">
               ${hubs.map((h) => `<button class="chip ${selectedHub === h ? "active" : ""}" onclick="setHub('${escapeHtml(h)}')">${escapeHtml(h)}</button>`).join("")}
             </div>
-            <button class="btn btn-primary btn-sm" type="button" onclick="openHubModal()">+ Hub</button>
+            ${perms.canManageHubs ? '<button class="btn btn-primary btn-sm" type="button" onclick="openHubModal()">+ Hub</button>' : ""}
           </div>
           <div class="sku-list">${listHtml}</div>
         `;
       } else if (tab === "gst") {
+        const poNotice = currentUser && !perms.canApproveOrders
+          ? `<div class="role-notice">Employee view: Managers and Owners approve or receive purchase orders.</div>`
+          : "";
         const listHtml = liveOrders.length
           ? liveOrders.map((o) => {
-              const nextBtn = o.status === "PENDING"
-                ? `<button class="btn btn-secondary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'APPROVED')">Approve</button>`
-                : (o.status === "APPROVED" || o.status === "SENT")
-                  ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'RECEIVED')">Receive</button>`
-                  : "";
+              const nextBtn = !perms.canApproveOrders
+                ? ""
+                : o.status === "PENDING"
+                  ? `<button class="btn btn-secondary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'APPROVED')">Approve</button>`
+                  : (o.status === "APPROVED" || o.status === "SENT")
+                    ? `<button class="btn btn-primary btn-sm" type="button" onclick="advanceOrderStatus('${escapeHtml(o.docId)}', 'RECEIVED')">Receive</button>`
+                    : "";
               return `
                 <div class="sku-row">
                   <div class="sku-info">
@@ -1816,7 +2584,7 @@
               `;
             }).join("")
           : `<div class="sku-row"><div class="sku-info"><strong>No purchase orders yet</strong><span>Queue a quick PO from the Runway Math tab or Android app.</span></div></div>`;
-        el.innerHTML = `<div class="sku-list">${listHtml}</div>`;
+        el.innerHTML = `${previewBanner}${poNotice}<div class="sku-list">${listHtml}</div>`;
       } else {
         const risky = liveSkus
           .map((s) => ({ ...s, daysLeft: s.rate > 0 ? Math.floor(s.qty / s.rate) : 99 }))
@@ -1837,7 +2605,7 @@
               </div>
             `).join("")
           : `<div class="sku-row"><div class="sku-info"><strong>No SKUs yet</strong><span>Add SKUs first to see deterministic runway alerts.</span></div></div>`;
-        el.innerHTML = `<div class="sku-list">${listHtml}</div>`;
+        el.innerHTML = `${previewBanner}<div class="sku-list">${listHtml}</div>`;
       }
     }
 
@@ -1868,15 +2636,22 @@
     if (firebaseReady) {
       onAuthStateChanged(auth, (user) => {
         currentUser = user;
-        updateAuthUi(user);
         if (user) {
-          subscribeCloudWorkspace(user);
+          subscribeCloudSession(user);
         } else {
-          clearListeners();
+          clearAllListeners();
+          activeWorkspaceUid = null;
+          actualRole = "OWNER";
+          previewRole = null;
+          workspaceProfile = { organizationName: "", displayName: "" };
+          sharedWorkspaces = [];
+          teamMembers = [];
           liveSkus = createDemoSkus();
           liveOrders = createDemoOrders();
           liveHubs = createDemoHubs();
           selectedHub = "All";
+          closeTeamModal();
+          updateAuthUi(null);
           renderTab(activeTab);
         }
       });

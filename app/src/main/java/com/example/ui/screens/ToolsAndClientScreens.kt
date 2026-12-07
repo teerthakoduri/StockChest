@@ -145,11 +145,20 @@ fun ToolsSection(
             Spacer(Modifier.width(4.dp))
             Text("Save JSON", maxLines = 1)
           }
-          FilledTonalButton(onClick = onImportBackupJson, modifier = Modifier.weight(1f).testTag("restore_json_button")) {
-            Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Restore JSON", maxLines = 1)
+          if (uiState.effectiveRole.canRestoreBackup) {
+            FilledTonalButton(onClick = onImportBackupJson, modifier = Modifier.weight(1f).testTag("restore_json_button")) {
+              Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("Restore JSON", maxLines = 1)
+            }
           }
+        }
+        if (!uiState.effectiveRole.canRestoreBackup) {
+          Text(
+            "Full workspace JSON restore is restricted to the Workspace Owner.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedButton(onClick = onExportInventoryCsv, modifier = Modifier.weight(1f)) {

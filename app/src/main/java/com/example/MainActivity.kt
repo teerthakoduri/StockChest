@@ -101,6 +101,7 @@ import com.example.ui.screens.OrdersOpsSection
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SendPoEmailDialog
 import com.example.ui.screens.StockMovementLogDialog
+import com.example.ui.screens.TeamAccessDialog
 import com.example.ui.screens.TermsConsentScreen
 import com.example.ui.screens.TermsViewerDialog
 import com.example.ui.screens.UserProfileDialog
@@ -223,46 +224,76 @@ fun StockPulseRoot(
         val signedIn = authState as? AuthUiState.SignedIn
         if (signedIn != null) {
           key(signedIn.uid) {
-            val firestore = remember(appContext) {
-              FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+            var activeWorkspaceId by rememberSaveable(signedIn.uid) {
+              mutableStateOf(preferencesStore.getSelectedWorkspaceId(signedIn.uid))
             }
-            val actor = signedIn.displayName.substringBefore(" ").ifBlank { "Owner" }
-            val repository = remember(firestore, signedIn.uid, actor) {
-              InventoryRepository(firestore, signedIn.uid, actor)
-            }
-            val aiRepo = remember(preferencesStore) {
-              GeminiAiForecastRepository(apiKeyProvider = preferencesStore)
-            }
-            val invViewModel: InventoryViewModel =
-              viewModel(
-                key = signedIn.uid,
-                factory =
-                  InventoryViewModel.Factory(
-                    uid = signedIn.uid,
-                    userName = signedIn.displayName,
-                    userEmail = signedIn.email,
-                    repository = repository,
-                    aiForecastRepository = aiRepo,
-                    preferencesStore = preferencesStore,
-                  ),
-              )
-            StockPulseApp(
-              viewModel = invViewModel,
-              isDarkTheme = darkThemeEnabled,
-              onToggleTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
-              onSignOut = { authViewModel.signOut(context) },
-              onDeleteAccount = { onDone ->
-                authViewModel.deleteAccountAndData(
-                  context = context,
-                  deleteCloudData = { invViewModel.deleteAllCloudData() },
-                  clearLocalSecrets = { preferencesStore.clearUserGeminiKey() },
-                  onResult = { ok, msg ->
-                    Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
-                    onDone(ok, msg)
-                  },
+            val effectiveWorkspaceId = activeWorkspaceId.ifBlank { signedIn.uid }
+
+            key(signedIn.uid, effectiveWorkspaceId) {
+              val firestore = remember(appContext) {
+                FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+              }
+              val actor = signedIn.displayName.substringBefore(" ").ifBlank { "Owner" }
+              val repository = remember(
+                firestore,
+                signedIn.uid,
+                effectiveWorkspaceId,
+                actor,
+                signedIn.email,
+                signedIn.displayName,
+              ) {
+                InventoryRepository(
+                  firestore = firestore,
+                  uid = effectiveWorkspaceId,
+                  defaultActor = actor,
+                  currentUserUid = signedIn.uid,
+                  currentUserEmail = signedIn.email,
+                  currentUserName = signedIn.displayName,
                 )
-              },
-            )
+              }
+              val aiRepo = remember(preferencesStore) {
+                GeminiAiForecastRepository(apiKeyProvider = preferencesStore)
+              }
+              val invViewModel: InventoryViewModel =
+                viewModel(
+                  key = "${signedIn.uid}::$effectiveWorkspaceId",
+                  factory =
+                    InventoryViewModel.Factory(
+                      uid = signedIn.uid,
+                      userName = signedIn.displayName,
+                      userEmail = signedIn.email,
+                      repository = repository,
+                      aiForecastRepository = aiRepo,
+                      preferencesStore = preferencesStore,
+                      activeWorkspaceId = effectiveWorkspaceId,
+                    ),
+                )
+              StockPulseApp(
+                viewModel = invViewModel,
+                isDarkTheme = darkThemeEnabled,
+                onToggleTheme = { preferencesStore.setDarkThemeEnabled(!darkThemeEnabled) },
+                onSelectWorkspace = { nextWorkspaceId ->
+                  val resolved = nextWorkspaceId.ifBlank { signedIn.uid }
+                  preferencesStore.setSelectedWorkspaceId(signedIn.uid, resolved)
+                  activeWorkspaceId = resolved
+                },
+                onSignOut = { authViewModel.signOut(context) },
+                onDeleteAccount = { onDone ->
+                  authViewModel.deleteAccountAndData(
+                    context = context,
+                    deleteCloudData = { invViewModel.deleteAllCloudData() },
+                    clearLocalSecrets = { preferencesStore.clearUserGeminiKey() },
+                    onResult = { ok, msg ->
+                      if (ok) {
+                        preferencesStore.setSelectedWorkspaceId(signedIn.uid, signedIn.uid)
+                      }
+                      Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
+                      onDone(ok, msg)
+                    },
+                  )
+                },
+              )
+            }
           }
         }
       }
@@ -280,6 +311,7 @@ fun StockPulseApp(
   viewModel: InventoryViewModel,
   isDarkTheme: Boolean = true,
   onToggleTheme: () -> Unit = {},
+  onSelectWorkspace: (String) -> Unit = {},
   onSignOut: () -> Unit,
   onDeleteAccount: ((Boolean, String) -> Unit) -> Unit = { cb -> cb(false, "Unavailable") },
 ) {
@@ -298,6 +330,7 @@ fun StockPulseApp(
   var adjustingItem by remember { mutableStateOf<InventoryItem?>(null) }
   var showMovementLog by remember { mutableStateOf(false) }
   var showUserProfile by remember { mutableStateOf(false) }
+  var showTeamAccess by remember { mutableStateOf(false) }
   var showDeleteAccountConfirm by remember { mutableStateOf(false) }
   var isDeletingAccount by remember { mutableStateOf(false) }
   var showAddWarehouse by remember { mutableStateOf(false) }
@@ -378,6 +411,17 @@ fun StockPulseApp(
     viewModel.clearSnackbar()
   }
 
+  LaunchedEffect(uiState.isMembershipRevoked) {
+    if (uiState.isMembershipRevoked && !uiState.isOwnWorkspace) {
+      Toast.makeText(
+        context,
+        "Access to ${uiState.workspaceDisplayTitle} was revoked or removed. Switched back to your workspace.",
+        Toast.LENGTH_LONG,
+      ).show()
+      onSelectWorkspace(uiState.userId)
+    }
+  }
+
   if (currentTab != AppTab.HOME) {
     BackHandler { currentTab = AppTab.HOME }
   }
@@ -390,7 +434,7 @@ fun StockPulseApp(
       contentWindowInsets = WindowInsets.safeDrawing,
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       floatingActionButton = {
-        if (currentTab == AppTab.STOCK) {
+        if (currentTab == AppTab.STOCK && uiState.effectiveRole.canManageCatalog) {
           FloatingActionButton(
             onClick = {
               editingItem = null
@@ -493,6 +537,7 @@ fun StockPulseApp(
                   },
                   onOpenProfile = { showUserProfile = true },
                   onSignOut = onSignOut,
+                  onOpenTeamAccess = { showTeamAccess = true },
                 )
               AppTab.HUBS ->
                 WarehousesHubScreen(
@@ -509,6 +554,7 @@ fun StockPulseApp(
                   onAddBatch = viewModel::addBatch,
                   onDraftSuggestedPo = viewModel::createLeadTimeSuggestedPo,
                   onApplyClearance = { viewModel.applyClearanceDiscount(it) },
+                  onOpenTeamAccess = { showTeamAccess = true },
                 )
               AppTab.STOCK ->
                 InventoryScreen(
@@ -539,6 +585,7 @@ fun StockPulseApp(
                   onReportAiMessage = viewModel::reportAiMessage,
                   onOpenProfile = { showUserProfile = true },
                   onSignOut = onSignOut,
+                  onOpenTeamAccess = { showTeamAccess = true },
                 )
               AppTab.ORDERS ->
                 OperationsHubScreen(
@@ -547,6 +594,7 @@ fun StockPulseApp(
                   onSelectSection = { selectedOpsSection = it },
                   onOpenProfile = { showUserProfile = true },
                   onSignOut = onSignOut,
+                  onOpenTeamAccess = { showTeamAccess = true },
                   onApproveOrder = viewModel::approveOrder,
                   onApproveAllPending = viewModel::approveAllPending,
                   onMarkOrderSent = viewModel::markOrderSent,
@@ -617,6 +665,7 @@ fun StockPulseApp(
       prefilledSku = prefilledSkuForAdd,
       warehouses = uiState.warehouses,
       initialWarehouse = uiState.selectedWarehouseFilter.orEmpty(),
+      canDelete = uiState.effectiveRole.canDeleteRecords,
       onOpenScanner = { activeScanner = ScannerTarget.ADD_EDIT_SKU },
       onDismiss = {
         showAddEditDialog = false
@@ -638,6 +687,8 @@ fun StockPulseApp(
   adjustingItem?.let { item ->
     AdjustStockDialog(
       item = item,
+      canEditSku = uiState.effectiveRole.canManageCatalog,
+      canManageReserve = uiState.effectiveRole.canManageWarehousesAndOps,
       onDismiss = { adjustingItem = null },
       onConfirmTransaction = { type, amountOrCount, reason, warehouseName ->
         viewModel.recordTransaction(item, type, amountOrCount, reason, warehouseName)
@@ -676,10 +727,17 @@ fun StockPulseApp(
       userId = uiState.userId,
       userName = uiState.userName,
       userEmail = uiState.userEmail,
+      workspaceTitle = uiState.workspaceDisplayTitle,
+      activeRole = uiState.effectiveRole,
+      sharedWorkspaceCount = uiState.sharedWorkspaces.count { it.isActive && it.ownerUid != uiState.userId },
       hasGeminiKey = uiState.hasUserGeminiKey,
       maskedGeminiKey = uiState.maskedGeminiKey,
       isDarkTheme = isDarkTheme,
       onToggleTheme = onToggleTheme,
+      onOpenTeamAccess = {
+        showUserProfile = false
+        showTeamAccess = true
+      },
       onOpenGitHubRepo = {
         runCatching {
           context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TermsLegalCopy.GITHUB_REPO_URL)))
@@ -709,6 +767,29 @@ fun StockPulseApp(
         showDeleteAccountConfirm = true
       },
       onDismiss = { showUserProfile = false },
+    )
+  }
+
+  if (showTeamAccess) {
+    TeamAccessDialog(
+      ownUid = uiState.userId,
+      activeWorkspaceId = uiState.activeWorkspaceId,
+      organizationName = uiState.organizationName,
+      actualRole = uiState.actualRole,
+      ownerPreviewRole = uiState.ownerPreviewRole,
+      effectiveRole = uiState.effectiveRole,
+      teamMembers = uiState.teamMembers,
+      sharedWorkspaces = uiState.sharedWorkspaces,
+      onSelectWorkspace = { targetWorkspaceId ->
+        showTeamAccess = false
+        onSelectWorkspace(targetWorkspaceId)
+      },
+      onSetOwnerPreviewRole = viewModel::setOwnerPreviewRole,
+      onSaveOrganizationName = viewModel::updateOrganizationName,
+      onGrantMember = viewModel::grantTeamMemberAccess,
+      onRevokeMember = viewModel::revokeTeamMemberAccess,
+      onRemoveMember = viewModel::removeTeamMemberAccess,
+      onDismiss = { showTeamAccess = false },
     )
   }
 
@@ -771,11 +852,13 @@ fun StockPulseApp(
             val match = uiState.items.firstOrNull { it.sku.equals(clean, ignoreCase = true) }
             if (match != null) {
               adjustingItem = match
-            } else {
+            } else if (uiState.effectiveRole.canManageCatalog) {
               editingItem = null
               prefilledSkuForAdd = clean
               showAddEditDialog = true
               viewModel.showMessage("Scanned new code $clean — fill item details to add.")
+            } else {
+              viewModel.showMessage("SKU $clean not found. Ask a Manager or Owner to add new SKUs.")
             }
           }
         }

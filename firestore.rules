@@ -5,8 +5,50 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0
+        && request.auth.token.email_verified == true;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner(workspaceId) {
+      return isSignedIn() && request.auth.uid == workspaceId;
+    }
+
+    function memberDocPath(workspaceId) {
+      return /databases/$(database)/documents/users/$(workspaceId)/members/$(authEmailLower());
+    }
+
+    function hasActiveMembership(workspaceId) {
+      return hasVerifiedEmail()
+        && exists(memberDocPath(workspaceId))
+        && get(memberDocPath(workspaceId)).data.status == 'ACTIVE'
+        && get(memberDocPath(workspaceId)).data.ownerUid == workspaceId;
+    }
+
+    function memberRole(workspaceId) {
+      return get(memberDocPath(workspaceId)).data.role;
+    }
+
+    function isWorkspaceManager(workspaceId) {
+      return hasActiveMembership(workspaceId) && memberRole(workspaceId) == 'MANAGER';
+    }
+
+    function isWorkspaceEmployee(workspaceId) {
+      return hasActiveMembership(workspaceId) && memberRole(workspaceId) == 'EMPLOYEE';
+    }
+
+    function isManagerOrOwner(workspaceId) {
+      return isOwner(workspaceId) || isWorkspaceManager(workspaceId);
+    }
+
+    function isAnyMemberOrOwner(workspaceId) {
+      return isOwner(workspaceId) || hasActiveMembership(workspaceId);
     }
 
     function isValidTimestamp(ts) {
@@ -21,85 +63,208 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen;
     }
 
-    match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'email', 'updatedAt'])
-        && request.resource.data.uid == userId
+    // Shared workspace discovery pointers by normalized lowercase Google email
+    match /directory/{emailLower}/workspaces/{ownerUid} {
+      allow get: if (hasVerifiedEmail() && authEmailLower() == emailLower)
+        || isOwner(ownerUid);
+      allow list: if hasVerifiedEmail() && authEmailLower() == emailLower;
+      allow create: if isOwner(ownerUid)
+        && emailLower == emailLower.lower()
+        && isValidDirectoryEntry(emailLower, ownerUid, request.resource.data);
+      allow update: if isOwner(ownerUid)
+        && emailLower == emailLower.lower()
+        && isValidDirectoryEntry(emailLower, ownerUid, request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.memberEmail == resource.data.memberEmail
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(ownerUid)
+        || (hasVerifiedEmail() && authEmailLower() == emailLower);
+    }
+
+    // Institutional Workspace Root & Subcollections
+    match /users/{workspaceId} {
+      allow get: if isAnyMemberOrOwner(workspaceId);
+      allow list: if false;
+      allow create, update: if isOwner(workspaceId)
+        && request.resource.data.keys().hasOnly([
+            'uid', 'displayName', 'email', 'organizationName', 'updatedAt'
+          ])
+        && request.resource.data.keys().hasAll([
+            'uid', 'displayName', 'email', 'updatedAt'
+          ])
+        && request.resource.data.uid == workspaceId
         && hasValidString(request.resource.data.displayName, 120)
         && hasValidString(request.resource.data.email, 160)
+        && (!('organizationName' in request.resource.data)
+            || hasValidString(request.resource.data.organizationName, 120))
         && isValidTimestamp(request.resource.data.updatedAt);
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(workspaceId);
+
+      match /members/{emailLower} {
+        allow get: if isOwner(workspaceId)
+          || isWorkspaceManager(workspaceId)
+          || (hasVerifiedEmail() && authEmailLower() == emailLower);
+        allow list: if isOwner(workspaceId) || isWorkspaceManager(workspaceId);
+        allow create: if isOwner(workspaceId)
+          && emailLower == emailLower.lower()
+          && isValidMember(workspaceId, emailLower, request.resource.data);
+        allow update: if isOwner(workspaceId)
+          && emailLower == emailLower.lower()
+          && isValidMember(workspaceId, emailLower, request.resource.data)
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.grantedByUid == resource.data.grantedByUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(workspaceId);
+      }
 
       match /items/{itemId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidItemCreate(request.resource.data);
-        allow update: if isOwner(userId)
-          && isValidItemCreate(request.resource.data)
-          && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isManagerOrOwner(workspaceId)
+          && isValidItem(request.resource.data);
+        allow update: if (
+            isManagerOrOwner(workspaceId)
+            && isValidItem(request.resource.data)
+            && request.resource.data.createdAt == resource.data.createdAt
+          ) || (
+            isWorkspaceEmployee(workspaceId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['quantity', 'warehouseQuantities', 'updatedAt'])
+            && request.resource.data.quantity is int
+            && request.resource.data.quantity >= 0
+            && request.resource.data.warehouseQuantities is map
+            && isValidTimestamp(request.resource.data.updatedAt)
+            && request.resource.data.createdAt == resource.data.createdAt
+          );
+        allow delete: if isOwner(workspaceId);
       }
 
       match /movements/{movementId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidMovement(request.resource.data);
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isAnyMemberOrOwner(workspaceId)
+          && isValidMovement(request.resource.data);
         allow update: if false;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
 
       match /orders/{orderId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidOrder(request.resource.data);
-        allow update: if isOwner(userId)
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if (
+            isManagerOrOwner(workspaceId)
+            && isValidOrder(request.resource.data)
+          ) || (
+            isWorkspaceEmployee(workspaceId)
+            && isValidOrder(request.resource.data)
+            && request.resource.data.status == 'PENDING'
+          );
+        allow update: if isManagerOrOwner(workspaceId)
           && isValidOrder(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
 
       match /warehouses/{warehouseId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidWarehouse(request.resource.data);
-        allow update: if isOwner(userId)
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isManagerOrOwner(workspaceId)
+          && isValidWarehouse(request.resource.data);
+        allow update: if isManagerOrOwner(workspaceId)
           && isValidWarehouse(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
 
       match /batches/{batchId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidBatch(request.resource.data);
-        allow update: if isOwner(userId)
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isManagerOrOwner(workspaceId)
+          && isValidBatch(request.resource.data);
+        allow update: if isManagerOrOwner(workspaceId)
           && isValidBatch(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
 
       match /vehicles/{vehicleId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidVehicle(request.resource.data);
-        allow update: if isOwner(userId)
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isManagerOrOwner(workspaceId)
+          && isValidVehicle(request.resource.data);
+        allow update: if isManagerOrOwner(workspaceId)
           && isValidVehicle(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
 
       match /backupSuppliers/{supplierId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidBackupSupplier(request.resource.data);
-        allow update: if isOwner(userId)
+        allow read: if isAnyMemberOrOwner(workspaceId);
+        allow create: if isManagerOrOwner(workspaceId)
+          && isValidBackupSupplier(request.resource.data);
+        allow update: if isManagerOrOwner(workspaceId)
           && isValidBackupSupplier(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(workspaceId);
       }
     }
 
-    function isValidItemCreate(data) {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidMember(workspaceId, emailLower, data) {
+      return data.keys().hasOnly([
+          'email', 'displayName', 'role', 'status', 'ownerUid',
+          'ownerName', 'organizationName', 'grantedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'email', 'displayName', 'role', 'status', 'ownerUid',
+          'ownerName', 'organizationName', 'grantedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.email == emailLower
+        && hasValidNonEmptyString(data.email, 160)
+        && hasValidNonEmptyString(data.displayName, 120)
+        && data.role in ['MANAGER', 'EMPLOYEE']
+        && data.status in ['ACTIVE', 'REVOKED']
+        && data.ownerUid == workspaceId
+        && data.grantedByUid == workspaceId
+        && hasValidString(data.ownerName, 120)
+        && hasValidString(data.organizationName, 120)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(emailLower, ownerUid, data) {
+      return data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'organizationName', 'memberEmail',
+          'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'ownerUid', 'ownerName', 'organizationName', 'memberEmail',
+          'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid == ownerUid
+        && data.memberEmail == emailLower
+        && hasValidNonEmptyString(data.memberEmail, 160)
+        && hasValidString(data.ownerName, 120)
+        && hasValidString(data.organizationName, 120)
+        && data.role in ['MANAGER', 'EMPLOYEE']
+        && data.status in ['ACTIVE', 'REVOKED']
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidItem(data) {
       return data.keys().hasOnly([
           'sku', 'name', 'category', 'supplier', 'quantity', 'reorderPoint',
           'reorderQuantity', 'dailyUsageRate', 'leadTimeDays', 'unitCost',
           'sellingPrice', 'reserveQuantity', 'batchCode', 'expiryDateMillis',
           'binLocation', 'warehouseQuantities', 'warehouseBins',
           'autoReorderEnabled', 'hsnCode', 'gstRatePercent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'sku', 'name', 'category', 'supplier', 'quantity', 'reorderPoint',
+          'reorderQuantity', 'dailyUsageRate', 'leadTimeDays', 'unitCost',
+          'sellingPrice', 'reserveQuantity', 'batchCode', 'binLocation',
+          'warehouseQuantities', 'warehouseBins', 'autoReorderEnabled',
+          'createdAt', 'updatedAt'
         ])
         && hasValidNonEmptyString(data.sku, 64)
         && hasValidNonEmptyString(data.name, 140)
@@ -114,19 +279,23 @@ service cloud.firestore {
         && data.sellingPrice is number && data.sellingPrice >= 0
         && data.reserveQuantity is int && data.reserveQuantity >= 0
         && hasValidString(data.batchCode, 64)
-        && (data.expiryDateMillis == null || data.expiryDateMillis is int)
+        && (!('expiryDateMillis' in data) || data.expiryDateMillis == null || data.expiryDateMillis is int)
         && hasValidString(data.binLocation, 64)
         && data.warehouseQuantities is map
         && data.warehouseBins is map
         && data.autoReorderEnabled is bool
         && (!('hsnCode' in data) || hasValidString(data.hsnCode, 24))
-        && (!('gstRatePercent' in data) || (data.gstRatePercent is int && data.gstRatePercent >= 0 && data.gstRatePercent <= 28))
+        && (!('gstRatePercent' in data) || (data.gstRatePercent is int && data.gstRatePercent in [0, 5, 12, 18, 28]))
         && isValidTimestamp(data.createdAt)
         && isValidTimestamp(data.updatedAt);
     }
 
     function isValidMovement(data) {
       return data.keys().hasOnly([
+          'itemDocId', 'itemName', 'sku', 'type', 'delta',
+          'resultingQuantity', 'reason', 'actor', 'warehouseName', 'createdAt'
+        ])
+        && data.keys().hasAll([
           'itemDocId', 'itemName', 'sku', 'type', 'delta',
           'resultingQuantity', 'reason', 'actor', 'warehouseName', 'createdAt'
         ])
@@ -148,6 +317,11 @@ service cloud.firestore {
           'estimatedCost', 'status', 'autoGenerated', 'rationale',
           'createdAt', 'updatedAt'
         ])
+        && data.keys().hasAll([
+          'itemDocId', 'itemName', 'sku', 'supplier', 'orderQuantity',
+          'estimatedCost', 'status', 'autoGenerated', 'rationale',
+          'createdAt', 'updatedAt'
+        ])
         && hasValidNonEmptyString(data.itemDocId, 128)
         && hasValidNonEmptyString(data.itemName, 140)
         && hasValidNonEmptyString(data.sku, 64)
@@ -163,6 +337,7 @@ service cloud.firestore {
 
     function isValidWarehouse(data) {
       return data.keys().hasOnly(['name', 'code', 'binsCsv', 'primaryLocation', 'createdAt'])
+        && data.keys().hasAll(['name', 'code', 'binsCsv', 'primaryLocation', 'createdAt'])
         && hasValidNonEmptyString(data.name, 100)
         && hasValidString(data.code, 24)
         && hasValidString(data.binsCsv, 400)
@@ -174,17 +349,24 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'itemDocId', 'sku', 'itemName', 'code', 'quantity', 'expiryDateMillis', 'createdAt'
         ])
+        && data.keys().hasAll([
+          'itemDocId', 'sku', 'itemName', 'code', 'quantity', 'createdAt'
+        ])
         && hasValidNonEmptyString(data.itemDocId, 128)
         && hasValidNonEmptyString(data.sku, 64)
         && hasValidNonEmptyString(data.itemName, 140)
         && hasValidNonEmptyString(data.code, 64)
         && data.quantity is int && data.quantity >= 0
-        && (data.expiryDateMillis == null || data.expiryDateMillis is int)
+        && (!('expiryDateMillis' in data) || data.expiryDateMillis == null || data.expiryDateMillis is int)
         && isValidTimestamp(data.createdAt);
     }
 
     function isValidVehicle(data) {
       return data.keys().hasOnly([
+          'plate', 'vehicleType', 'supplier', 'dayOffset', 'hour',
+          'minute', 'dock', 'cargoSummary', 'cargoPairs', 'createdAt'
+        ])
+        && data.keys().hasAll([
           'plate', 'vehicleType', 'supplier', 'dayOffset', 'hour',
           'minute', 'dock', 'cargoSummary', 'cargoPairs', 'createdAt'
         ])
@@ -202,6 +384,9 @@ service cloud.firestore {
 
     function isValidBackupSupplier(data) {
       return data.keys().hasOnly([
+          'mainSupplier', 'backupName', 'leadTimeDays', 'priceDeltaLabel', 'createdAt'
+        ])
+        && data.keys().hasAll([
           'mainSupplier', 'backupName', 'leadTimeDays', 'priceDeltaLabel', 'createdAt'
         ])
         && hasValidNonEmptyString(data.mainSupplier, 100)

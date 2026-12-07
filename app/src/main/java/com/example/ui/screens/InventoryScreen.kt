@@ -102,7 +102,7 @@ fun InventoryScreen(
               maxLines = 1,
             )
             Text(
-              text = "${uiState.items.size} SKUs · ${uiState.totalUnits} units · ${uiState.warehouses.size} hubs",
+              text = "${uiState.workspaceDisplayTitle} · ${uiState.effectiveRole.label} · ${uiState.items.size} SKUs · ${uiState.totalUnits} u",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.primary,
               maxLines = 1,
@@ -224,15 +224,17 @@ fun InventoryScreen(
               },
             )
           }
-          item {
-            AssistChip(
-              onClick = onOpenAddWarehouse,
-              label = { Text("Add Hub", maxLines = 1) },
-              leadingIcon = {
-                Icon(Icons.Filled.Add, contentDescription = "Add warehouse", modifier = Modifier.size(16.dp))
-              },
-              modifier = Modifier.testTag("stock_add_warehouse_chip"),
-            )
+          if (uiState.effectiveRole.canManageWarehousesAndOps) {
+            item {
+              AssistChip(
+                onClick = onOpenAddWarehouse,
+                label = { Text("Add Hub", maxLines = 1) },
+                leadingIcon = {
+                  Icon(Icons.Filled.Add, contentDescription = "Add warehouse", modifier = Modifier.size(16.dp))
+                },
+                modifier = Modifier.testTag("stock_add_warehouse_chip"),
+              )
+            }
           }
         }
       }

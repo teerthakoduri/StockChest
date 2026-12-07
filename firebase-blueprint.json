@@ -2,15 +2,50 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated StockPulse AI user profile",
+      "description": "Authenticated StockChest workspace owner profile and organization metadata",
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
         "displayName": { "type": "string" },
         "email": { "type": "string" },
+        "organizationName": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName", "email", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Institutional role assignment (MANAGER or EMPLOYEE) granted by workspace owner",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["MANAGER", "EMPLOYEE"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "organizationName": { "type": "string" },
+        "grantedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "status", "ownerUid", "ownerName", "organizationName", "grantedByUid", "createdAt", "updatedAt"]
+    },
+    "WorkspaceDirectoryEntry": {
+      "title": "WorkspaceDirectoryEntry",
+      "description": "Per-email lookup pointer so invited Managers and Employees discover shared workspaces",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "organizationName": { "type": "string" },
+        "memberEmail": { "type": "string" },
+        "role": { "type": "string", "enum": ["MANAGER", "EMPLOYEE"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerName", "organizationName", "memberEmail", "role", "status", "createdAt", "updatedAt"]
     },
     "InventoryItem": {
       "title": "InventoryItem",
@@ -35,6 +70,8 @@
         "warehouseQuantities": { "type": "object" },
         "warehouseBins": { "type": "object" },
         "autoReorderEnabled": { "type": "boolean" },
+        "hsnCode": { "type": "string" },
+        "gstRatePercent": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -138,37 +175,45 @@
     }
   },
   "firestore": {
-    "/users/{userId}": {
+    "/directory/{emailLower}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceDirectoryEntry" },
+      "description": "Shared workspace discovery pointer by verified Google email"
+    },
+    "/users/{workspaceId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "User profile document"
+      "description": "Workspace owner profile and organization metadata"
     },
-    "/users/{userId}/items/{itemId}": {
+    "/users/{workspaceId}/members/{emailLower}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Manager and Employee role grants inside an institutional workspace"
+    },
+    "/users/{workspaceId}/items/{itemId}": {
       "schema": { "$ref": "#/entities/InventoryItem" },
-      "description": "User inventory SKUs"
+      "description": "Workspace inventory SKUs"
     },
-    "/users/{userId}/movements/{movementId}": {
+    "/users/{workspaceId}/movements/{movementId}": {
       "schema": { "$ref": "#/entities/StockMovement" },
-      "description": "User stock movement history"
+      "description": "Workspace stock movement history"
     },
-    "/users/{userId}/orders/{orderId}": {
+    "/users/{workspaceId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/ReorderOrder" },
-      "description": "User supplier purchase orders"
+      "description": "Workspace supplier purchase orders"
     },
-    "/users/{userId}/warehouses/{warehouseId}": {
+    "/users/{workspaceId}/warehouses/{warehouseId}": {
       "schema": { "$ref": "#/entities/WarehouseLocation" },
-      "description": "User warehouse locations and bin zones"
+      "description": "Workspace warehouse locations and bin zones"
     },
-    "/users/{userId}/batches/{batchId}": {
+    "/users/{workspaceId}/batches/{batchId}": {
       "schema": { "$ref": "#/entities/ProductBatch" },
-      "description": "User FIFO product batches"
+      "description": "Workspace FIFO product batches"
     },
-    "/users/{userId}/vehicles/{vehicleId}": {
+    "/users/{workspaceId}/vehicles/{vehicleId}": {
       "schema": { "$ref": "#/entities/DeliveryVehicle" },
-      "description": "User inbound delivery vehicles"
+      "description": "Workspace inbound delivery vehicles"
     },
-    "/users/{userId}/backupSuppliers/{supplierId}": {
+    "/users/{workspaceId}/backupSuppliers/{supplierId}": {
       "schema": { "$ref": "#/entities/BackupSupplier" },
-      "description": "User backup supplier mappings"
+      "description": "Workspace backup supplier mappings"
     }
   }
 }

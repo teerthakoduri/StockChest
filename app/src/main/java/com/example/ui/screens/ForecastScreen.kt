@@ -92,6 +92,7 @@ fun ForecastScreen(
   onReportAiMessage: (Int) -> Unit = {},
   onOpenProfile: () -> Unit,
   onSignOut: () -> Unit,
+  onOpenTeamAccess: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var questionInput by remember { mutableStateOf("") }
@@ -116,8 +117,12 @@ fun ForecastScreen(
           userId = uiState.userId,
           userName = uiState.userName,
           userEmail = uiState.userEmail,
+          workspaceTitle = uiState.workspaceDisplayTitle,
+          activeRole = uiState.effectiveRole,
+          isPreviewRole = uiState.isPreviewingRole,
           onOpenProfile = onOpenProfile,
           onSignOut = onSignOut,
+          onOpenTeamAccess = onOpenTeamAccess,
         )
       }
 
@@ -319,37 +324,41 @@ fun ForecastScreen(
               )
             }
           }
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            if (uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
-              FilledTonalButton(
-                onClick = onRunOfflineAnalytics,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f).testTag("offline_analytics_button"),
-              ) {
-                Text("Built-in Math", maxLines = 1, overflow = TextOverflow.Ellipsis)
-              }
-            }
-            FilledTonalButton(
-              onClick = onRunAutoReorderSweep,
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.weight(1f).testTag("auto_reorder_sweep_button"),
+          if (uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH || uiState.effectiveRole.canManageCatalog) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(4.dp))
-              Text("Auto-Order", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (uiState.pendingOrderCount > 0) {
-              FilledTonalButton(
-                onClick = onApproveAllPending,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f).testTag("ai_approve_all_button"),
-              ) {
-                Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Approve (${uiState.pendingOrderCount})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+              if (uiState.aiForecastMode != AiForecastMode.BUILTIN_MATH) {
+                FilledTonalButton(
+                  onClick = onRunOfflineAnalytics,
+                  shape = RoundedCornerShape(12.dp),
+                  modifier = Modifier.weight(1f).testTag("offline_analytics_button"),
+                ) {
+                  Text("Built-in Math", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+              }
+              if (uiState.effectiveRole.canManageCatalog) {
+                FilledTonalButton(
+                  onClick = onRunAutoReorderSweep,
+                  shape = RoundedCornerShape(12.dp),
+                  modifier = Modifier.weight(1f).testTag("auto_reorder_sweep_button"),
+                ) {
+                  Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(4.dp))
+                  Text("Auto-Order", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (uiState.pendingOrderCount > 0) {
+                  FilledTonalButton(
+                    onClick = onApproveAllPending,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).testTag("ai_approve_all_button"),
+                  ) {
+                    Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Approve (${uiState.pendingOrderCount})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  }
+                }
               }
             }
           }
@@ -505,6 +514,7 @@ fun ForecastScreen(
             items(summary.forecasts, key = { it.itemId }) { forecast ->
               ForecastItemCard(
                 forecast = forecast,
+                canApplyForecast = uiState.effectiveRole.canManageCatalog,
                 onApply = { onApplyForecast(forecast) },
               )
             }
@@ -730,6 +740,7 @@ private fun IntelligenceInsightsRow(summary: AiForecastSummary) {
 @Composable
 private fun ForecastItemCard(
   forecast: DemandForecast,
+  canApplyForecast: Boolean,
   onApply: () -> Unit,
 ) {
   val riskColor =
@@ -803,16 +814,18 @@ private fun ForecastItemCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      Spacer(Modifier.height(10.dp))
-      OutlinedButton(
-        onClick = onApply,
-        modifier = Modifier.fillMaxWidth().testTag("apply_forecast_${forecast.sku}"),
-      ) {
-        Text(
-          "Set Reorder @ ${forecast.recommendedReorderPoint} & Queue PO",
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+      if (canApplyForecast) {
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+          onClick = onApply,
+          modifier = Modifier.fillMaxWidth().testTag("apply_forecast_${forecast.sku}"),
+        ) {
+          Text(
+            "Set Reorder @ ${forecast.recommendedReorderPoint} & Queue PO",
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
     }
   }

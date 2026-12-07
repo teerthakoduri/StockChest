@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
@@ -78,6 +79,7 @@ import com.example.R
 import com.example.data.local.DeliveryVehicle
 import com.example.data.local.InventoryItem
 import com.example.data.local.StockHealth
+import com.example.data.local.WorkspaceRole
 import com.example.ui.theme.CobaltBright
 import com.example.ui.theme.CobaltPrimary
 import com.example.ui.theme.CyanAccent
@@ -101,13 +103,26 @@ fun UserIdentityBanner(
   userId: String,
   userName: String,
   userEmail: String,
+  workspaceTitle: String = "",
+  activeRole: WorkspaceRole = WorkspaceRole.OWNER,
+  isPreviewRole: Boolean = false,
   onOpenProfile: () -> Unit,
   onSignOut: () -> Unit,
+  onOpenTeamAccess: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   val isDarkTheme = LocalIsDarkTheme.current
   val onToggleTheme = LocalToggleDarkTheme.current
   val primary = MaterialTheme.colorScheme.primary
+  val roleColor =
+    when (activeRole) {
+      WorkspaceRole.OWNER -> primary
+      WorkspaceRole.MANAGER -> StatusHealthy
+      WorkspaceRole.EMPLOYEE -> StatusWarning
+    }
+  val roleTagText =
+    if (isPreviewRole) "${activeRole.label.uppercase()} PREVIEW"
+    else activeRole.label.uppercase()
   val shortUid = remember(userId) {
     if (userId.length > 10) "${userId.take(6)}...${userId.takeLast(4)}" else userId
   }
@@ -133,27 +148,47 @@ fun UserIdentityBanner(
         )
         PulsingTelemetryDot(color = StatusHealthy, size = 7.dp)
       }
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = userName.ifBlank { "Signed-in User" },
-          style = MaterialTheme.typography.labelLarge,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSurface,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = workspaceTitle.ifBlank { userName.ifBlank { "Signed-in User" } },
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+          )
+          Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = roleColor.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, roleColor.copy(alpha = 0.4f)),
+          ) {
+            Text(
+              text = roleTagText,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = roleColor,
+              modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+              maxLines = 1,
+            )
+          }
+        }
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Surface(
             shape = RoundedCornerShape(6.dp),
-            color = primary.copy(alpha = 0.14f),
+            color = primary.copy(alpha = 0.12f),
           ) {
             Text(
               text = "UID: $shortUid",
               style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.SemiBold,
               color = primary,
               modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
               maxLines = 1,
@@ -168,6 +203,18 @@ fun UserIdentityBanner(
               overflow = TextOverflow.Ellipsis,
             )
           }
+        }
+      }
+      if (onOpenTeamAccess != null) {
+        IconButton(
+          onClick = onOpenTeamAccess,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("banner_team_access_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Groups,
+            contentDescription = "Team, Roles & Workspace",
+            tint = primary,
+          )
         }
       }
       if (onToggleTheme != null) {

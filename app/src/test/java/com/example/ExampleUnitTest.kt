@@ -12,9 +12,12 @@ import com.example.data.local.TermsLegalCopy
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
+import com.example.data.local.SharedWorkspaceSummary
 import com.example.data.local.StockHealth
 import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
+import com.example.data.local.WorkspaceMembership
+import com.example.data.local.WorkspaceRole
 import com.example.data.repository.StockMath
 import com.example.util.IndiaFormat
 import kotlinx.coroutines.flow.first
@@ -354,5 +357,57 @@ class ExampleUnitTest {
     assertEquals(AiForecastMode.BUILTIN_MATH, AiForecastMode.fromKey("builtin_math"))
     assertEquals(AiForecastMode.GEMINI_BYOK, AiForecastMode.fromKey("gemini_byok"))
     assertEquals(AiForecastMode.BOTH_OPTIONAL, AiForecastMode.fromKey("unknown"))
+  }
+
+  @Test
+  fun workspaceRole_enforcesExactInstitutionalPermissionMatrixAndNormalization() {
+    // OWNER has every administrative & operational privilege
+    assertTrue(WorkspaceRole.OWNER.canManageTeam)
+    assertTrue(WorkspaceRole.OWNER.canDeleteRecords)
+    assertTrue(WorkspaceRole.OWNER.canRestoreBackup)
+    assertTrue(WorkspaceRole.OWNER.canManageCatalog)
+    assertTrue(WorkspaceRole.OWNER.canManageWarehousesAndOps)
+    assertTrue(WorkspaceRole.OWNER.canApproveOrders)
+    assertTrue(WorkspaceRole.OWNER.canAdjustStock)
+    assertTrue(WorkspaceRole.OWNER.canRequestPendingOrder)
+
+    // MANAGER can operate catalog/warehouses/POs, NOT team management, deletes, or backup restore
+    assertFalse(WorkspaceRole.MANAGER.canManageTeam)
+    assertFalse(WorkspaceRole.MANAGER.canDeleteRecords)
+    assertFalse(WorkspaceRole.MANAGER.canRestoreBackup)
+    assertTrue(WorkspaceRole.MANAGER.canManageCatalog)
+    assertTrue(WorkspaceRole.MANAGER.canManageWarehousesAndOps)
+    assertTrue(WorkspaceRole.MANAGER.canApproveOrders)
+    assertTrue(WorkspaceRole.MANAGER.canAdjustStock)
+    assertTrue(WorkspaceRole.MANAGER.canRequestPendingOrder)
+
+    // EMPLOYEE can only adjust stock & request pending POs
+    assertFalse(WorkspaceRole.EMPLOYEE.canManageTeam)
+    assertFalse(WorkspaceRole.EMPLOYEE.canDeleteRecords)
+    assertFalse(WorkspaceRole.EMPLOYEE.canRestoreBackup)
+    assertFalse(WorkspaceRole.EMPLOYEE.canManageCatalog)
+    assertFalse(WorkspaceRole.EMPLOYEE.canManageWarehousesAndOps)
+    assertFalse(WorkspaceRole.EMPLOYEE.canApproveOrders)
+    assertTrue(WorkspaceRole.EMPLOYEE.canAdjustStock)
+    assertTrue(WorkspaceRole.EMPLOYEE.canRequestPendingOrder)
+
+    // Fail-safe parsing never escalates unrecognized or null role strings
+    assertEquals(WorkspaceRole.OWNER, WorkspaceRole.fromString(" owner "))
+    assertEquals(WorkspaceRole.MANAGER, WorkspaceRole.fromString("Manager"))
+    assertEquals(WorkspaceRole.EMPLOYEE, WorkspaceRole.fromString("ADMIN"))
+    assertEquals(WorkspaceRole.EMPLOYEE, WorkspaceRole.fromString(null))
+    assertEquals("raj.sharma@example.com", WorkspaceRole.normalizeEmail("  Raj.Sharma@Example.COM "))
+
+    val activeMember = WorkspaceMembership(email = "bob@example.com", role = WorkspaceRole.MANAGER, status = "active")
+    val revokedMember = activeMember.copy(status = "REVOKED")
+    assertTrue(activeMember.isActive)
+    assertFalse(revokedMember.isActive)
+
+    val wsOrg = SharedWorkspaceSummary(ownerUid = "o1", ownerName = "Alice", organizationName = "Koduri Hub")
+    val wsOwnerFallback = SharedWorkspaceSummary(ownerUid = "o1", ownerName = "Alice", organizationName = "")
+    val wsDefault = SharedWorkspaceSummary(ownerUid = "o1", ownerName = "", organizationName = "")
+    assertEquals("Koduri Hub", wsOrg.displayTitle)
+    assertEquals("Alice", wsOwnerFallback.displayTitle)
+    assertEquals("Shared Organization", wsDefault.displayTitle)
   }
 }

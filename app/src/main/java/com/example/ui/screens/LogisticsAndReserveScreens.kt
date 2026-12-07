@@ -98,7 +98,8 @@ fun LogisticsFlowSection(
     flowList.filter { it.runsOutDayOffset != null }.sortedBy { it.runsOutDayOffset }
   }
 
-  var showAddVehicle by remember { mutableStateOf(false) }
+  val canManageOps = uiState.effectiveRole.canManageWarehousesAndOps
+  var showAddVehicle by remember(canManageOps) { mutableStateOf(false) }
   var plate by remember { mutableStateOf("") }
   var vehicleType by remember { mutableStateOf("Tata Ace") }
   var supplier by remember { mutableStateOf("") }
@@ -135,17 +136,19 @@ fun LogisticsFlowSection(
             Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = CobaltPrimary)
             Text("Inbound Delivery Schedule", style = MaterialTheme.typography.titleMedium)
           }
-          FilledTonalButton(
-            onClick = { showAddVehicle = !showAddVehicle },
-            modifier = Modifier.testTag("toggle_add_vehicle_button"),
-          ) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (showAddVehicle) "Hide" else "Schedule")
+          if (canManageOps) {
+            FilledTonalButton(
+              onClick = { showAddVehicle = !showAddVehicle },
+              modifier = Modifier.testTag("toggle_add_vehicle_button"),
+            ) {
+              Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showAddVehicle) "Hide" else "Schedule")
+            }
           }
         }
 
-        if (showAddVehicle) {
+        if (canManageOps && showAddVehicle) {
           LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(IndiaFormat.INDIAN_FLEET_TYPES) { preset ->
               FilterChip(
@@ -470,6 +473,7 @@ fun ReserveAndBackupSection(
   val outWithReserve = remember(withReserve) { withReserve.count { it.quantity == 0 } }
   val reserveValue = remember(withReserve) { withReserve.sumOf { it.reserveQuantity * it.unitCost } }
 
+  val canManageOps = uiState.effectiveRole.canManageWarehousesAndOps
   var mainSupplier by remember { mutableStateOf("") }
   var backupName by remember { mutableStateOf("") }
   var leadTimeText by remember { mutableStateOf("3") }
@@ -535,21 +539,29 @@ fun ReserveAndBackupSection(
                   Text("Rsv: ${item.reserveQuantity}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = PurpleTertiary)
                 }
                 Text("Main: ${item.quantity} · $coverDays", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Button(
-                    onClick = { onReleaseReserve(item) },
-                    enabled = item.reserveQuantity > 0,
-                    modifier = Modifier.weight(1f),
-                  ) {
-                    Text("Release", maxLines = 1)
+                if (canManageOps) {
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                      onClick = { onReleaseReserve(item) },
+                      enabled = item.reserveQuantity > 0,
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Text("Release", maxLines = 1)
+                    }
+                    OutlinedButton(
+                      onClick = { onHoldReserve(item) },
+                      enabled = item.quantity >= 10,
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Text("Hold 10 Back", maxLines = 1)
+                    }
                   }
-                  OutlinedButton(
-                    onClick = { onHoldReserve(item) },
-                    enabled = item.quantity >= 10,
-                    modifier = Modifier.weight(1f),
-                  ) {
-                    Text("Hold 10 Back", maxLines = 1)
-                  }
+                } else {
+                  Text(
+                    "Reserve vault changes require Manager or Owner role.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
                 }
               }
             }
@@ -569,49 +581,57 @@ fun ReserveAndBackupSection(
           Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = CobaltPrimary)
           Text("Backup Suppliers", style = MaterialTheme.typography.titleMedium)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(
-            value = mainSupplier,
-            onValueChange = { mainSupplier = it },
-            label = { Text("Main Supplier") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-          )
-          OutlinedTextField(
-            value = backupName,
-            onValueChange = { backupName = it },
-            label = { Text("Backup Name") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-          )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-          OutlinedTextField(
-            value = leadTimeText,
-            onValueChange = { leadTimeText = it.filter(Char::isDigit) },
-            label = { Text("Lead Days") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-          )
-          OutlinedTextField(
-            value = priceDelta,
-            onValueChange = { priceDelta = it },
-            label = { Text("Cost Delta") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-          )
-          Button(
-            onClick = {
-              onAddBackupSupplier(mainSupplier, backupName, leadTimeText.toIntOrNull() ?: 3, priceDelta)
-              mainSupplier = ""
-              backupName = ""
-            },
-            enabled = mainSupplier.isNotBlank() && backupName.isNotBlank(),
-            modifier = Modifier.testTag("add_backup_supplier_button"),
-          ) {
-            Text("Add")
+        if (canManageOps) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+              value = mainSupplier,
+              onValueChange = { mainSupplier = it },
+              label = { Text("Main Supplier") },
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+              value = backupName,
+              onValueChange = { backupName = it },
+              label = { Text("Backup Name") },
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
           }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+              value = leadTimeText,
+              onValueChange = { leadTimeText = it.filter(Char::isDigit) },
+              label = { Text("Lead Days") },
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+              value = priceDelta,
+              onValueChange = { priceDelta = it },
+              label = { Text("Cost Delta") },
+              singleLine = true,
+              modifier = Modifier.weight(1f),
+            )
+            Button(
+              onClick = {
+                onAddBackupSupplier(mainSupplier, backupName, leadTimeText.toIntOrNull() ?: 3, priceDelta)
+                mainSupplier = ""
+                backupName = ""
+              },
+              enabled = mainSupplier.isNotBlank() && backupName.isNotBlank(),
+              modifier = Modifier.testTag("add_backup_supplier_button"),
+            ) {
+              Text("Add")
+            }
+          }
+        } else {
+          Text(
+            "Adding or switching backup suppliers requires Manager or Owner role.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         uiState.backupSuppliers.forEach { bk ->
           val openCount =
@@ -637,12 +657,14 @@ fun ReserveAndBackupSection(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
-              FilledTonalButton(
-                onClick = { onSwitchSupplierToBackup(bk.mainSupplier) },
-                enabled = openCount > 0,
-                modifier = Modifier.testTag("switch_backup_${bk.mainSupplier}"),
-              ) {
-                Text("Switch", maxLines = 1)
+              if (canManageOps) {
+                FilledTonalButton(
+                  onClick = { onSwitchSupplierToBackup(bk.mainSupplier) },
+                  enabled = openCount > 0,
+                  modifier = Modifier.testTag("switch_backup_${bk.mainSupplier}"),
+                ) {
+                  Text("Switch", maxLines = 1)
+                }
               }
             }
           }

@@ -18,9 +18,12 @@ import com.example.data.local.MovementType
 import com.example.data.local.ProductBatch
 import com.example.data.local.ReorderOrder
 import com.example.data.local.ReorderStatus
+import com.example.data.local.SharedWorkspaceSummary
 import com.example.data.local.StockHealth
 import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
+import com.example.data.local.WorkspaceMembership
+import com.example.data.local.WorkspaceRole
 import com.example.data.repository.InventoryRepository
 import com.example.data.repository.StockMath
 import kotlinx.coroutines.CancellationException
@@ -102,10 +105,29 @@ private data class AiSnapshot(
   val aiForecastMode: AiForecastMode,
 )
 
+private data class TeamSnapshot(
+  val organizationName: String,
+  val workspaceOwnerName: String,
+  val resolvedMemberRole: WorkspaceRole?,
+  val hasRoleSnapshot: Boolean,
+  val teamMembers: List<WorkspaceMembership>,
+  val sharedWorkspaces: List<SharedWorkspaceSummary>,
+  val ownerPreviewRole: WorkspaceRole,
+)
+
 data class InventoryUiState(
   val userId: String = "",
   val userName: String = "",
   val userEmail: String = "",
+  val activeWorkspaceId: String = "",
+  val workspaceOwnerName: String = "",
+  val organizationName: String = "",
+  val actualRole: WorkspaceRole = WorkspaceRole.OWNER,
+  val ownerPreviewRole: WorkspaceRole = WorkspaceRole.OWNER,
+  val effectiveRole: WorkspaceRole = WorkspaceRole.OWNER,
+  val isMembershipRevoked: Boolean = false,
+  val teamMembers: List<WorkspaceMembership> = emptyList(),
+  val sharedWorkspaces: List<SharedWorkspaceSummary> = emptyList(),
   val items: List<InventoryItem> = emptyList(),
   val filteredItems: List<InventoryItem> = emptyList(),
   val categories: List<String> = emptyList(),
@@ -137,7 +159,20 @@ data class InventoryUiState(
   val maskedGeminiKey: String? = null,
   val aiSetupSkipped: Boolean = false,
   val aiForecastMode: AiForecastMode = AiForecastMode.BOTH_OPTIONAL,
-)
+) {
+  val isOwnWorkspace: Boolean
+    get() = activeWorkspaceId.isBlank() || activeWorkspaceId == userId
+
+  val isPreviewingRole: Boolean
+    get() = actualRole == WorkspaceRole.OWNER && ownerPreviewRole != WorkspaceRole.OWNER
+
+  val workspaceDisplayTitle: String
+    get() =
+      organizationName.ifBlank {
+        if (isOwnWorkspace) "${userName.substringBefore(" ").ifBlank { "My" }} StockChest"
+        else workspaceOwnerName.ifBlank { "Shared Workspace" }
+      }
+}
 
 class InventoryViewModel(
   private val uid: String,
@@ -146,6 +181,7 @@ class InventoryViewModel(
   private val repository: InventoryRepository,
   private val aiForecastRepository: AiForecastRepository,
   private val preferencesStore: AppPreferencesStore? = null,
+  private val activeWorkspaceId: String = uid,
 ) : ViewModel() {
 
   private val searchQuery = MutableStateFlow("")
@@ -160,6 +196,23 @@ class InventoryViewModel(
   private val fallbackMaskedKey = MutableStateFlow<String?>(null)
   private val fallbackAiSkipped = MutableStateFlow(false)
   private val fallbackAiMode = MutableStateFlow(AiForecastMode.BOTH_OPTIONAL)
+  private val ownerPreviewRole = MutableStateFlow(WorkspaceRole.OWNER)
+  private val roleLoaded = MutableStateFlow(activeWorkspaceId == uid)
+  private val resolvedMemberRole =
+    MutableStateFlow<WorkspaceRole?>(if (activeWorkspaceId == uid) WorkspaceRole.OWNER else null)
+
+  init {
+    viewModelScope.launch {
+      if (activeWorkspaceId == uid) {
+        repository.ensureOwnWorkspaceProfile()
+      } else {
+        repository.currentUserMemberRole.collect { role ->
+          resolvedMemberRole.value = role
+          roleLoaded.value = true
+        }
+      }
+    }
+  }
 
   private val _snackbarMessage = MutableStateFlow<String?>(null)
   val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -230,8 +283,35 @@ class InventoryViewModel(
       )
     }
 
+  private val teamFlow =
+    combine(
+      combine(repository.workspaceProfile, resolvedMemberRole, roleLoaded) { prof, role, loaded ->
+        Triple(prof, role, loaded)
+      },
+      repository.teamMembers,
+      repository.sharedWorkspaces,
+      ownerPreviewRole,
+    ) { (prof, role, loaded), members, shared, preview ->
+      TeamSnapshot(
+        organizationName = prof.first,
+        workspaceOwnerName = prof.second,
+        resolvedMemberRole = role,
+        hasRoleSnapshot = loaded,
+        teamMembers = members,
+        sharedWorkspaces = shared,
+        ownerPreviewRole = preview,
+      )
+    }
+
   val uiState: StateFlow<InventoryUiState> =
-    combine(coreFlow, opsFlow, filterFlow, aiFlow) { core, ops, flt, ai ->
+    combine(coreFlow, opsFlow, filterFlow, aiFlow, teamFlow) { core, ops, flt, ai, team ->
+        val actual =
+          if (activeWorkspaceId == uid) WorkspaceRole.OWNER
+          else (team.resolvedMemberRole ?: WorkspaceRole.EMPLOYEE)
+        val revoked =
+          activeWorkspaceId != uid && team.hasRoleSnapshot && team.resolvedMemberRole == null
+        val effective =
+          if (actual == WorkspaceRole.OWNER) team.ownerPreviewRole else actual
         val now = System.currentTimeMillis()
         val normalizedQuery = flt.query.trim().lowercase()
         val filtered =
@@ -286,6 +366,15 @@ class InventoryViewModel(
           userId = uid,
           userName = userName,
           userEmail = userEmail,
+          activeWorkspaceId = activeWorkspaceId,
+          workspaceOwnerName = team.workspaceOwnerName,
+          organizationName = team.organizationName,
+          actualRole = actual,
+          ownerPreviewRole = team.ownerPreviewRole,
+          effectiveRole = effective,
+          isMembershipRevoked = revoked,
+          teamMembers = team.teamMembers,
+          sharedWorkspaces = team.sharedWorkspaces,
           items = core.items,
           filteredItems = sortedFiltered,
           categories = core.items.map { it.category }.distinct().sorted(),
@@ -327,8 +416,80 @@ class InventoryViewModel(
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = InventoryUiState(userId = uid, userName = userName, userEmail = userEmail),
+        initialValue =
+          InventoryUiState(
+            userId = uid,
+            userName = userName,
+            userEmail = userEmail,
+            activeWorkspaceId = activeWorkspaceId,
+          ),
       )
+
+  fun setOwnerPreviewRole(role: WorkspaceRole) {
+    if (uiState.value.actualRole != WorkspaceRole.OWNER) return
+    ownerPreviewRole.value = role
+    _snackbarMessage.value =
+      if (role == WorkspaceRole.OWNER) "Switched back to Owner mode"
+      else "Previewing ${role.label} mode UI"
+  }
+
+  fun updateOrganizationName(name: String) {
+    if (uiState.value.actualRole != WorkspaceRole.OWNER) {
+      _snackbarMessage.value = "Only the Owner can rename the organization."
+      return
+    }
+    viewModelScope.launch {
+      _snackbarMessage.value = repository.updateOrganizationName(name).message
+    }
+  }
+
+  fun grantTeamMemberAccess(email: String, displayName: String, role: WorkspaceRole) {
+    if (uiState.value.actualRole != WorkspaceRole.OWNER) {
+      _snackbarMessage.value = "Only the Owner can manage team access."
+      return
+    }
+    viewModelScope.launch {
+      val orgName = uiState.value.workspaceDisplayTitle
+      _snackbarMessage.value =
+        repository.grantMemberAccess(email, displayName, role, orgName).message
+    }
+  }
+
+  fun revokeTeamMemberAccess(emailLower: String) {
+    if (uiState.value.actualRole != WorkspaceRole.OWNER) {
+      _snackbarMessage.value = "Only the Owner can revoke access."
+      return
+    }
+    viewModelScope.launch {
+      _snackbarMessage.value = repository.revokeMemberAccess(emailLower).message
+    }
+  }
+
+  fun removeTeamMemberAccess(emailLower: String) {
+    if (uiState.value.actualRole != WorkspaceRole.OWNER) {
+      _snackbarMessage.value = "Only the Owner can remove teammates."
+      return
+    }
+    viewModelScope.launch {
+      _snackbarMessage.value = repository.removeMemberAccess(emailLower).message
+    }
+  }
+
+  private fun requireManagerRole(actionName: String): Boolean {
+    if (!uiState.value.effectiveRole.canManageCatalog) {
+      _snackbarMessage.value = "$actionName requires Manager or Owner role."
+      return false
+    }
+    return true
+  }
+
+  private fun requireOwnerRole(actionName: String): Boolean {
+    if (!uiState.value.effectiveRole.canManageTeam) {
+      _snackbarMessage.value = "$actionName requires Owner role."
+      return false
+    }
+    return true
+  }
 
   private fun actorFirstName(): String = userName.substringBefore(" ").ifBlank { "Owner" }
 
@@ -500,7 +661,8 @@ class InventoryViewModel(
     _snackbarMessage.value = "AI response flagged and removed from chat."
   }
 
-  suspend fun deleteAllCloudData(): Result<Unit> = repository.deleteAllUserCloudData()
+  suspend fun deleteAllCloudData(): Result<Unit> =
+    repository.deleteAllUserCloudData(personalUid = uid, personalEmail = userEmail)
 
   fun adjustStock(item: InventoryItem, delta: Int, reason: String) {
     if (delta == 0) return
@@ -550,12 +712,14 @@ class InventoryViewModel(
   }
 
   fun releaseReserve(item: InventoryItem) {
+    if (!requireManagerRole("Releasing reserve stock")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.releaseReserve(item.docId, actorFirstName()).message
     }
   }
 
   fun holdReserve(item: InventoryItem, amount: Int = 10) {
+    if (!requireManagerRole("Holding reserve stock")) return
     viewModelScope.launch {
       val outcome = repository.holdReserve(item.docId, amount, actorFirstName())
       _snackbarMessage.value =
@@ -564,6 +728,7 @@ class InventoryViewModel(
   }
 
   fun saveItem(item: InventoryItem, selectedWarehouse: String) {
+    if (!requireManagerRole("Adding or editing SKUs")) return
     viewModelScope.launch {
       repository
         .saveItem(item, selectedWarehouse, actorFirstName())
@@ -582,6 +747,7 @@ class InventoryViewModel(
   }
 
   fun deleteItem(item: InventoryItem) {
+    if (!requireOwnerRole("Deleting SKUs")) return
     viewModelScope.launch {
       repository
         .deleteItem(item.docId)
@@ -591,12 +757,14 @@ class InventoryViewModel(
   }
 
   fun addWarehouse(name: String, code: String = "", binsCsv: String = "") {
+    if (!requireManagerRole("Adding warehouses")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.addWarehouse(name, code, binsCsv).message
     }
   }
 
   fun updateWarehouseBins(warehouseDocId: String, binsCsv: String) {
+    if (!requireManagerRole("Updating bin zones")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.updateWarehouseBins(warehouseDocId, binsCsv).message
     }
@@ -609,6 +777,7 @@ class InventoryViewModel(
     toBin: String,
     quantity: Int,
   ) {
+    if (!requireManagerRole("Inter-warehouse transfers")) return
     viewModelScope.launch {
       _snackbarMessage.value =
         repository
@@ -625,6 +794,7 @@ class InventoryViewModel(
   }
 
   fun addBatch(itemDocId: String, code: String, quantity: Int, expiryDateMillis: Long?) {
+    if (!requireManagerRole("Adding batches")) return
     viewModelScope.launch {
       _snackbarMessage.value =
         repository.addBatch(itemDocId, code, quantity, expiryDateMillis, actorFirstName()).message
@@ -642,6 +812,7 @@ class InventoryViewModel(
     cargoSummary: String,
     cargoPairs: String,
   ) {
+    if (!requireManagerRole("Scheduling delivery vehicles")) return
     viewModelScope.launch {
       _snackbarMessage.value =
         repository
@@ -656,6 +827,7 @@ class InventoryViewModel(
     leadTimeDays: Int,
     priceDeltaLabel: String,
   ) {
+    if (!requireManagerRole("Adding backup suppliers")) return
     viewModelScope.launch {
       _snackbarMessage.value =
         repository.addBackupSupplier(mainSupplier, backupName, leadTimeDays, priceDeltaLabel).message
@@ -663,6 +835,7 @@ class InventoryViewModel(
   }
 
   fun switchSupplierToBackup(mainSupplier: String) {
+    if (!requireManagerRole("Switching suppliers")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.switchSupplierToBackup(mainSupplier).message
     }
@@ -700,6 +873,7 @@ class InventoryViewModel(
   }
 
   fun applyForecastAndReorder(forecast: DemandForecast) {
+    if (!requireManagerRole("Applying reorder tuning")) return
     viewModelScope.launch {
       val order =
         repository.applyForecastTuning(
@@ -718,6 +892,7 @@ class InventoryViewModel(
   }
 
   fun runAutoReorderSweep() {
+    if (!requireManagerRole("Running auto-order sweep")) return
     viewModelScope.launch {
       val created = repository.runAutoReorderSweep()
       _snackbarMessage.value =
@@ -735,19 +910,21 @@ class InventoryViewModel(
         repository.createManualOrder(
           item = item,
           quantity = quantity,
-          rationale = "Manual reorder requested from inventory view.",
+          rationale = "Manual reorder requested by ${actorFirstName()} (${uiState.value.effectiveRole.label}).",
         )
-      _snackbarMessage.value = "Created PO for ${order.orderQuantity}x ${item.sku}"
+      _snackbarMessage.value = "Requested PO for ${order.orderQuantity}x ${item.sku}"
     }
   }
 
   fun createLeadTimeSuggestedPo(item: InventoryItem) {
+    if (!requireManagerRole("Drafting suggested POs")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.createLeadTimeSuggestedPo(item.docId).message
     }
   }
 
   fun applyClearanceDiscount(itemDocId: String, discountPercent: Int = 20) {
+    if (!requireManagerRole("Applying clearance pricing")) return
     viewModelScope.launch {
       _snackbarMessage.value = repository.applyClearanceDiscount(itemDocId, discountPercent).message
     }
@@ -757,6 +934,7 @@ class InventoryViewModel(
     InventoryAnalyticsCalculator.compute14DayFlow(uiState.value.items, uiState.value.vehicles)
 
   fun approveOrder(orderDocId: String) {
+    if (!requireManagerRole("Approving POs")) return
     viewModelScope.launch {
       repository.approveOrder(orderDocId)
       _snackbarMessage.value = "Purchase order approved"
@@ -764,6 +942,7 @@ class InventoryViewModel(
   }
 
   fun approveAllPending() {
+    if (!requireManagerRole("Approving POs")) return
     viewModelScope.launch {
       repository.approveAllPending()
       _snackbarMessage.value = "All pending purchase orders approved"
@@ -771,6 +950,7 @@ class InventoryViewModel(
   }
 
   fun markOrderSent(orderDocId: String) {
+    if (!requireManagerRole("Marking POs sent")) return
     viewModelScope.launch {
       repository.markOrderSent(orderDocId)
       _snackbarMessage.value = "Purchase order marked as sent"
@@ -778,6 +958,7 @@ class InventoryViewModel(
   }
 
   fun receiveOrder(orderDocId: String) {
+    if (!requireManagerRole("Receiving POs")) return
     viewModelScope.launch {
       repository.receiveOrder(orderDocId, actorFirstName())
       _snackbarMessage.value = "Stock received and inventory updated"
@@ -785,6 +966,7 @@ class InventoryViewModel(
   }
 
   fun cancelOrder(orderDocId: String) {
+    if (!requireManagerRole("Cancelling POs")) return
     viewModelScope.launch {
       repository.cancelOrder(orderDocId)
       _snackbarMessage.value = "Purchase order cancelled"
@@ -797,6 +979,7 @@ class InventoryViewModel(
   suspend fun buildExecutiveSummaryReport(): String = repository.buildExecutiveSummaryReport()
 
   fun restoreBackupJson(json: String) {
+    if (!requireOwnerRole("Restoring JSON backup")) return
     viewModelScope.launch {
       val outcome = repository.restoreBackupJson(json)
       _snackbarMessage.value = outcome.message
@@ -810,6 +993,7 @@ class InventoryViewModel(
     private val repository: InventoryRepository,
     private val aiForecastRepository: AiForecastRepository,
     private val preferencesStore: AppPreferencesStore? = null,
+    private val activeWorkspaceId: String = uid,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -820,6 +1004,7 @@ class InventoryViewModel(
         repository = repository,
         aiForecastRepository = aiForecastRepository,
         preferencesStore = preferencesStore,
+        activeWorkspaceId = activeWorkspaceId,
       ) as T
     }
   }

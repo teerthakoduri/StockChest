@@ -99,10 +99,14 @@ fun WarehousesHubScreen(
   onAddBatch: (String, String, Int, Long?) -> Unit,
   onDraftSuggestedPo: (InventoryItem) -> Unit,
   onApplyClearance: (String) -> Unit,
+  onOpenTeamAccess: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
-  var showAddHubForm by remember { mutableStateOf(uiState.warehouses.isEmpty()) }
-  var showTransferForm by remember { mutableStateOf(false) }
+  val canManageOps = uiState.effectiveRole.canManageWarehousesAndOps
+  var showAddHubForm by remember(canManageOps) {
+    mutableStateOf(uiState.warehouses.isEmpty() && canManageOps)
+  }
+  var showTransferForm by remember(canManageOps) { mutableStateOf(false) }
   var showBatchSection by remember { mutableStateOf(false) }
   var expandedWarehouseId by remember { mutableStateOf<String?>(null) }
 
@@ -153,8 +157,12 @@ fun WarehousesHubScreen(
           userId = uiState.userId,
           userName = uiState.userName,
           userEmail = uiState.userEmail,
+          workspaceTitle = uiState.workspaceDisplayTitle,
+          activeRole = uiState.effectiveRole,
+          isPreviewRole = uiState.isPreviewingRole,
           onOpenProfile = onOpenProfile,
           onSignOut = onSignOut,
+          onOpenTeamAccess = onOpenTeamAccess,
         )
       }
 
@@ -242,41 +250,43 @@ fun WarehousesHubScreen(
         }
       }
 
-      // Quick Action Row: + Hub & Transfer
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Button(
-            onClick = { showAddHubForm = !showAddHubForm },
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-              ),
-            modifier = Modifier.weight(1f).testTag("toggle_add_hub_button"),
+      // Quick Action Row: + Hub & Transfer (Manager / Owner only)
+      if (canManageOps) {
+        item {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (showAddHubForm) "Hide Hub Form" else "New Hub", maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-          FilledTonalButton(
-            onClick = { showTransferForm = !showTransferForm },
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.weight(1f).testTag("toggle_transfer_form_button"),
-          ) {
-            Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (showTransferForm) "Hide Transfer" else "Transfer Stock", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Button(
+              onClick = { showAddHubForm = !showAddHubForm },
+              shape = RoundedCornerShape(12.dp),
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+              modifier = Modifier.weight(1f).testTag("toggle_add_hub_button"),
+            ) {
+              Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showAddHubForm) "Hide Hub Form" else "New Hub", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FilledTonalButton(
+              onClick = { showTransferForm = !showTransferForm },
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.weight(1f).testTag("toggle_transfer_form_button"),
+            ) {
+              Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(if (showTransferForm) "Hide Transfer" else "Transfer Stock", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
           }
         }
       }
 
       // Collapsible Add Warehouse Card
       item {
-        AnimatedVisibility(visible = showAddHubForm) {
+        AnimatedVisibility(visible = canManageOps && showAddHubForm) {
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -348,7 +358,7 @@ fun WarehousesHubScreen(
 
       // Collapsible Stock Transfer Card
       item {
-        AnimatedVisibility(visible = showTransferForm) {
+        AnimatedVisibility(visible = canManageOps && showTransferForm) {
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -556,16 +566,18 @@ fun WarehousesHubScreen(
                   )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                  TextButton(
-                    onClick = {
-                      if (editingBinsWarehouseId == wh.id) editingBinsWarehouseId = null
-                      else {
-                        editingBinsWarehouseId = wh.id
-                        editingBinsCsv = wh.binsCsv
+                  if (canManageOps) {
+                    TextButton(
+                      onClick = {
+                        if (editingBinsWarehouseId == wh.id) editingBinsWarehouseId = null
+                        else {
+                          editingBinsWarehouseId = wh.id
+                          editingBinsCsv = wh.binsCsv
+                        }
                       }
+                    ) {
+                      Text(if (editingBinsWarehouseId == wh.id) "Done" else "Bins", maxLines = 1)
                     }
-                  ) {
-                    Text(if (editingBinsWarehouseId == wh.id) "Done" else "Bins", maxLines = 1)
                   }
                   Icon(
                     imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -614,7 +626,7 @@ fun WarehousesHubScreen(
                 }
               }
 
-              if (editingBinsWarehouseId == wh.id) {
+              if (canManageOps && editingBinsWarehouseId == wh.id) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                   OutlinedTextField(
                     value = editingBinsCsv,
@@ -742,7 +754,7 @@ fun WarehousesHubScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
-              if (uiState.items.isNotEmpty()) {
+              if (canManageOps && uiState.items.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                   items(uiState.items.take(10), key = { "b_${it.id}" }) { item ->
                     FilterChip(
@@ -843,7 +855,7 @@ fun WarehousesHubScreen(
                         fontWeight = FontWeight.Bold,
                         color = alertColor,
                       )
-                      if (days != null && days <= 10 && item != null) {
+                      if (canManageOps && days != null && days <= 10 && item != null) {
                         FilledTonalButton(
                           onClick = { onApplyClearance(item.id) },
                           modifier = Modifier.testTag("clearance_batch_${batch.code}"),
@@ -919,7 +931,7 @@ fun WarehousesHubScreen(
                     }
                     if (hasOpenPo) {
                       Text("PO Open", style = MaterialTheme.typography.labelSmall, color = StatusHealthy, fontWeight = FontWeight.Bold)
-                    } else {
+                    } else if (canManageOps) {
                       FilledTonalButton(
                         onClick = { onDraftSuggestedPo(item) },
                         modifier = Modifier.testTag("draft_suggested_po_${item.sku}"),

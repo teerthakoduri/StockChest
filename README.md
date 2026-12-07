@@ -7,7 +7,7 @@
 ![License](https://img.shields.io/badge/License-MIT-blue)
 ![Region](https://img.shields.io/badge/India-INR%20%7C%20GST%20%7C%20HSN-FF9933)
 
-Open-source multi-warehouse inventory workspace for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
+Open-source institutional multi-warehouse inventory workspace for Android & Web built by **[Teertha Koduri](https://github.com/teerthakoduri)** — crafted with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX + ML Kit barcode scanning**, and **Firebase Auth & Cloud Firestore**, tailored for Indian operations (`₹` INR Lakhs/Crores formatting, HSN codes, `0/5/12/18/28%` GST slabs, and `₹50,000` GST e-Way Bill alerts).
 
 [Live Web Console](https://teerthakoduri.github.io/StockChest/) • [Download Latest APK](https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml) • [Privacy Policy](PRIVACY.md) • [Contributing](CONTRIBUTING.md) • [MIT License](LICENSE)
 
@@ -17,14 +17,35 @@ Open-source multi-warehouse inventory workspace for Android & Web built by **[Te
 
 | Module | What It Does |
 |---|---|
+| **Institutional RBAC & Workspaces** | Full **Owner / Manager / Employee** role hierarchy across Android and Web, workspace switcher (`My Organization` + shared workspaces), Owner UI role preview, and server-enforced Firestore isolation |
 | **Multi-Warehouse & Bins** | Track SKU quantities per hub (Mumbai, Delhi NCR, Bengaluru, Chennai, Pune presets), rack bins, and inter-warehouse transfers |
-| **Editable Companion Website** | Sign in with Google on [`docs/index.html`](docs/index.html) to add, edit, adjust (`+1`/`-1`), or delete SKUs, create hubs, and approve/receive POs in real time |
-| **Live Barcode / QR Scanner** | Zero-storage-permission CameraX + ML Kit scanner to look up SKUs, record sales/intakes, or add new items |
+| **Synchronized Companion Website** | Sign in with Google on [`docs/index.html`](docs/index.html) to switch organizations, manage team roles (Owner), edit SKUs/hubs, adjust (`+1`/`-1`) floor stock, and approve/receive POs in real time |
+| **Live Barcode / QR Scanner** | Zero-storage-permission CameraX + ML Kit scanner to look up SKUs, record sales/intakes, or add new items (role-gated) |
 | **India GST & e-Way Alerts** | HSN code tracking, `0/5/12/18/28%` GST input credit math, and automatic `₹50,000` e-Way Bill compliance badges on POs |
 | **Automated Reordering & Fleet** | Auto-PO creation at reorder thresholds, backup supplier switching, FIFO batch expiry tracking, and inbound dock scheduling |
 | **3-Choice AI & Runway Math** | Pick **Built-in Math** (0 tokens), **Own Gemini Key** (encrypted on device), or **Both (Flexible)** inside the AI tab |
 | **Light & Dark Theme Toggle** | Opens in clean Daylight Mode (White + Royal Blue) with one-tap switch to Slate Dark Mode across Android and Web |
-| **Exports & Account Control** | Zero-permission SAF CSV/JSON export & restore, plus full in-app **Delete Account & Cloud Data** |
+| **Exports & Account Control** | Zero-permission SAF CSV/JSON export, Owner-only JSON restore, plus full in-app **Delete Account & Cloud Data** |
+
+---
+
+## Institutional Role Matrix (`OWNER` / `MANAGER` / `EMPLOYEE`)
+
+Every workspace lives at `/users/{workspaceId}` and uses normalized email pointers at `/directory/{emailLower}/workspaces/{workspaceId}` plus role grants at `/users/{workspaceId}/members/{emailLower}`. Permissions are enforced both in the Android/Web UI **and** server-side in [`firestore.rules`](firestore.rules) (requiring verified Google emails):
+
+| Action | Owner | Manager | Employee |
+|---|:---:|:---:|:---:|
+| Rename organization & manage team roles (grant, change role, revoke, remove) | Yes | No *(view roster only)* | No *(roster hidden)* |
+| Owner UI Preview Mode (simulate Manager / Employee UI) | Yes | No | No |
+| Create / edit full SKU catalog, prices, reorder rules & clearance discounts | Yes | Yes | No |
+| Floor stock adjustments (`+1`/`-1`, intake, sale, return, damage, stocktake count) & movement logs | Yes | Yes | Yes |
+| Request / queue new `PENDING` purchase orders | Yes | Yes | Yes |
+| Approve, mark sent, receive, or cancel purchase orders | Yes | Yes | No |
+| Create/update warehouses, bins, stock transfers, FIFO batches, vehicles & backup suppliers | Yes | Yes | No |
+| Delete SKUs / POs / hubs / records & JSON backup restore | Yes | No | No |
+| Switch between own & shared workspaces | Yes | Yes | Yes |
+
+> **How Invites Work:** When an Owner grants access to a teammate's Google email, the role is written immediately to Firestore (`users/{ownerUid}/members/{emailLower}` and `directory/{emailLower}/workspaces/{ownerUid}`). No automated email is sent—share your organization name with your teammate so they can sign in with that Google account and select your workspace in Android or Web. Revoking or removing a member immediately denies Firestore access on their next request and returns them to their own workspace.
 
 ---
 
@@ -48,7 +69,7 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
    * **Source:** `Deploy from a branch`
    * **Branch:** `main` / `/docs` -> **Save**
 2. In **Firebase Console → Authentication → Settings → Authorized domains**, add `teerthakoduri.github.io` so Google Sign-In works live on your site.
-3. Visitors without signing in can also test everything safely in **Demo Mode**.
+3. Visitors without signing in can also test everything safely in browser-only **Demo Mode**.
 
 ---
 
@@ -59,19 +80,21 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
 │   ├── auth/                  # Google Sign-In (Credential Manager + Firebase Auth)
 │   ├── data/
 │   │   ├── ai/                # Built-in runway math + optional BYOK Gemini client
-│   │   ├── local/             # Models, India presets, encrypted key & theme prefs
-│   │   └── repository/        # Real-time Cloud Firestore workspace sync
-│   ├── ui/
-│   │   ├── components/        # Reusable charts, cards, barcode scanner, splash
-│   │   ├── screens/           # Home, Hubs, Stock, Forecasts & Assistant, Orders, Auth
-│   │   └── theme/             # Material 3 Dark & Light ColorSchemes + Typography
-│   └── MainActivity.kt        # Adaptive scaffold (NavBar / NavRail) + dialogs
+│   │   ├── local/             # Models, WorkspaceRole RBAC matrix, India presets, prefs
+│   │   └── repository/        # Real-time Cloud Firestore workspace sync & RBAC mutations
+│   ├── firebase/              # App Check helper (Debug provider / Play Integrity / reCAPTCHA)
+│   └── ui/
+│       ├── components/        # Charts, Workspace/Identity banners, barcode scanner, splash
+│       ├── screens/           # Home, Hubs, Stock, AI, Orders, Logistics, TeamAccessDialog
+│       └── theme/             # Material 3 Dark & Light ColorSchemes + Typography
 ├── app/src/test/              # Local JVM unit tests (ExampleUnitTest)
-├── docs/index.html            # Companion editable web console + GST calculator
+├── docs/index.html            # Companion RBAC web console + GST/runway calculator
 ├── .github/workflows/         # GitHub Actions CI workflow (android-ci.yml)
-├── firestore.rules            # Zero-trust owner-only Cloud Firestore rules
+├── firestore.rules            # Zero-trust multi-tenant RBAC Cloud Firestore rules
+├── firestore.test.js          # Firestore emulator security rules test suite
+├── firebase-blueprint.json    # Canonical Firestore entity & collection schema
 ├── PRIVACY.md                 # Data safety & permissions disclosure
-└── CONTRIBUTING.md            # Local build & PR guidelines
+└── CONTRIBUTING.md            # Local build, rules testing & PR guidelines
 ```
 
 ---
@@ -83,26 +106,27 @@ The single-file web console lives at [`docs/index.html`](docs/index.html):
   * Keys are encrypted locally using `AndroidKeyStore` (`AES-256-GCM`), excluded from backups/transfers, and never uploaded to Firestore or GitHub.
 * **GenAI Moderation & Data Controls:**
   * Client-side prompt length/safety filtering (`AiSafetyGuard`) + Gemini API `safetySettings` (`BLOCK_LOW_AND_ABOVE`), plus one-tap **Flag / Remove** on AI messages.
-  * Owner-scoped Cloud Firestore (`users/{uid}`) rules (`firestore.rules`) and one-tap **Delete Account & Cloud Data** inside **Account & Settings**.
+  * Strict multi-tenant RBAC rules (`firestore.rules`) targeting named database `ai-studio-android-stockpul-eecf6bc7-73ee-442c-9378-b23e705faac9`, plus one-tap **Delete Account & Cloud Data** inside **Account & Settings**.
   * Full disclosure in [PRIVACY.md](PRIVACY.md).
 
 ---
 
 ## Disclaimer & Open-Source License
 
-This is an experimental, open-source student project created by **Teertha Koduri** ([GitHub Repository](https://github.com/teerthakoduri/StockChest)) and provided strictly **"AS IS"** under the [MIT License](LICENSE), without warranty of any kind. The author (**Teertha Koduri**) takes **no responsibility or liability** if the app fails, breaks, crashes, or loses data, and no legal claims may be brought against the author. Anyone downloading this app or repository has full authority to inspect, modify, and rebuild it.
+This is an experimental, open-source project created by **Teertha Koduri** ([GitHub Repository](https://github.com/teerthakoduri/StockChest)) and provided strictly **"AS IS"** under the [MIT License](LICENSE), without warranty of any kind. Inventory valuations, GST computations, and `₹50,000` e-Way Bill indicators are informational helpers only—verify all tax filings and e-Way Bill statutory documents against the official GST portal. The author (**Teertha Koduri**) takes **no responsibility or liability** for operational, financial, compliance, or data-loss outcomes.
 
 ---
 
-## Local Development & Release Builds
+## Local Development, Security Rules Testing & Release Builds
 
 1. **Firebase Setup (if forking):**
    * Create a project at [console.firebase.google.com](https://console.firebase.google.com) with **Authentication (Google)** and **Cloud Firestore**.
-   * Update `applicationId` in `app/build.gradle.kts` (keep `namespace = "com.example"`), register your keystore SHA-1/SHA-256, replace `app/google-services.json`, update `app/src/main/res/values/firebase_applet_config.xml` and `strings.xml` (`default_web_client_id`), and deploy `firestore.rules`.
-2. **Build & Test:**
+   * Keep `applicationId` consistent with your Firebase Android app (`app/build.gradle.kts`, keeping `namespace = "com.example"`), register your keystore SHA-1/SHA-256, replace `app/google-services.json`, update `app/src/main/res/values/firebase_applet_config.xml` (`firestore_database_id`, `recaptcha_site_key`), and deploy `firestore.rules`.
+2. **Build, Unit Tests & Firestore Rules Emulator Tests:**
    ```bash
    gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"
    gradle :app:assembleDebug
+   firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
    ```
 3. **Signed Release APK:**
    ```bash

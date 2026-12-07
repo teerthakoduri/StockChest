@@ -17,15 +17,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -54,12 +59,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.InventoryItem
 import com.example.data.local.MovementType
 import com.example.data.local.ReorderOrder
+import com.example.data.local.SharedWorkspaceSummary
 import com.example.data.local.StockMovement
 import com.example.data.local.WarehouseLocation
+import com.example.data.local.WorkspaceMembership
+import com.example.data.local.WorkspaceRole
 import com.example.ui.theme.StatusCritical
 import com.example.ui.theme.StatusHealthy
 import com.example.ui.theme.StatusWarning
@@ -72,6 +81,7 @@ fun AddEditItemDialog(
   prefilledSku: String = "",
   warehouses: List<WarehouseLocation> = emptyList(),
   initialWarehouse: String = "",
+  canDelete: Boolean = true,
   onOpenScanner: () -> Unit,
   onDismiss: () -> Unit,
   onSave: (InventoryItem, String) -> Unit,
@@ -371,7 +381,7 @@ fun AddEditItemDialog(
           }
           Switch(checked = autoReorder, onCheckedChange = { autoReorder = it })
         }
-        if (existing != null && onDelete != null) {
+        if (existing != null && canDelete && onDelete != null) {
           TextButton(
             onClick = { onDelete(existing) },
             colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
@@ -430,6 +440,8 @@ fun AddEditItemDialog(
 @Composable
 fun AdjustStockDialog(
   item: InventoryItem,
+  canEditSku: Boolean = true,
+  canManageReserve: Boolean = true,
   onDismiss: () -> Unit,
   onConfirmTransaction: (MovementType, Int, String, String) -> Unit,
   onReleaseReserve: () -> Unit,
@@ -563,7 +575,7 @@ fun AdjustStockDialog(
               else -> MaterialTheme.colorScheme.primary
             },
         )
-        if (item.reserveQuantity > 0 || item.quantity >= 10) {
+        if (canManageReserve && (item.reserveQuantity > 0 || item.quantity >= 10)) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.reserveQuantity > 0) {
               OutlinedButton(
@@ -584,11 +596,13 @@ fun AdjustStockDialog(
           }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = onEditItem, modifier = Modifier.weight(1f)) {
-            Text("Edit SKU")
+          if (canEditSku) {
+            OutlinedButton(onClick = onEditItem, modifier = Modifier.weight(1f)) {
+              Text("Edit SKU")
+            }
           }
           OutlinedButton(onClick = onManualReorder, modifier = Modifier.weight(1f)) {
-            Text("Order +${item.reorderQuantity}")
+            Text(if (canEditSku) "Order +${item.reorderQuantity}" else "Request PO +${item.reorderQuantity}")
           }
         }
       }
@@ -695,10 +709,14 @@ fun UserProfileDialog(
   userId: String,
   userName: String,
   userEmail: String,
+  workspaceTitle: String = "",
+  activeRole: WorkspaceRole = WorkspaceRole.OWNER,
+  sharedWorkspaceCount: Int = 0,
   hasGeminiKey: Boolean,
   maskedGeminiKey: String?,
   isDarkTheme: Boolean = true,
   onToggleTheme: () -> Unit = {},
+  onOpenTeamAccess: () -> Unit = {},
   onOpenGitHubRepo: () -> Unit = {},
   onOpenGeminiKeySetup: () -> Unit,
   onOpenTerms: () -> Unit,
@@ -739,17 +757,31 @@ fun UserProfileDialog(
         ) {
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-              text = "Authenticated User ID (UID)",
+              text = "Active Workspace & Role",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = userId,
-              style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-              fontWeight = FontWeight.SemiBold,
+              text = "${workspaceTitle.ifBlank { "Personal Workspace" }} · ${activeRole.label}",
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.primary,
             )
+            Text(
+              text = "UID: $userId",
+              style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
+        }
+        Button(
+          onClick = onOpenTeamAccess,
+          modifier = Modifier.fillMaxWidth().testTag("profile_team_access_button"),
+        ) {
+          Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(6.dp))
+          val wsBadge = if (sharedWorkspaceCount > 0) " ($sharedWorkspaceCount)" else ""
+          Text("Team, Roles & Workspaces$wsBadge", maxLines = 1)
         }
         Surface(
           modifier = Modifier.fillMaxWidth(),
@@ -1030,5 +1062,354 @@ fun SendPoEmailDialog(
       }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
+}
+
+@Composable
+fun TeamAccessDialog(
+  ownUid: String,
+  activeWorkspaceId: String,
+  organizationName: String,
+  actualRole: WorkspaceRole,
+  ownerPreviewRole: WorkspaceRole,
+  effectiveRole: WorkspaceRole,
+  teamMembers: List<WorkspaceMembership>,
+  sharedWorkspaces: List<SharedWorkspaceSummary>,
+  onSelectWorkspace: (String) -> Unit,
+  onSetOwnerPreviewRole: (WorkspaceRole) -> Unit,
+  onSaveOrganizationName: (String) -> Unit,
+  onGrantMember: (email: String, displayName: String, role: WorkspaceRole) -> Unit,
+  onRevokeMember: (emailLower: String) -> Unit,
+  onRemoveMember: (emailLower: String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var orgDraft by remember(organizationName) { mutableStateOf(organizationName) }
+  var inviteEmail by remember { mutableStateOf("") }
+  var inviteName by remember { mutableStateOf("") }
+  var inviteRole by remember { mutableStateOf(WorkspaceRole.MANAGER) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text("Institutional Roles & Team")
+      }
+    },
+    text = {
+      Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        // Active Role Matrix Info
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+              text = "Active Mode: ${effectiveRole.label}",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+              text = effectiveRole.subtitle,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+
+        // Organization Workspace Switcher
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.Business, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("Switch Workspace", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+          }
+          Surface(
+            onClick = { onSelectWorkspace(ownUid) },
+            shape = RoundedCornerShape(10.dp),
+            color =
+              if (activeWorkspaceId == ownUid) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+              else MaterialTheme.colorScheme.surfaceVariant,
+            border =
+              if (activeWorkspaceId == ownUid) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+              else null,
+            modifier = Modifier.fillMaxWidth().testTag("workspace_own_card"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = if (activeWorkspaceId == ownUid && organizationName.isNotBlank()) organizationName else "My Organization",
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = "Full administrative workspace",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              Text(
+                text = "OWNER",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+          }
+
+          val activeShared = sharedWorkspaces.filter { it.isActive && it.ownerUid != ownUid }
+          if (activeShared.isEmpty()) {
+            Text(
+              text = "No external organizations shared with your Google email yet.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            activeShared.forEach { ws ->
+              val selected = activeWorkspaceId == ws.ownerUid
+              Surface(
+                onClick = { onSelectWorkspace(ws.ownerUid) },
+                shape = RoundedCornerShape(10.dp),
+                color =
+                  if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                  else MaterialTheme.colorScheme.surfaceVariant,
+                border =
+                  if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                modifier = Modifier.fillMaxWidth().testTag("workspace_shared_${ws.ownerUid}"),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = ws.displayTitle,
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                      text = "Owner: ${ws.ownerName.ifBlank { ws.ownerUid.take(8) }}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                  Text(
+                    text = ws.role.label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (ws.role == WorkspaceRole.MANAGER) StatusHealthy else StatusWarning,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        // Owner-only Controls
+        if (actualRole == WorkspaceRole.OWNER) {
+          HorizontalDivider()
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+              Text("Owner UI Mode Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+            Text(
+              text = "Test how Manager and Employee views behave without logging out:",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              WorkspaceRole.entries.forEach { mode ->
+                FilterChip(
+                  selected = ownerPreviewRole == mode,
+                  onClick = { onSetOwnerPreviewRole(mode) },
+                  label = { Text(mode.label, maxLines = 1) },
+                  modifier = Modifier.testTag("preview_role_${mode.name}"),
+                )
+              }
+            }
+          }
+
+          HorizontalDivider()
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Organization Name", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+              OutlinedTextField(
+                value = orgDraft,
+                onValueChange = { orgDraft = it },
+                label = { Text("Store / Institution") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("org_name_input"),
+              )
+              Button(
+                onClick = { onSaveOrganizationName(orgDraft) },
+                enabled = orgDraft.isNotBlank(),
+                modifier = Modifier.testTag("save_org_name_button"),
+              ) {
+                Text("Save", maxLines = 1)
+              }
+            }
+          }
+
+          HorizontalDivider()
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+              Text("Grant Teammate Access", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedTextField(
+              value = inviteEmail,
+              onValueChange = { inviteEmail = it },
+              label = { Text("Teammate Google Email") },
+              placeholder = { Text("manager@company.com") },
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("invite_email_input"),
+            )
+            OutlinedTextField(
+              value = inviteName,
+              onValueChange = { inviteName = it },
+              label = { Text("Display Name (opt.)") },
+              placeholder = { Text("Raj Sharma") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("invite_name_input"),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+              FilterChip(
+                selected = inviteRole == WorkspaceRole.MANAGER,
+                onClick = { inviteRole = WorkspaceRole.MANAGER },
+                label = { Text("Manager", maxLines = 1) },
+                modifier = Modifier.testTag("invite_role_manager"),
+              )
+              FilterChip(
+                selected = inviteRole == WorkspaceRole.EMPLOYEE,
+                onClick = { inviteRole = WorkspaceRole.EMPLOYEE },
+                label = { Text("Employee", maxLines = 1) },
+                modifier = Modifier.testTag("invite_role_employee"),
+              )
+              Spacer(Modifier.weight(1f))
+              Button(
+                onClick = {
+                  onGrantMember(inviteEmail, inviteName, inviteRole)
+                  inviteEmail = ""
+                  inviteName = ""
+                },
+                enabled = inviteEmail.contains("@") && inviteEmail.contains("."),
+                modifier = Modifier.testTag("grant_member_button"),
+              ) {
+                Text("Grant", maxLines = 1)
+              }
+            }
+          }
+        }
+
+        // Team Roster (visible to Owner & Manager)
+        if (actualRole == WorkspaceRole.OWNER || actualRole == WorkspaceRole.MANAGER) {
+          HorizontalDivider()
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+              text = "Team Roster (${teamMembers.size})",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
+            )
+            if (teamMembers.isEmpty()) {
+              Text(
+                text = "No Managers or Employees added yet. Grant access above using their Google sign-in email.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            } else {
+              teamMembers.forEach { member ->
+                val statusColor = if (member.isActive) StatusHealthy else StatusCritical
+                Surface(
+                  shape = RoundedCornerShape(10.dp),
+                  color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                  modifier = Modifier.fillMaxWidth().testTag("team_member_${member.email}"),
+                ) {
+                  Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                          text = member.displayName.ifBlank { member.email },
+                          style = MaterialTheme.typography.labelLarge,
+                          fontWeight = FontWeight.Bold,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                          text = member.email,
+                          style = MaterialTheme.typography.labelSmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                      }
+                      Text(
+                        text = if (member.isActive) member.role.label else "REVOKED",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor,
+                      )
+                    }
+                    if (actualRole == WorkspaceRole.OWNER) {
+                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val altRole =
+                          if (member.role == WorkspaceRole.MANAGER) WorkspaceRole.EMPLOYEE
+                          else WorkspaceRole.MANAGER
+                        OutlinedButton(
+                          onClick = { onGrantMember(member.email, member.displayName, altRole) },
+                          modifier = Modifier.weight(1f),
+                        ) {
+                          Text(
+                            if (member.isActive) "Make ${altRole.label}" else "Reactivate (${member.role.label})",
+                            maxLines = 1,
+                          )
+                        }
+                        if (member.isActive) {
+                          TextButton(
+                            onClick = { onRevokeMember(member.email) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
+                          ) {
+                            Text("Revoke", maxLines = 1)
+                          }
+                        } else {
+                          TextButton(
+                            onClick = { onRemoveMember(member.email) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = StatusCritical),
+                          ) {
+                            Text("Remove", maxLines = 1)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text("Done") }
+    },
   )
 }

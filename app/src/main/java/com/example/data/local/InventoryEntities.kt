@@ -27,6 +27,77 @@ enum class MovementType(val label: String, val isOutbound: Boolean) {
   TRANSFER("Transfer", false),
 }
 
+enum class WorkspaceRole(val label: String, val subtitle: String) {
+  OWNER("Owner", "Full admin, team roles, pricing, deletes & billing"),
+  MANAGER("Manager", "Add/edit SKUs, warehouses, fleets & approve POs"),
+  EMPLOYEE("Employee", "Floor operator: scan SKUs, adjust stock & request POs");
+
+  val canManageTeam: Boolean
+    get() = this == OWNER
+
+  val canDeleteRecords: Boolean
+    get() = this == OWNER
+
+  val canRestoreBackup: Boolean
+    get() = this == OWNER
+
+  val canManageCatalog: Boolean
+    get() = this == OWNER || this == MANAGER
+
+  val canManageWarehousesAndOps: Boolean
+    get() = this == OWNER || this == MANAGER
+
+  val canApproveOrders: Boolean
+    get() = this == OWNER || this == MANAGER
+
+  val canAdjustStock: Boolean
+    get() = true
+
+  val canRequestPendingOrder: Boolean
+    get() = true
+
+  companion object {
+    fun fromString(raw: String?): WorkspaceRole =
+      when (raw?.trim()?.uppercase(java.util.Locale.US)) {
+        "OWNER" -> OWNER
+        "MANAGER" -> MANAGER
+        else -> EMPLOYEE
+      }
+
+    fun normalizeEmail(email: String): String = email.trim().lowercase(java.util.Locale.US)
+  }
+}
+
+data class WorkspaceMembership(
+  val email: String = "",
+  val displayName: String = "",
+  val role: WorkspaceRole = WorkspaceRole.EMPLOYEE,
+  val status: String = "ACTIVE",
+  val ownerUid: String = "",
+  val ownerName: String = "",
+  val organizationName: String = "",
+  val updatedAtMillis: Long = 0L,
+) {
+  val isActive: Boolean
+    get() = status.equals("ACTIVE", ignoreCase = true)
+}
+
+data class SharedWorkspaceSummary(
+  val ownerUid: String = "",
+  val ownerName: String = "",
+  val organizationName: String = "",
+  val memberEmail: String = "",
+  val role: WorkspaceRole = WorkspaceRole.EMPLOYEE,
+  val status: String = "ACTIVE",
+  val updatedAtMillis: Long = 0L,
+) {
+  val isActive: Boolean
+    get() = status.equals("ACTIVE", ignoreCase = true)
+
+  val displayTitle: String
+    get() = organizationName.ifBlank { ownerName.ifBlank { "Shared Organization" } }
+}
+
 @JsonClass(generateAdapter = true)
 data class InventoryItem(
   val docId: String = "",
