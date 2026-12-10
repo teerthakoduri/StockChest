@@ -30,9 +30,12 @@ import {
   buildExecutiveSummaryReport,
   buildSimulatedDemoAiAnswer,
   buildTeamInviteEmailPayload,
+  classifyIndianSkuWithAi,
   CLIENT_ROLE_META,
+  computeAiCommandCenter,
   computeCategoryZoneHealth,
   computeClearanceSellingPrice,
+  computeClientSmartBasket,
   computeHourlyArrivals,
   computeMarginPercent,
   computeOfflineForecastSummary,
@@ -61,8 +64,10 @@ import {
   normalizeRole,
   parsedBins,
   parsedCargo,
+  parseInvoiceOrManifestText,
   QUICK_SAMPLE_BARCODES,
   requiresEWayBill,
+  resolveAiCopilotIntent,
   rolePermissions,
   TERMS_SECTIONS,
   validateAiPrompt,
@@ -130,6 +135,10 @@ let aiForecastSummary = null;
 let aiLoading = false;
 let aiMessages = [];
 let aiQuestionDraft = "";
+let whatIfDemandPct = 0;
+let whatIfLeadShift = 0;
+let aiParsedManifestRows = [];
+let aiInvoiceTextDraft = "";
 
 let liveItems = [];
 let liveOrders = [];
@@ -532,17 +541,18 @@ function getShellNavItems() {
   const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).length;
   const openClient = clientOrders.filter((o) => Number(o.statusStep || 0) < 3).length;
   const totalOrdBadge = openPos + openClient;
+  const aiSummary = getLiveAiCommandCenter();
   return [
-    { section: "Workspace" },
-    { id: "home", label: "Home & Overview", badge: "", tone: "" },
+    { section: "AI & Overview" },
+    { id: "home", label: "Home & AI Autopilot", badge: "", tone: "" },
+    { id: "ai", label: "AI Command Center", badge: aiSummary.priorityActions.length ? `${aiSummary.priorityActions.length} AI` : `${aiSummary.healthScore}`, tone: aiSummary.healthScore < 70 ? "crit" : "warn" },
     { id: "stock", label: "Inventory & Scan", badge: lowCount ? String(lowCount) : "", tone: lowCount ? "crit" : "" },
-    { id: "hubs", label: "Hubs & Batches", badge: String(liveHubs.length || ""), tone: "" },
+    { id: "hubs", label: "Hubs & AI Rebalance", badge: aiSummary.crossHubTransfers.length ? `${aiSummary.crossHubTransfers.length} xfer` : String(liveHubs.length || ""), tone: aiSummary.crossHubTransfers.length ? "warn" : "" },
     { section: "Supply & Fulfillment" },
     { id: "orders:pos", label: "Orders & Client Dispatch", badge: totalOrdBadge ? String(totalOrdBadge) : "", tone: totalOrdBadge ? "warn" : "" },
     { id: "orders:inbound", label: "Inbound & 14d Flow", badge: liveVehicles.length ? String(liveVehicles.length) : "", tone: "" },
     { id: "orders:reserve", label: "Reserve & Backup", badge: "", tone: "" },
     { section: "Analytics & Admin" },
-    { id: "ai", label: "AI Operations Center", badge: "", tone: "" },
     { id: "orders:reports", label: "Reports & Print PDF", badge: "", tone: "" },
     { id: "orders:stocktake", label: "Stocktake & JSON", badge: "", tone: "" },
     { id: "gst", label: "GST & e-Way Calc", badge: "", tone: "" },
@@ -643,6 +653,14 @@ function renderAppShellChrome() {
     sessPill.textContent = isDemoSession() ? "DEMO" : "LIVE";
   }
   if (rolePill) rolePill.textContent = effMeta.label;
+
+  const topAiPill = document.getElementById("topbar-ai-pill");
+  const topAiTxt = document.getElementById("topbar-ai-text");
+  if (topAiPill && topAiTxt) {
+    topAiPill.classList.toggle("hidden", isClient);
+    const aiCmdTop = getLiveAiCommandCenter();
+    topAiTxt.textContent = `AI ${aiCmdTop.healthScore}/100 · ${aiCmdTop.priorityActions.length} Actions`;
+  }
 
   const topTeam = document.getElementById("topbar-team-btn");
   if (topTeam) topTeam.classList.toggle("hidden", isClient);
@@ -1403,9 +1421,36 @@ window.openAddSkuModal = (prefillSku = "") => {
   document.getElementById("sku-exp-days").value = "";
   const expDateEl = document.getElementById("sku-exp-date");
   if (expDateEl) expDateEl.value = "";
+  const aiNoteEl = document.getElementById("sku-ai-note");
+  if (aiNoteEl) { aiNoteEl.classList.add("hidden"); aiNoteEl.textContent = ""; }
   document.getElementById("sku-auto-reorder").checked = true;
   renderSkuModalHelperChips(null);
   window.openModal("sku-modal");
+};
+
+window.aiAutoFillSkuFields = () => {
+  const name = (document.getElementById("sku-name")?.value || "").trim();
+  const category = (document.getElementById("sku-category")?.value || "").trim();
+  const cost = Number(document.getElementById("sku-cost")?.value || 0);
+  const rate = Number(document.getElementById("sku-rate")?.value || 2);
+  const lead = Number(document.getElementById("sku-lead")?.value || 3);
+  if (!name && !category) {
+    showToast("Enter an item name first so AI can classify HSN, GST & reorder buffer.");
+    return;
+  }
+  const pred = classifyIndianSkuWithAi({ name, category, unitCost: cost, dailyUsageRate: rate, leadTimeDays: lead });
+  document.getElementById("sku-category").value = pred.category;
+  document.getElementById("sku-hsn").value = pred.hsnCode;
+  document.getElementById("sku-gst").value = String(pred.gstRatePercent);
+  if (cost > 0) document.getElementById("sku-price").value = String(pred.suggestedSellingPrice);
+  document.getElementById("sku-min").value = String(pred.suggestedReorderPoint);
+  document.getElementById("sku-order-qty").value = String(pred.suggestedReorderQty);
+  const noteEl = document.getElementById("sku-ai-note");
+  if (noteEl) {
+    noteEl.textContent = `${pred.confidenceNote} Suggested MRP ${formatInr(pred.suggestedSellingPrice)} (${pred.suggestedMarginPct}% margin) · Reorder @ ${pred.suggestedReorderPoint}u (+${pred.suggestedReorderQty}u).`;
+    noteEl.classList.remove("hidden");
+  }
+  showToast(`AI classified HSN ${pred.hsnCode} (${pred.gstRatePercent}% GST).`);
 };
 
 window.syncSkuExpiryFromDays = () => {
@@ -1431,6 +1476,8 @@ window.openEditSkuModal = (docId) => {
   document.getElementById("sku-modal-title").textContent = `Edit ${item.sku}`;
   const delBtn = document.getElementById("sku-delete-btn");
   delBtn.classList.toggle("hidden", !getEffectivePerms().canDeleteRecords);
+  const aiNoteEl = document.getElementById("sku-ai-note");
+  if (aiNoteEl) { aiNoteEl.classList.add("hidden"); aiNoteEl.textContent = ""; }
 
   document.getElementById("sku-code").value = item.sku;
   document.getElementById("sku-name").value = item.name;
@@ -2151,23 +2198,17 @@ window.editHubBinsPrompt = async (hubDocId) => {
   }
 };
 
-window.executeTransfer = async () => {
-  if (!requirePerm("canManageWarehousesAndOps", "transferring stock between hubs")) return;
-  const itemDocId = document.getElementById("xfer-sku-sel")?.value;
-  const fromWh = document.getElementById("xfer-from-sel")?.value;
-  const toWh = document.getElementById("xfer-to-sel")?.value;
-  const toBin = (document.getElementById("xfer-bin-in")?.value || "A1").trim().toUpperCase().slice(0, 64);
-  const qty = Math.max(1, Math.trunc(Number(document.getElementById("xfer-qty-in")?.value || 0)));
-
+async function performHubTransfer(itemDocId, fromWh, toWh, qty, toBin = "A1", silent = false) {
+  if (!requirePerm("canManageWarehousesAndOps", "transferring stock between hubs")) return false;
   const item = liveItems.find((i) => i.docId === itemDocId);
   if (!item || !fromWh || !toWh || fromWh === toWh) {
-    showToast("Pick an item and two different hubs.");
-    return;
+    if (!silent) showToast("Pick an item and two different hubs.");
+    return false;
   }
   const avail = Number(item.warehouseQuantities?.[fromWh] || 0);
   if (qty > avail) {
-    showToast(`Only ${avail} units available in ${fromWh}.`);
-    return;
+    if (!silent) showToast(`Only ${avail} units available in ${fromWh}.`);
+    return false;
   }
   const whMap = { ...(item.warehouseQuantities || {}) };
   whMap[fromWh] = avail - qty;
@@ -2184,14 +2225,14 @@ window.executeTransfer = async () => {
     );
     liveMovements = sortMovementsDesc([
       {
-        docId: `mov_${Date.now()}`,
+        docId: `mov_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
         itemDocId: item.docId,
         itemName: item.name,
         sku: item.sku,
         type: "Transfer",
         delta: 0,
         resultingQuantity: totalQty,
-        reason: `${qty} u: ${fromWh} -> ${toWh}${toBin ? ` (Bin ${toBin})` : ""}`,
+        reason: `AI Transfer ${qty} u: ${fromWh} -> ${toWh}${toBin ? ` (Bin ${toBin})` : ""}`,
         actor: getActorName(),
         warehouseName: toWh,
         timestampMillis: Date.now(),
@@ -2200,8 +2241,8 @@ window.executeTransfer = async () => {
     ]);
     persistDemo();
     renderCurrentTab();
-    showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
-    return;
+    if (!silent) showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
+    return true;
   }
 
   try {
@@ -2225,11 +2266,39 @@ window.executeTransfer = async () => {
       createdAt: serverTimestamp(),
     });
     await batch.commit();
-    showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
+    if (!silent) showToast(`Transferred ${qty}u ${item.sku} -> ${toWh}.`);
+    return true;
   } catch (e) {
-    showToast(`Transfer failed: ${e?.message || e}`);
+    if (!silent) showToast(`Transfer failed: ${e?.message || e}`);
+    return false;
   }
+}
+
+window.executeAiTransfer = async (itemDocId, fromHub, toHub, qty, destBin = "A1") => {
+  await performHubTransfer(itemDocId, fromHub, toHub, Math.max(1, Number(qty || 1)), destBin, false);
 };
+
+window.executeTransfer = async () => {
+  const itemDocId = document.getElementById("xfer-sku-sel")?.value;
+  const fromWh = document.getElementById("xfer-from-sel")?.value;
+  const toWh = document.getElementById("xfer-to-sel")?.value;
+  const toBin = (document.getElementById("xfer-bin-in")?.value || "A1").trim().toUpperCase().slice(0, 64);
+  const qty = Math.max(1, Math.trunc(Number(document.getElementById("xfer-qty-in")?.value || 0)));
+  await performHubTransfer(itemDocId, fromWh, toWh, qty, toBin, false);
+};
+
+function getLiveAiCommandCenter() {
+  return computeAiCommandCenter({
+    items: liveItems,
+    orders: liveOrders,
+    movements: liveMovements,
+    warehouses: liveHubs,
+    batches: liveBatches,
+    vehicles: liveVehicles,
+    backups: liveBackups,
+    whatIf: { demandShiftPct: whatIfDemandPct, leadShiftDays: whatIfLeadShift },
+  });
+}
 
 window.addFifoBatch = async () => {
   if (!requirePerm("canManageWarehousesAndOps", "adding FIFO batches")) return;
@@ -3087,22 +3156,25 @@ window.askAiQuestion = async (presetPrompt = null) => {
   aiQuestionDraft = "";
   const id = `msg_${Date.now()}`;
   const key = getSessionGeminiKey();
+  const intent = resolveAiCopilotIntent(check.prompt, {
+    items: liveItems,
+    orders: liveOrders,
+    movements: liveMovements,
+    warehouses: liveHubs,
+    batches: liveBatches,
+    vehicles: liveVehicles,
+    backups: liveBackups,
+    whatIf: { demandShiftPct: whatIfDemandPct, leadShiftDays: whatIfLeadShift },
+  });
 
   if (isDemoSession() || aiMode === "builtin_math" || !key) {
-    const answer = buildSimulatedDemoAiAnswer(check.prompt, {
-      items: liveItems,
-      orders: liveOrders,
-      movements: liveMovements,
-      warehouses: liveHubs,
-      vehicles: liveVehicles,
-    });
-    const label = isDemoSession() ? answer : answer.replaceAll("[Simulated Demo AI]", "[Built-in Math Analytics]");
-    aiMessages = [{ id, q: check.prompt, a: label }, ...aiMessages];
+    const label = isDemoSession() ? intent.answer : intent.answer.replaceAll("[Simulated Demo AI]", "[Built-in Math Analytics]");
+    aiMessages = [{ id, q: check.prompt, a: label, actions: intent.suggestedActions }, ...aiMessages];
     renderCurrentTab();
     return;
   }
 
-  aiMessages = [{ id, q: check.prompt, a: "Querying Gemini using your session key..." }, ...aiMessages];
+  aiMessages = [{ id, q: check.prompt, a: "Querying Gemini using your session key...", actions: intent.suggestedActions }, ...aiMessages];
   renderCurrentTab();
   const context = liveItems
     .slice(0, 30)
@@ -3118,7 +3190,7 @@ window.askAiQuestion = async (presetPrompt = null) => {
             role: "user",
             parts: [
               {
-                text: `You are StockChest AI (India INR & GST operations). Answer concisely from these real records:\n${context}\nOpen POs: ${liveOrders.length}\nScheduled Vehicles: ${liveVehicles.length}\nQuestion: ${check.prompt}`,
+                text: `You are StockChest Autonomous AI Copilot (India INR & GST operations). Answer concisely with concrete actions from these real records:\n${context}\nOpen POs: ${liveOrders.length}\nScheduled Vehicles: ${liveVehicles.length}\nQuestion: ${check.prompt}`,
               },
             ],
           },
@@ -3210,6 +3282,315 @@ window.applyAiRecommendation = async (itemDocId, recPoint, recOrderQty) => {
   } catch (e) {
     showToast(`Error: ${e?.message || e}`);
   }
+};
+
+window.setWhatIfSim = (demandPct, leadDays) => {
+  whatIfDemandPct = Math.max(-40, Math.min(150, Math.trunc(Number(demandPct ?? whatIfDemandPct))));
+  whatIfLeadShift = Math.max(0, Math.min(10, Math.trunc(Number(leadDays ?? whatIfLeadShift))));
+  renderAppShellChrome();
+  renderCurrentTab();
+};
+
+async function runSingleAiAction(action) {
+  if (!action) return false;
+  const p = action.payload || {};
+  if (action.kind === "RELEASE_RESERVE" && p.itemDocId) {
+    await window.releaseReserve(p.itemDocId);
+    return true;
+  }
+  if (action.kind === "REORDER" && p.itemDocId) {
+    if (getEffectivePerms().canManageCatalog) {
+      await window.applyAiRecommendation(p.itemDocId, p.reorderPoint || 10, p.orderQty || 25);
+    } else {
+      await window.createManualPo(p.itemDocId, p.orderQty || 25, "AI Autopilot reorder");
+    }
+    return true;
+  }
+  if (action.kind === "CLEARANCE" && p.itemDocId) {
+    await window.applyClearance(p.itemDocId, p.discountPercent || 20);
+    return true;
+  }
+  if (action.kind === "SWITCH_BACKUP" && p.backupDocId) {
+    await window.switchOrderBackup(p.backupDocId);
+    return true;
+  }
+  if (action.kind === "REBALANCE" && p.itemDocId) {
+    await window.executeAiTransfer(p.itemDocId, p.fromHub, p.toHub, p.qty, p.destBin || "A1");
+    return true;
+  }
+  return false;
+}
+
+window.executeAiActionById = async (actionId) => {
+  const cmd = getLiveAiCommandCenter();
+  const action = cmd.priorityActions.find((a) => a.id === actionId);
+  if (!action) return;
+  await runSingleAiAction(action);
+};
+
+window.executeAllSafeAiActions = async () => {
+  const perms = getEffectivePerms();
+  const cmd = getLiveAiCommandCenter();
+  const eligible = cmd.priorityActions.filter((a) => {
+    if (a.kind === "REORDER") return perms.canRequestPendingOrder;
+    if (a.kind === "RELEASE_RESERVE" || a.kind === "REBALANCE") return perms.canManageWarehousesAndOps;
+    if (a.kind === "CLEARANCE") return perms.canManageCatalog;
+    if (a.kind === "SWITCH_BACKUP") return perms.canApproveOrders;
+    return false;
+  });
+  if (!eligible.length) {
+    showToast("No executable AI actions allowed or queued right now.");
+    return;
+  }
+  let done = 0;
+  for (const act of eligible.slice(0, 6)) {
+    const ok = await runSingleAiAction(act);
+    if (ok) done++;
+  }
+  showToast(`AI Autopilot executed ${done} optimization(s)!`);
+};
+
+window.executeAiCopilotAction = async (kind, payloadB64 = "") => {
+  let payload = {};
+  try {
+    if (payloadB64) payload = JSON.parse(decodeURIComponent(payloadB64));
+  } catch {}
+  if (kind === "AUTO_REORDER_SWEEP") {
+    await window.autoOrderSweep();
+    return;
+  }
+  if (kind === "NAVIGATE" && payload.tab) {
+    window.switchTab(payload.tab);
+    return;
+  }
+  if (kind === "SIMULATE_WHATIF") {
+    window.setWhatIfSim(payload.demandShiftPct ?? 40, payload.leadShiftDays ?? 2);
+    window.switchTab("ai");
+    showToast("Simulated festive demand surge active.");
+    return;
+  }
+  await runSingleAiAction({ kind, payload });
+};
+
+// AI Invoice / Manifest / Packing Slip Extractor (Text + Optional Gemini Vision)
+function renderParsedInvoiceResultsMarkup() {
+  if (!aiParsedManifestRows.length) {
+    return `<div class="small muted">Paste invoice lines or load the sample GRN, then click <strong>Extract Items with AI</strong>.</div>`;
+  }
+  const perms = getEffectivePerms();
+  return [
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <strong>${aiParsedManifestRows.length} Parsed Line Item(s)</strong>
+      ${perms.canAdjustStock ? `<button type="button" class="btn btn-ok btn-xs" onclick="window.commitAllParsedInvoiceRows()">Commit All to Inventory</button>` : ""}
+    </div>`,
+    ...aiParsedManifestRows.map((row, idx) => `
+      <div class="row-card" style="padding:9px 11px;">
+        <div class="row-top">
+          <div>
+            <span class="status-pill ${row.matched ? "status-ok" : "status-info"}">${row.matched ? "Matched SKU" : "New SKU Draft"}</span>
+            <strong>${escapeHtml(row.sku)}</strong> &middot; ${escapeHtml(row.name)}
+            <div class="small muted">Qty: <strong>+${row.qty}u</strong> &middot; Unit Cost: ${escapeHtml(formatInr(row.unitCost))} &middot; HSN ${escapeHtml(row.hsnCode)} (${row.gstRatePercent}% GST)${row.batchCode ? ` &middot; Lot ${escapeHtml(row.batchCode)}` : ""}</div>
+          </div>
+          ${perms.canAdjustStock ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.commitParsedInvoiceRow(${idx})">${row.matched ? `Receive +${row.qty}u` : "Create & Receive"}</button>` : ""}
+        </div>
+      </div>`),
+  ].join("");
+}
+
+function refreshInvoiceParserDom() {
+  const modalOut = document.getElementById("ai-inv-results");
+  if (modalOut) modalOut.innerHTML = renderParsedInvoiceResultsMarkup();
+  const inlineOut = document.getElementById("ai-tab-inv-results");
+  if (inlineOut) inlineOut.innerHTML = renderParsedInvoiceResultsMarkup();
+}
+
+window.openAiInvoiceModal = () => {
+  const txt = document.getElementById("ai-inv-text-input");
+  if (txt && !txt.value && aiInvoiceTextDraft) txt.value = aiInvoiceTextDraft;
+  refreshInvoiceParserDom();
+  window.openModal("ai-invoice-modal");
+};
+
+window.loadSampleInvoiceManifest = () => {
+  const sample = [
+    "30x OIL-SUN-15 @1890 lot B26-OIL9",
+    "25 bags RICE-BAS-25 @2150 lot B26-RICE9",
+    "15x TVS QR Scanner Pro ELEC-SCN-02 @3450",
+    "40x Cotton Packing Apron @320",
+  ].join("\n");
+  aiInvoiceTextDraft = sample;
+  const el1 = document.getElementById("ai-inv-text-input");
+  const el2 = document.getElementById("ai-tab-inv-text");
+  if (el1) el1.value = sample;
+  if (el2) el2.value = sample;
+  window.runInvoiceManifestParse(sample);
+};
+
+window.runInvoiceManifestParse = (overrideText = null) => {
+  const txt =
+    overrideText !== null
+      ? overrideText
+      : (document.getElementById("ai-inv-text-input")?.value || document.getElementById("ai-tab-inv-text")?.value || aiInvoiceTextDraft);
+  aiInvoiceTextDraft = txt;
+  aiParsedManifestRows = parseInvoiceOrManifestText(txt, liveItems);
+  refreshInvoiceParserDom();
+  showToast(aiParsedManifestRows.length ? `AI extracted ${aiParsedManifestRows.length} item(s).` : "Enter at least one invoice line.");
+};
+
+window.handleInvoicePhotoUpload = async (inputEl) => {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  inputEl.value = "";
+  const key = getSessionGeminiKey();
+  if (isDemoSession() || !key || aiMode === "builtin_math") {
+    showToast("Demo/0-token mode: loading sample visual GRN extraction (add Gemini Key in Live Mode for real invoice OCR).");
+    window.loadSampleInvoiceManifest();
+    return;
+  }
+  showToast("Analyzing invoice photo with Gemini Vision...");
+  try {
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const res = await fetch(`${GEMINI_API_BASE}/${GEMINI_WEB_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: "Extract every line item from this supplier invoice as plain lines in format: '<qty>x <SKU_OR_NAME> @<unit_cost> lot <batch_if_visible>'. Return only those lines." },
+              { inlineData: { mimeType: file.type || "image/jpeg", data: b64 } },
+            ],
+          },
+        ],
+        safetySettings: [
+          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_LOW_AND_ABOVE" },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_LOW_AND_ABOVE" },
+        ],
+      }),
+    });
+    const data = await res.json();
+    const extracted = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    if (!extracted.trim()) {
+      showToast("Gemini Vision returned empty text; check invoice clarity.");
+      return;
+    }
+    const el1 = document.getElementById("ai-inv-text-input");
+    const el2 = document.getElementById("ai-tab-inv-text");
+    if (el1) el1.value = extracted;
+    if (el2) el2.value = extracted;
+    window.runInvoiceManifestParse(extracted);
+  } catch (e) {
+    showToast(`Vision parse failed: ${e?.message || e}`);
+  }
+};
+
+window.commitParsedInvoiceRow = async (idx) => {
+  const row = aiParsedManifestRows[idx];
+  if (!row) return;
+  if (row.matched && row.matchedItemDocId) {
+    await executeTransaction(row.matchedItemDocId, "Receive", row.qty, `AI Invoice GRN${row.batchCode ? ` (${row.batchCode})` : ""}`);
+  } else {
+    if (!requirePerm("canManageCatalog", "creating new SKUs from AI invoice")) return;
+    const whName = liveHubs[0]?.name || "Mumbai Central Warehouse";
+    if (isDemoSession()) {
+      const docId = `item_ai_${Date.now()}_${idx}`;
+      liveItems = [
+        {
+          docId,
+          sku: row.sku,
+          name: row.name,
+          category: row.category,
+          supplier: "Invoice Extracted Supplier",
+          quantity: row.qty,
+          reorderPoint: 10,
+          reorderQuantity: 25,
+          dailyUsageRate: 2.0,
+          leadTimeDays: 3,
+          unitCost: row.unitCost,
+          sellingPrice: row.sellingPrice,
+          reserveQuantity: 0,
+          batchCode: row.batchCode || `GRN-${row.sku.slice(0, 4)}`,
+          expiryDateMillis: null,
+          binLocation: "A1",
+          warehouseQuantities: { [whName]: row.qty },
+          warehouseBins: { [whName]: "A1" },
+          autoReorderEnabled: true,
+          hsnCode: row.hsnCode,
+          gstRatePercent: row.gstRatePercent,
+          updatedAtMillis: Date.now(),
+        },
+        ...liveItems,
+      ];
+      persistDemo();
+    } else {
+      await addDoc(collection(db, "users", activeWorkspaceUid, "items"), {
+        sku: row.sku.slice(0, 64),
+        name: row.name.slice(0, 140),
+        category: row.category.slice(0, 64),
+        supplier: "Invoice Extracted Supplier",
+        quantity: row.qty,
+        reorderPoint: 10,
+        reorderQuantity: 25,
+        dailyUsageRate: 2.0,
+        leadTimeDays: 3,
+        unitCost: row.unitCost,
+        sellingPrice: row.sellingPrice,
+        reserveQuantity: 0,
+        batchCode: row.batchCode || "",
+        expiryDateMillis: null,
+        binLocation: "A1",
+        warehouseQuantities: { [whName]: row.qty },
+        warehouseBins: { [whName]: "A1" },
+        autoReorderEnabled: true,
+        hsnCode: row.hsnCode.slice(0, 24),
+        gstRatePercent: Number(row.gstRatePercent || 18),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    showToast(`Created SKU ${row.sku} (+${row.qty}u) via AI Invoice.`);
+  }
+  aiParsedManifestRows = aiParsedManifestRows.filter((_, i) => i !== idx);
+  refreshInvoiceParserDom();
+  renderCurrentTab();
+};
+
+window.commitAllParsedInvoiceRows = async () => {
+  if (!aiParsedManifestRows.length) return;
+  const snapshot = [...aiParsedManifestRows];
+  for (let i = 0; i < snapshot.length; i++) {
+    await window.commitParsedInvoiceRow(0);
+  }
+  showToast(`Committed ${snapshot.length} AI invoice line(s)!`);
+};
+
+window.addClientSmartBasket = () => {
+  const bundle = computeClientSmartBasket(liveItems, liveVehicles);
+  if (!bundle.lines.length) {
+    showToast("No in-stock products available for AI bundle yet.");
+    return;
+  }
+  bundle.lines.forEach((line) => {
+    const live = liveItems.find((i) => i.docId === line.itemDocId);
+    if (!live || live.quantity <= 0) return;
+    const ex = clientCart.find((c) => c.itemDocId === line.itemDocId);
+    if (ex) {
+      ex.qty = Math.min(live.quantity, ex.qty + line.qty);
+    } else {
+      clientCart = [...clientCart, { itemDocId: live.docId, sku: live.sku, name: live.name, unitPrice: Number(live.sellingPrice || 0), qty: line.qty }];
+    }
+  });
+  renderAppShellChrome();
+  renderCurrentTab();
+  showToast(`Added ${bundle.lines.length} AI-recommended SKUs to your basket!`);
 };
 
 // =====================================================================
@@ -4035,8 +4416,49 @@ function renderWarehouseFloorMapSvg() {
     </svg>`;
 }
 
+function canRunAiActionKind(kind, perms) {
+  if (!perms) return false;
+  if (kind === "RELEASE_RESERVE" || kind === "REBALANCE") return Boolean(perms.canManageWarehousesAndOps);
+  if (kind === "REORDER") return Boolean(perms.canRequestPendingOrder);
+  if (kind === "CLEARANCE") return Boolean(perms.canManageCatalog);
+  if (kind === "SWITCH_BACKUP") return Boolean(perms.canApproveOrders);
+  return false;
+}
+
+function renderAiHealthRingSvg(score) {
+  const s = Math.max(0, Math.min(100, Math.round(Number(score || 0))));
+  const r = 27;
+  const c = 2 * Math.PI * r;
+  const dash = (s / 100) * c;
+  const stroke = s >= 82 ? "#16a34a" : s >= 60 ? "#d97706" : "#dc2626";
+  return `
+    <div style="position:relative;width:68px;height:68px;flex-shrink:0;display:grid;place-items:center;">
+      <svg width="68" height="68" viewBox="0 0 68 68" aria-label="AI Supply Health Score ${s} out of 100">
+        <circle cx="34" cy="34" r="${r}" fill="none" stroke="var(--outline-strong)" stroke-width="6" />
+        <circle cx="34" cy="34" r="${r}" fill="none" stroke="${stroke}" stroke-width="6" stroke-linecap="round"
+          stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 34 34)" />
+      </svg>
+      <div style="position:absolute;text-align:center;line-height:1;">
+        <strong style="font-size:1.05rem;">${s}</strong>
+        <div style="font-size:0.56rem;font-weight:800;color:var(--muted);">/100</div>
+      </div>
+    </div>`;
+}
+
+function renderCopilotActionButtons(actions) {
+  if (!Array.isArray(actions) || !actions.length) return "";
+  return `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+      ${actions.map((act) => {
+        const enc = encodeURIComponent(JSON.stringify(act.payload || {}));
+        return `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiCopilotAction(${jsAttr(act.kind)},${jsAttr(enc)})">${escapeHtml(act.label)}</button>`;
+      }).join("")}
+    </div>`;
+}
+
 function renderHomeTab() {
   const perms = getEffectivePerms();
+  const cmd = getLiveAiCommandCenter();
   const totalCost = liveItems.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.unitCost || 0), 0);
   const totalGstCredit = liveItems.reduce((s, i) => s + computeTotalGstCredit(i), 0);
   const totalUnits = liveItems.reduce((s, i) => s + Number(i.quantity || 0), 0);
@@ -4052,25 +4474,61 @@ function renderHomeTab() {
   const nextArrivalTxt = nextVeh ? `Next truck ${nextVeh.plate} -> Dock ${nextVeh.dock} (${formatDayMonth(nextVeh.dayOffset)} ${String(nextVeh.hour).padStart(2, "0")}:${String(nextVeh.minute).padStart(2, "0")})` : "No inbound trucks scheduled";
 
   const tickerText = [
+    `AI Health ${cmd.healthScore}/100 (${cmd.priorityActions.length} autopilot fixes ready)`,
     critItems.length ? `${critItems.length} Critical SKU alert (${critItems[0].sku})` : "All critical thresholds covered",
     `${openPos.length} open POs (${openPos.filter(requiresEWayBill).length} e-Way Bill >= ₹50k)`,
     nextArrivalTxt,
     `${liveHubs.length} active hubs · GST Credit ${formatInrCompact(totalGstCredit)}`,
   ].join("   •   ");
 
+  const safeCount = cmd.priorityActions.filter((a) => canRunAiActionKind(a.kind, perms)).length;
+  const scoreTone = cmd.healthScore >= 82 ? "status-ok" : cmd.healthScore >= 60 ? "status-warn" : "status-crit";
+
   return `
-    <div class="panel" style="margin-bottom:12px;">
+    <div class="ai-spotlight-card">
       <div class="row-top">
-        <div>
-          <h3 style="font-size:1.05rem;">${escapeHtml(getWorkspaceTitle())}</h3>
-          <div class="small muted">${liveItems.length} SKUs &middot; ${liveHubs.length} Warehouses &middot; GST Input Credit ${escapeHtml(formatInrCompact(totalGstCredit))}</div>
+        <div style="display:flex;align-items:center;gap:14px;min-width:240px;flex:1;">
+          ${renderAiHealthRingSvg(cmd.healthScore)}
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span class="ai-insight-chip"><span class="pulse-dot"></span> AI Supply Brain</span>
+              <span class="status-pill ${scoreTone}">${escapeHtml(cmd.statusLabel)}</span>
+              <span class="small muted">${escapeHtml(getWorkspaceTitle())}</span>
+            </div>
+            <div style="font-size:0.88rem;font-weight:700;line-height:1.4;">${escapeHtml(cmd.executiveBrief)}</div>
+          </div>
         </div>
         <div class="row-actions">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.openScannerModal('lookup')">Scan / Find SKU</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('hubs')">Open Hubs</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.autoOrderSweep()">Auto-Order Low</button>
+          ${safeCount > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.executeAllSafeAiActions()">Execute All Safe AI (${safeCount})</button>` : ""}
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('ai')">AI Command Center</button>
+          ${perms.canAdjustStock ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAiInvoiceModal()">AI Parse Invoice</button>` : ""}
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.openScannerModal('lookup')">Scan SKU</button>
         </div>
       </div>
+
+      ${cmd.priorityActions.length ? `
+        <div class="row-list">
+          ${cmd.priorityActions.slice(0, 3).map((act) => {
+            const uCls = act.urgency === "CRITICAL" ? "status-crit" : act.urgency === "HIGH" ? "status-warn" : "status-info";
+            const canAct = canRunAiActionKind(act.kind, perms);
+            return `
+              <div class="ai-action-card">
+                <div style="flex:1;min-width:200px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="status-pill ${uCls}">${escapeHtml(act.urgency)}</span>
+                    <strong>${escapeHtml(act.title)}</strong>
+                    <span class="info-tag">${escapeHtml(act.metricsLabel)}</span>
+                  </div>
+                  <div class="small muted" style="margin-top:3px;">${escapeHtml(act.detail)}</div>
+                </div>
+                <div class="row-actions">
+                  ${canAct
+                    ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiActionById(${jsAttr(act.id)})">Execute AI Fix</button>`
+                    : `<span class="small muted">Manager+ action</span>`}
+                </div>
+              </div>`;
+          }).join("")}
+        </div>` : `<div class="small" style="color:var(--mint);font-weight:700;">&check; Autonomous AI reports zero urgent replenishment, reserve, or transfer bottlenecks right now.</div>`}
     </div>
 
     <div class="ticker-strip">
@@ -4160,6 +4618,7 @@ function renderHomeTab() {
 
 function renderHubsTab() {
   const perms = getEffectivePerms();
+  const cmd = getLiveAiCommandCenter();
   const totalBins = liveHubs.reduce((s, h) => s + parsedBins(h.binsCsv).length, 0);
   const totalUnits = liveItems.reduce((s, i) => s + Object.values(i.warehouseQuantities || {}).reduce((a, b) => a + Number(b || 0), 0), 0);
   const openIds = new Set(liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).map((o) => o.itemDocId));
@@ -4171,6 +4630,28 @@ function renderHubsTab() {
       <div class="kpi ok"><span>Rack Bins</span><strong>${totalBins}</strong></div>
       <div class="kpi"><span>Hub Units</span><strong>${totalUnits}</strong></div>
       <div class="kpi warn"><span>FIFO Batches</span><strong>${liveBatches.length}</strong></div>
+    </div>
+
+    <div class="ai-spotlight-card">
+      <div class="row-top">
+        <div>
+          <span class="ai-insight-chip"><span class="pulse-dot"></span> AI Cross-Hub Rebalance Optimizer</span>
+          <div class="small muted" style="margin-top:4px;">Detects hubs carrying surplus buffer while another hub drops to &le;2 units, eliminating unnecessary supplier POs.</div>
+        </div>
+      </div>
+      ${cmd.crossHubTransfers.length ? `
+        <div class="row-list">
+          ${cmd.crossHubTransfers.slice(0, 4).map((tr) => `
+            <div class="ai-action-card">
+              <div>
+                <strong>${escapeHtml(tr.sku)}</strong> &middot; ${escapeHtml(tr.itemName)}
+                <div class="small muted">${escapeHtml(tr.fromHub)} (${tr.fromQty}u surplus) &rarr; <strong>${escapeHtml(tr.toHub)}</strong> (${tr.toQty}u) &middot; Bin ${escapeHtml(tr.destBin)} &middot; Saves <strong>${escapeHtml(formatInrCompact(tr.savingEstimate))}</strong></div>
+              </div>
+              ${perms.canManageWarehousesAndOps
+                ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiTransfer(${jsAttr(tr.itemDocId)},${jsAttr(tr.fromHub)},${jsAttr(tr.toHub)},${tr.qty},${jsAttr(tr.destBin)})">Apply AI Transfer (+${tr.qty}u)</button>`
+                : `<span class="small muted">Manager+ action</span>`}
+            </div>`).join("")}
+        </div>` : `<div class="small" style="color:var(--mint);font-weight:700;">&check; Multi-hub inventory is balanced across all active zones — zero emergency transfers needed.</div>`}
     </div>
 
     ${perms.canManageWarehousesAndOps ? `
@@ -4334,6 +4815,7 @@ window.runQuickEntry = async () => {
 };
 
 function renderStockListHtml(perms) {
+  const cmd = getLiveAiCommandCenter();
   const q = stockSearch.trim().toLowerCase();
   const filtered = liveItems.filter((i) => {
     const matchText =
@@ -4379,6 +4861,9 @@ function renderStockListHtml(perms) {
         const barCls = h === "CRITICAL" ? "crit" : h === "LOW" ? "warn" : "";
         const pct = Math.min(100, Math.round((i.quantity / Math.max(1, i.reorderPoint * 2.5)) * 100));
         const exp = daysUntilExpiry(i.expiryDateMillis);
+        const ins = cmd.skuInsights?.[i.docId];
+        const canFix = ins && ins.actionKind && ins.actionKind !== "NONE" && canRunAiActionKind(ins.actionKind, perms);
+        const encPayload = ins?.payload ? encodeURIComponent(JSON.stringify(ins.payload)) : "";
         const whBadges = Object.entries(i.warehouseQuantities || {})
           .map(([wh, qty]) => `<span class="info-tag">${escapeHtml(wh.split(" ")[0])}(${escapeHtml(binForWarehouse(i, wh) || "-")}) : ${qty}</span>`)
           .join("");
@@ -4392,6 +4877,7 @@ function renderStockListHtml(perms) {
                   ${i.autoReorderEnabled ? `<span class="status-pill status-info">Auto-PO</span>` : ""}
                   ${i.hsnCode ? `<span class="info-tag">HSN ${escapeHtml(i.hsnCode)}</span>` : ""}
                   ${exp !== null && exp <= 14 ? `<span class="status-pill status-warn">${exp <= 0 ? "Expired" : `${exp}d exp`}</span>` : ""}
+                  ${ins ? `<span class="ai-insight-chip">${escapeHtml(ins.pillText)}</span>` : ""}
                 </div>
                 <div class="small muted" style="margin-top:3px;">
                   ${escapeHtml(i.category)} &middot; ${escapeHtml(i.supplier)} &middot; <strong>${daysOfCover(i)}d cover</strong> &middot; Min ${i.reorderPoint}u &middot; Cost ${escapeHtml(formatInr(i.unitCost))} &middot; MRP ${escapeHtml(formatInr(i.sellingPrice))} (GST ${i.gstRatePercent ?? 18}%, Margin ${computeMarginPercent(i)}%)
@@ -4399,6 +4885,7 @@ function renderStockListHtml(perms) {
                 </div>
               </div>
               <div class="row-actions">
+                ${canFix ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiCopilotAction(${jsAttr(ins.actionKind)},${jsAttr(encPayload)})">${escapeHtml(ins.actionLabel)}</button>` : ""}
                 <button type="button" class="btn btn-secondary btn-xs" onclick="window.quickAdjust(${jsAttr(i.docId)},-1)">-1</button>
                 <strong style="min-width:44px;text-align:center;">${i.quantity}u</strong>
                 <button type="button" class="btn btn-secondary btn-xs" onclick="window.quickAdjust(${jsAttr(i.docId)},1)">+1</button>
@@ -4416,10 +4903,24 @@ function renderStockListHtml(perms) {
 
 function renderStockTab() {
   const perms = getEffectivePerms();
+  const cmd = getLiveAiCommandCenter();
   const categories = ["All", ...new Set(liveItems.map((i) => i.category).filter(Boolean))];
   const hubNames = ["All", ...liveHubs.map((h) => h.name)];
 
   return `
+    <div class="ai-spotlight-card" style="padding:12px 16px;">
+      <div class="row-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="ai-insight-chip"><span class="pulse-dot"></span> AI Catalog Intelligence</span>
+          <span class="small"><strong>${cmd.priorityActions.length}</strong> optimization(s) &middot; <strong>${cmd.pricingAlerts.length}</strong> pricing/margin alert(s)</span>
+        </div>
+        <div class="row-actions">
+          ${perms.canAdjustStock ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.openAiInvoiceModal()">AI Parse Invoice / GRN</button>` : ""}
+          <button type="button" class="btn btn-secondary btn-xs" onclick="window.switchTab('ai')">What-If Simulator</button>
+        </div>
+      </div>
+    </div>
+
     <div class="panel" style="margin-bottom:12px;">
       <div class="row-top" style="margin-bottom:10px;">
         <div style="flex:1;min-width:210px;">
@@ -4429,6 +4930,7 @@ function renderStockTab() {
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.openScannerModal('lookup')">Scan / Find</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.toggleQuickEntry()">Quick Entry</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.openMovementsModal()">Movement Log (${liveMovements.length})</button>
+          ${perms.canAdjustStock ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.openAiInvoiceModal()">AI Invoice</button>` : ""}
           ${perms.canManageCatalog ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.openAddSkuModal()">+ Add SKU</button>` : ""}
         </div>
       </div>
@@ -4483,68 +4985,172 @@ function renderStockTab() {
 
 function renderAiTab() {
   const perms = getEffectivePerms();
+  const cmd = getLiveAiCommandCenter();
   const sum = aiForecastSummary || computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles, Date.now(), isDemoSession());
   const sessionKey = getSessionGeminiKey();
+  const sim = cmd.whatIfSummary;
+  const safeCount = cmd.priorityActions.filter((a) => canRunAiActionKind(a.kind, perms)).length;
+  const scoreTone = cmd.healthScore >= 82 ? "status-ok" : cmd.healthScore >= 60 ? "status-warn" : "status-crit";
 
   return `
-    <div class="panel" style="margin-bottom:12px;">
-      <div class="panel-head">
-        <div>
-          <h4>AI Forecasting &amp; Runway Engine</h4>
-          <div class="small muted">${escapeHtml(sum.headline)}</div>
+    <div class="ai-spotlight-card">
+      <div class="row-top">
+        <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:240px;">
+          ${renderAiHealthRingSvg(cmd.healthScore)}
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+              <h4 style="margin:0;">Autonomous AI Command Center</h4>
+              <span class="status-pill ${scoreTone}">${escapeHtml(cmd.statusLabel)}</span>
+            </div>
+            <div class="small muted">${escapeHtml(cmd.executiveBrief)}</div>
+            <div class="small muted">${escapeHtml(sum.headline)}</div>
+          </div>
         </div>
         <div class="row-actions">
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.runAiForecast()" ${aiLoading ? "disabled" : ""}>${aiLoading ? "Analyzing..." : "Run Analysis"}</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.runAiForecast()" ${aiLoading ? "disabled" : ""}>${aiLoading ? "Analyzing..." : "Run Live AI Analysis"}</button>
+          ${safeCount > 0 ? `<button type="button" class="btn btn-ok btn-sm" onclick="window.executeAllSafeAiActions()">Execute All Safe (${safeCount})</button>` : ""}
           ${!isDemoSession() ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.openGeminiKeyModal()">${sessionKey ? `Key: ${escapeHtml(maskKey(sessionKey))}` : "Own Gemini Key"}</button>` : ""}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.autoOrderSweep()">Auto-Order</button>
-          ${perms.canApproveOrders ? `<button type="button" class="btn btn-ok btn-sm" onclick="window.approveAllPendingOrders()">Approve All</button>` : ""}
+          ${perms.canApproveOrders ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.approveAllPendingOrders()">Approve All POs</button>` : ""}
         </div>
       </div>
       <div class="filter-row" style="margin-bottom:0;">
-        <span class="small muted">Mode:</span>
+        <span class="small muted">AI Engine Mode:</span>
         ${[
-          ["both_optional", "Both (Flexible)"],
+          ["both_optional", "Hybrid (Built-in + Gemini BYOK)"],
           ["builtin_math", "Built-in Math (0 tokens)"],
           ["gemini_byok", "Own Gemini Key"],
         ].map(([k, lbl]) => `<button type="button" class="chip ${aiMode === k ? "active" : ""}" onclick="window.setAiMode('${k}')">${lbl}</button>`).join("")}
       </div>
     </div>
 
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-head">
+        <div>
+          <h4>Interactive AI What-If Demand &amp; Lead-Time Simulator</h4>
+          <div class="small muted">Stress-test Diwali/festive demand spikes or transport delays before stockouts happen</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="chip ${whatIfDemandPct === 0 && whatIfLeadShift === 0 ? "active" : ""}" onclick="window.setWhatIfSim(0,0)">Baseline</button>
+          <button type="button" class="chip ${whatIfDemandPct === 45 && whatIfLeadShift === 2 ? "active" : ""}" onclick="window.setWhatIfSim(45,2)">Festive Surge (+45% / +2d)</button>
+          <button type="button" class="chip ${whatIfDemandPct === 10 && whatIfLeadShift === 5 ? "active" : ""}" onclick="window.setWhatIfSim(10,5)">Supplier Delay (+10% / +5d)</button>
+          <button type="button" class="chip ${whatIfDemandPct === -20 && whatIfLeadShift === 0 ? "active" : ""}" onclick="window.setWhatIfSim(-20,0)">Off-Peak (-20%)</button>
+        </div>
+      </div>
+      <div class="sim-slider-row" style="margin-bottom:12px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
+            <span>Demand Shift (%)</span>
+            <span id="sim-demand-val">${whatIfDemandPct > 0 ? `+${whatIfDemandPct}%` : `${whatIfDemandPct}%`}</span>
+          </div>
+          <input type="range" min="-40" max="150" step="5" value="${whatIfDemandPct}"
+            oninput="document.getElementById('sim-demand-val').textContent=(this.value>0?'+':'')+this.value+'%'"
+            onchange="window.setWhatIfSim(this.value, ${whatIfLeadShift})" />
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
+            <span>Supplier Lead Delay (Days)</span>
+            <span id="sim-lead-val">+${whatIfLeadShift}d</span>
+          </div>
+          <input type="range" min="0" max="10" step="1" value="${whatIfLeadShift}"
+            oninput="document.getElementById('sim-lead-val').textContent='+'+this.value+'d'"
+            onchange="window.setWhatIfSim(${whatIfDemandPct}, this.value)" />
+        </div>
+      </div>
+      <div class="kpi-grid-4" style="margin-bottom:10px;">
+        <div class="kpi ${sim.simCritCount > 0 ? "crit" : "ok"}"><span>Simulated Critical SKUs</span><strong>${sim.simCritCount}</strong><small>${sim.simWarnCount} warning SKUs</small></div>
+        <div class="kpi"><span>Simulated 7d Demand</span><strong>${sim.sim7DayDemand}u</strong><small>vs ${sum.projected7DaySeries.reduce((a, b) => a + b, 0)}u baseline</small></div>
+        <div class="kpi warn"><span>Required PO Buffer</span><strong>${escapeHtml(formatInrCompact(sim.simPoBudget))}</strong><small>Uncovered sim reorders</small></div>
+        <div class="kpi ${sim.totalRevenueAtRisk > 0 ? "crit" : "ok"}"><span>14d Revenue at Risk</span><strong>${escapeHtml(formatInrCompact(sim.totalRevenueAtRisk))}</strong><small>vs fleet delivery plan</small></div>
+      </div>
+      ${renderSvg7DayBarChart(whatIfDemandPct !== 0 || whatIfLeadShift !== 0 ? sim.simSeries : sum.projected7DaySeries, "What-If 7d Simulation")}
+    </div>
+
     <div class="grid-2">
       <div class="panel">
-        <div class="panel-head"><h4>7-Day Projected Demand Series</h4><span class="small muted">${sum.isOfflineDeterministic ? "Deterministic Math" : "Gemini Live"}</span></div>
-        ${renderSvg7DayBarChart(sum.projected7DaySeries, "AI Forecast")}
+        <div class="panel-head">
+          <h4>Autonomous AI Action Queue</h4>
+          <span class="small muted">${cmd.priorityActions.length} queued</span>
+        </div>
+        <div class="row-list">
+          ${cmd.priorityActions.map((act) => {
+            const uCls = act.urgency === "CRITICAL" ? "status-crit" : act.urgency === "HIGH" ? "status-warn" : "status-info";
+            const canAct = canRunAiActionKind(act.kind, perms);
+            return `
+              <div class="ai-action-card">
+                <div style="flex:1;min-width:190px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="status-pill ${uCls}">${escapeHtml(act.urgency)}</span>
+                    <strong>${escapeHtml(act.title)}</strong>
+                    <span class="info-tag">${escapeHtml(act.metricsLabel)}</span>
+                  </div>
+                  <div class="small muted" style="margin-top:3px;">${escapeHtml(act.detail)}</div>
+                </div>
+                ${canAct ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiActionById(${jsAttr(act.id)})">Execute</button>` : ""}
+              </div>`;
+          }).join("") || `<div class="small muted">All stock levels, hubs, and reserves are optimal right now.</div>`}
+        </div>
       </div>
+
       <div class="panel">
-        <div class="panel-head"><h4>ABC Value Split &amp; Risk Diagnostics</h4></div>
-        <div class="kpi-grid-2" style="margin-bottom:8px;">
-          <div class="kpi"><span>ABC Value (70/20/10%)</span><strong>A:${sum.abcCounts.aCount} · B:${sum.abcCounts.bCount} · C:${sum.abcCounts.cCount}</strong></div>
-          <div class="kpi ${sum.expiryRisks.length ? "warn" : "ok"}"><span>Expiry Waste Alerts (&le;30d)</span><strong>${sum.expiryRisks.length} SKUs</strong></div>
+        <div class="panel-head"><h4>AI Margin, Pricing &amp; Anomaly Radar</h4><span class="small muted">ABC &middot; Expiry &middot; Z-score</span></div>
+        <div class="kpi-grid-2" style="margin-bottom:10px;">
+          <div class="kpi"><span>ABC Value (70/20/10%)</span><strong>A:${sum.abcCounts.aCount} &middot; B:${sum.abcCounts.bCount} &middot; C:${sum.abcCounts.cCount}</strong></div>
+          <div class="kpi ${sum.expiryRisks.length ? "warn" : "ok"}"><span>Expiry Waste Alerts</span><strong>${sum.expiryRisks.length} SKUs</strong></div>
         </div>
-        <div class="small muted">
-          ${sum.expiryRisks.slice(0, 2).map((r) => `<div>&bull; <strong>${escapeHtml(r.sku)}</strong>: ~${r.unsoldUnitsAtRisk}u at risk in ${r.daysUntilExpiry}d (${escapeHtml(formatInr(r.valueAtRisk))})</div>`).join("") || "<div>&check; No perishable lots at risk of expiring unsold.</div>"}
-          ${sum.anomalies.slice(0, 2).map((a) => `<div style="color:var(--danger);">&bull; Anomaly: ${escapeHtml(a.sku)} ${escapeHtml(a.type)} (${a.delta}u) — ${escapeHtml(a.reason)}</div>`).join("")}
+        <div class="row-list">
+          ${cmd.pricingAlerts.slice(0, 4).map((p) => `
+            <div class="row-card" style="padding:8px 10px;">
+              <div class="row-top">
+                <div>
+                  <span class="status-pill ${p.type === "EXPIRY_MARKDOWN" ? "status-warn" : "status-info"}">${escapeHtml(p.type)}</span>
+                  <strong>${escapeHtml(p.sku)}</strong> &middot; ${escapeHtml(p.detail)}
+                </div>
+                ${p.type === "EXPIRY_MARKDOWN" && perms.canManageCatalog ? `<button type="button" class="btn btn-warn btn-xs" onclick="window.applyClearance(${jsAttr(p.itemDocId)},20)">-20%</button>` : ""}
+              </div>
+            </div>`).join("") || `<div class="small muted">&check; Margins &amp; stock turnover look healthy across all SKUs.</div>`}
+          ${cmd.anomalies.slice(0, 3).map((a) => `<div class="small" style="color:var(--danger);">&bull; Z-Score Anomaly: <strong>${escapeHtml(a.sku)}</strong> ${escapeHtml(a.type)} (${a.delta}u) &mdash; ${escapeHtml(a.reason)}</div>`).join("")}
         </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="panel-head">
+        <div>
+          <h4>AI Invoice, Packing Slip &amp; GRN Manifest Extractor</h4>
+          <div class="small muted">Auto-matches supplier invoices to SKUs, HSN codes, GST slabs &amp; batch lots &mdash; or scan a photo with Gemini Vision</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-xs" onclick="window.loadSampleInvoiceManifest()">Load Sample GRN</button>
+          <label class="btn btn-secondary btn-xs" style="cursor:pointer;">
+            Upload Invoice Photo
+            <input type="file" accept="image/*" style="display:none;" onchange="window.handleInvoicePhotoUpload(this)" />
+          </label>
+          <button type="button" class="btn btn-primary btn-xs" onclick="window.runInvoiceManifestParse(document.getElementById('ai-tab-inv-text')?.value)">Extract Items with AI</button>
+        </div>
+      </div>
+      <textarea id="ai-tab-inv-text" rows="3" style="margin-bottom:10px;" placeholder="e.g. 30x OIL-SUN-15 @1890 lot B26-OIL9&#10;15x Thermal Shipping Printer @3450" oninput="aiInvoiceTextDraft=this.value">${escapeHtml(aiInvoiceTextDraft)}</textarea>
+      <div id="ai-tab-inv-results" class="row-list">
+        ${renderParsedInvoiceResultsMarkup()}
       </div>
     </div>
 
     <div class="ai-chat-panel" style="margin-bottom:14px;">
       <div class="panel-head" style="margin-bottom:0;">
-        <h4>Ask StockChest AI Operations Assistant</h4>
-        <span class="small muted">${isDemoSession() ? "Simulated Demo AI" : sessionKey && aiMode !== "builtin_math" ? "Own Gemini Key + BLOCK_LOW_AND_ABOVE" : "Built-in Math (0 tokens)"}</span>
+        <h4>StockChest AI Action Copilot</h4>
+        <span class="small muted">${isDemoSession() ? "Interactive Action Copilot (Demo)" : sessionKey && aiMode !== "builtin_math" ? "Gemini 2.5 Flash + Action Execution" : "Built-in Action Copilot (0 tokens)"}</span>
       </div>
       <div class="filter-row" style="margin-bottom:0;">
         ${[
           "What should I reorder first?",
-          "Check 14d delivery flow gaps",
-          "Which expiry batches need clearance?",
-          "How many e-Way Bill GST orders are open?",
           "Balance stock across Indian hubs",
+          "Which expiry batches need clearance?",
+          "Simulate Diwali festive surge impact",
+          "How many e-Way Bill GST orders are open?",
         ].map((p) => `<button type="button" class="chip" onclick="window.askAiQuestion(${jsAttr(p)})">${escapeHtml(p)}</button>`).join("")}
       </div>
       <div style="display:flex;gap:8px;">
-        <input id="ai-q-input" value="${escapeHtml(aiQuestionDraft)}" placeholder="Ask about reorders, GST credit, 14d gaps, or transfers..." oninput="aiQuestionDraft=this.value" />
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.askAiQuestion()">Ask</button>
+        <input id="ai-q-input" value="${escapeHtml(aiQuestionDraft)}" placeholder="Ask AI to execute reorders, balance hubs, apply clearance, or simulate demand..." oninput="aiQuestionDraft=this.value" />
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.askAiQuestion()">Ask AI</button>
       </div>
       <div class="row-list">
         ${aiMessages.map((m) => `
@@ -4554,6 +5160,7 @@ function renderAiTab() {
               <button type="button" class="btn btn-danger btn-xs" onclick="window.flagAiMessage(${jsAttr(m.id)})">Flag / Remove</button>
             </div>
             <div>${escapeHtml(m.a)}</div>
+            ${renderCopilotActionButtons(m.actions)}
           </div>`).join("")}
       </div>
     </div>
@@ -4604,12 +5211,27 @@ function renderOrdersOpsTab() {
 }
 
 function renderPoSubTab(perms) {
+  const cmd = getLiveAiCommandCenter();
   const openPos = liveOrders.filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status));
   const openBudget = openPos.reduce((s, o) => s + Number(o.estimatedCost || 0), 0);
   const eWayCount = openPos.filter(requiresEWayBill).length;
+  const poAiActions = cmd.priorityActions.filter((a) => a.kind === "REORDER" || a.kind === "SWITCH_BACKUP");
   const stepNames = ["Placed", "Packed", "Out for delivery", "Delivered"];
 
   return `
+    <div class="ai-spotlight-card" style="padding:13px 16px;">
+      <div class="row-top">
+        <div>
+          <span class="ai-insight-chip"><span class="pulse-dot"></span> AI Procurement &amp; e-Way Advisor</span>
+          <div class="small" style="margin-top:4px;"><strong>${poAiActions.length}</strong> AI reorder/failover trigger(s) ready &middot; <strong>${eWayCount}</strong> open PO(s) above &#8377;50,000 GST e-Way threshold</div>
+        </div>
+        <div class="row-actions">
+          ${poAiActions.length && canRunAiActionKind(poAiActions[0].kind, perms) ? `<button type="button" class="btn btn-primary btn-xs" onclick="window.executeAiActionById(${jsAttr(poAiActions[0].id)})">${escapeHtml(poAiActions[0].title)}</button>` : ""}
+          ${perms.canAdjustStock ? `<button type="button" class="btn btn-secondary btn-xs" onclick="window.openAiInvoiceModal()">AI Parse Invoice</button>` : ""}
+        </div>
+      </div>
+    </div>
+
     <div class="panel" style="margin-bottom:12px;">
       <div class="row-top">
         <div>
@@ -4682,7 +5304,9 @@ function renderPoSubTab(perms) {
 }
 
 function renderInboundSubTab(perms) {
+  const cmd = getLiveAiCommandCenter();
   const flows = (aiForecastSummary?.flowProjections || computeOfflineForecastSummary(liveItems, liveMovements, liveVehicles).flowProjections);
+  const gapFlows = flows.filter((f) => f.daysWithoutStock > 0).sort((a, b) => b.salesAtRisk - a.salesAtRisk);
   const byDay = Array.from({ length: 7 }, (_, d) => liveVehicles.filter((v) => Number(v.dayOffset) === d).length);
   const busiestIdx = byDay.indexOf(Math.max(0, ...byDay));
   const hourly = computeHourlyArrivals(liveVehicles, 6, 19);
@@ -4690,11 +5314,24 @@ function renderInboundSubTab(perms) {
   const nowMin = new Date().getMinutes();
 
   return `
+    <div class="ai-spotlight-card" style="padding:13px 16px;">
+      <div class="row-top">
+        <div>
+          <span class="ai-insight-chip"><span class="pulse-dot"></span> AI 14-Day Stockout Gap Optimizer</span>
+          <div class="small" style="margin-top:4px;">${gapFlows.length ? `${gapFlows.length} SKU(s) face stockout gaps before scheduled fleet arrivals (${escapeHtml(formatInrCompact(cmd.whatIfSummary.totalRevenueAtRisk))} sales at risk)` : "&check; Scheduled trucks cover all SKUs across the 14-day window."}</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary btn-xs" onclick="window.askAiGapAssist()">Ask AI How to Close Gaps</button>
+          ${cmd.priorityActions.find((a) => a.kind === "RELEASE_RESERVE") && perms.canManageWarehousesAndOps ? `<button type="button" class="btn btn-warn btn-xs" onclick="window.executeAiActionById(${jsAttr(cmd.priorityActions.find((a) => a.kind === 'RELEASE_RESERVE').id)})">Release Reserve Now</button>` : ""}
+        </div>
+      </div>
+    </div>
+
     <div class="kpi-grid-4">
       <div class="kpi"><span>Vehicles / Week</span><strong>${liveVehicles.length}</strong></div>
       <div class="kpi ok"><span>Peak Arrival Hour</span><strong>${escapeHtml(hourly.peak.label)}</strong><small>${hourly.peak.count} vehicle(s)</small></div>
       <div class="kpi warn"><span>Today's Docks</span><strong>${liveVehicles.filter((v) => Number(v.dayOffset) === 0).length} scheduled</strong><small>Busiest: Day +${busiestIdx}</small></div>
-      <div class="kpi crit"><span>14d Stockout SKUs</span><strong>${flows.filter((f) => f.daysWithoutStock > 0).length}</strong></div>
+      <div class="kpi crit"><span>14d Stockout SKUs</span><strong>${gapFlows.length}</strong></div>
     </div>
 
     ${perms.canManageWarehousesAndOps ? `
@@ -4991,6 +5628,7 @@ function expectedRestockForSku(sku) {
 
 function renderClientCatalogTab() {
   const readyCount = liveItems.filter((i) => Number(i.quantity || 0) > 0).length;
+  const smartBundle = computeClientSmartBasket(liveItems, liveVehicles);
   const categories = ["All", ...new Set(liveItems.map((i) => i.category).filter(Boolean))];
   const q = clientSearch.trim().toLowerCase();
   const filtered = liveItems.filter((i) => {
@@ -5011,6 +5649,17 @@ function renderClientCatalogTab() {
       <div class="row-actions">
         <button type="button" class="btn btn-secondary btn-sm" onclick="window.switchTab('client_orders')">My Orders (${clientOrders.length})</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="window.toggleClientPreview()">${escapeHtml(backLabel)}</button>
+      </div>
+    </div>
+
+    <div class="ai-spotlight-card">
+      <div class="row-top">
+        <div>
+          <span class="ai-insight-chip"><span class="pulse-dot"></span> AI Smart Restock Concierge</span>
+          <div style="font-size:0.86rem;font-weight:700;margin-top:5px;">${escapeHtml(smartBundle.headline)}</div>
+          ${smartBundle.lines.length ? `<div class="small muted" style="margin-top:3px;">${smartBundle.lines.map((l) => `${l.qty}&times; ${escapeHtml(l.name)} (${escapeHtml(l.reason)})`).join(" &middot; ")}</div>` : ""}
+        </div>
+        ${smartBundle.lines.length ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.addClientSmartBasket()">Add AI Bundle (${escapeHtml(formatInr(smartBundle.totalMrp))})</button>` : ""}
       </div>
     </div>
 
@@ -5036,7 +5685,7 @@ function renderClientCatalogTab() {
                 </div>
               </div>
             </div>`).join("")}</div>`
-        : `<div class="small muted">Your basket is empty. Add in-stock products below to test end-to-end client order placement.</div>`}
+        : `<div class="small muted">Your basket is empty. Add products below or click <strong>Add AI Bundle</strong> above.</div>`}
     </div>
 
     <div class="panel" style="margin-bottom:12px;">
@@ -5282,6 +5931,18 @@ window.toggleAiMiniDock = (force = null) => {
   dock.classList.toggle("open", aiMiniOpen);
 };
 
+function renderMiniAiMessages(out) {
+  if (!out) return;
+  out.innerHTML = miniAiMessages
+    .map((m) => `
+      <div class="ai-msg">
+        <div class="ai-msg-head"><strong>${escapeHtml(m.q)}</strong></div>
+        <div>${escapeHtml(m.a)}</div>
+        ${renderCopilotActionButtons(m.actions)}
+      </div>`)
+    .join("");
+}
+
 window.askAiMiniDock = async (preset = null) => {
   const input = document.getElementById("ai-mini-input");
   const out = document.getElementById("ai-mini-output");
@@ -5292,20 +5953,43 @@ window.askAiMiniDock = async (preset = null) => {
     return;
   }
   if (input && preset === null) input.value = "";
-  const ans = buildSimulatedDemoAiAnswer(check.prompt, {
+  const intent = resolveAiCopilotIntent(check.prompt, {
     items: liveItems,
     orders: liveOrders,
     movements: liveMovements,
     warehouses: liveHubs,
+    batches: liveBatches,
     vehicles: liveVehicles,
+    backups: liveBackups,
+    whatIf: { demandShiftPct: whatIfDemandPct, leadShiftDays: whatIfLeadShift },
   });
-  const formatted = isDemoSession() ? ans : ans.replaceAll("[Simulated Demo AI]", "[Built-in Math Analytics]");
-  miniAiMessages = [{ q: check.prompt, a: formatted }, ...miniAiMessages].slice(0, 4);
-  if (out) {
-    out.innerHTML = miniAiMessages
-      .map((m) => `<div class="ai-msg"><div class="ai-msg-head"><strong>${escapeHtml(m.q)}</strong></div><div>${escapeHtml(m.a)}</div></div>`)
-      .join("");
+  const formatted = isDemoSession() ? intent.answer : intent.answer.replaceAll("[Simulated Demo AI]", "[Built-in Action Copilot]");
+  const key = getSessionGeminiKey();
+
+  if (isDemoSession() || aiMode === "builtin_math" || !key) {
+    miniAiMessages = [{ q: check.prompt, a: formatted, actions: intent.suggestedActions }, ...miniAiMessages].slice(0, 4);
+    renderMiniAiMessages(out);
+    return;
   }
+
+  miniAiMessages = [{ q: check.prompt, a: "Querying Gemini with action context...", actions: intent.suggestedActions }, ...miniAiMessages].slice(0, 4);
+  renderMiniAiMessages(out);
+  try {
+    const context = liveItems.slice(0, 20).map((i) => `- ${i.sku} (${i.name}): qty=${i.quantity}, min=${i.reorderPoint}, rate=${i.dailyUsageRate}/d`).join("\n");
+    const res = await fetch(`${GEMINI_API_BASE}/${GEMINI_WEB_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: `StockChest AI Copilot (India INR/GST). Answer concisely in <=3 sentences:\n${context}\nQuestion: ${check.prompt}` }] }],
+      }),
+    });
+    const data = await res.json();
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || formatted;
+    miniAiMessages = miniAiMessages.map((m, idx) => (idx === 0 ? { ...m, a: reply } : m));
+  } catch {
+    miniAiMessages = miniAiMessages.map((m, idx) => (idx === 0 ? { ...m, a: formatted } : m));
+  }
+  renderMiniAiMessages(out);
 };
 
 window.printWorkspaceReport = () => {

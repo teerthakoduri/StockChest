@@ -664,6 +664,506 @@ export function buildSimulatedDemoAiAnswer(question, { items, orders, movements,
   );
 }
 
+export function classifyIndianSkuWithAi({
+  name = "",
+  category = "",
+  unitCost = 0,
+  dailyUsageRate = 2,
+  leadTimeDays = 3,
+} = {}) {
+  const txt = `${name} ${category}`.toLowerCase();
+  const rules = [
+    { rx: /(atta|wheat\s*flour|maida|besan|raw\s*grain|unbranded\s*grain)/, cat: "Groceries", hsn: "1101", gst: 0, margin: 22 },
+    { rx: /(rice|basmati|sona\s*masoori|dal|pulses|sugar|cane|salt|spice|masala)/, cat: "Groceries", hsn: "1006", gst: 5, margin: 24 },
+    { rx: /(oil|sunflower|mustard|groundnut|ghee|butter|dairy|paneer|milk)/, cat: "Edible Oils", hsn: "1512", gst: 5, margin: 21 },
+    { rx: /(tea|coffee|biscuit|snack|noodle|jam|sauce|beverage)/, cat: "FMCG & Beverages", hsn: "2106", gst: 12, margin: 28 },
+    { rx: /(polo|shirt|apparel|uniform|workwear|jacket|jeans|cotton|trouser|cloth)/, cat: "Apparel", hsn: "6105", gst: 12, margin: 40 },
+    { rx: /(cleaner|detergent|lizol|phenyl|sanitizer|soap|shampoo|hygiene|surf)/, cat: "Home Care", hsn: "3402", gst: 18, margin: 32 },
+    { rx: /(flask|thermos|bottle|steel|utensil|container|box|carton|tape|packaging)/, cat: "Home & Kitchen", hsn: "9617", gst: 18, margin: 36 },
+    { rx: /(printer|thermal|pos|scanner|barcode|qr|laptop|monitor|mouse|keyboard)/, cat: "Electronics", hsn: "8443", gst: 18, margin: 35 },
+    { rx: /(charger|cable|adapter|power\s*bank|battery|led|bulb|switch)/, cat: "Electronics", hsn: "8504", gst: 18, margin: 42 },
+    { rx: /(air\s*condition|ac\b|chiller|freezer|fridge|compressor|cooler)/, cat: "Appliances", hsn: "8415", gst: 28, margin: 25 },
+  ];
+
+  const matched = rules.find((r) => r.rx.test(txt));
+  const resolvedCat = matched ? matched.cat : (String(category || "").trim() || "General");
+  const resolvedHsn = matched ? matched.hsn : "9999";
+  const resolvedGst = matched ? matched.gst : 18;
+  const suggestedMarginPct = matched ? matched.margin : 30;
+  const cost = Math.max(0, Number(unitCost || 0));
+  const suggestedSellingPrice = cost > 0 ? Math.round(cost * (1 + suggestedMarginPct / 100)) : 399;
+  const rate = Math.max(0.5, Number(dailyUsageRate || 2));
+  const lead = Math.max(1, Number(leadTimeDays || 3));
+  const safetyBuffer = Math.max(4, Math.ceil(rate * 2));
+  const suggestedReorderPoint = Math.ceil(rate * lead + safetyBuffer);
+  const suggestedReorderQty = Math.max(12, Math.ceil(rate * (lead + 8)));
+
+  return {
+    category: resolvedCat,
+    hsnCode: resolvedHsn,
+    gstRatePercent: resolvedGst,
+    suggestedMarginPct,
+    suggestedSellingPrice,
+    suggestedReorderPoint,
+    suggestedReorderQty,
+    confidenceNote: matched
+      ? `AI matched Indian HSN ${resolvedHsn} (${resolvedGst}% GST) + ${lead}d lead safety buffer.`
+      : `AI applied default general B2B HSN ${resolvedHsn} (${resolvedGst}% GST) & safety stock.`,
+  };
+}
+
+export function computeCrossHubRebalances(items, warehouses) {
+  const hubNames = (warehouses || []).map((w) => w.name).filter(Boolean);
+  if (hubNames.length < 2) return [];
+  const proposals = [];
+
+  (items || []).forEach((item) => {
+    const whMap = item?.warehouseQuantities || {};
+    const entries = hubNames.map((name) => ({
+      name,
+      qty: Math.max(0, Number(whMap[name] || 0)),
+    }));
+    const richest = entries.slice().sort((a, b) => b.qty - a.qty)[0];
+    const starving = entries
+      .filter((e) => e.name !== richest.name && e.qty <= 2)
+      .sort((a, b) => a.qty - b.qty)[0];
+
+    if (richest && starving && richest.qty >= 10) {
+      const moveQty = Math.min(Math.floor(richest.qty * 0.35), Math.max(4, Math.ceil(Number(item.reorderPoint || 10) * 0.4)));
+      if (moveQty >= 3 && richest.qty - moveQty >= 4) {
+        const destHubObj = (warehouses || []).find((w) => w.name === starving.name);
+        const destBin = binForWarehouse(item, starving.name) || parsedBins(destHubObj?.binsCsv || "A1")[0] || "A1";
+        proposals.push({
+          itemDocId: item.docId || item.id,
+          sku: item.sku,
+          itemName: item.name,
+          fromHub: richest.name,
+          toHub: starving.name,
+          fromQty: richest.qty,
+          toQty: starving.qty,
+          qty: moveQty,
+          destBin,
+          savingEstimate: moveQty * Number(item.unitCost || 0),
+        });
+      }
+    }
+  });
+
+  return proposals.sort((a, b) => b.savingEstimate - a.savingEstimate);
+}
+
+export function computeAiCommandCenter({
+  items = [],
+  orders = [],
+  movements = [],
+  warehouses = [],
+  batches = [],
+  vehicles = [],
+  backups = [],
+  whatIf = {},
+} = {}, nowMillis = Date.now()) {
+  const demandShiftPct = Math.max(-40, Math.min(150, Number(whatIf?.demandShiftPct || 0)));
+  const leadShiftDays = Math.max(0, Math.min(10, Math.trunc(Number(whatIf?.leadShiftDays || 0))));
+  const demandMult = 1 + demandShiftPct / 100;
+
+  const openOrderItemIds = new Set(
+    (orders || []).filter((o) => ["PENDING", "APPROVED", "SENT"].includes(o.status)).map((o) => o.itemDocId)
+  );
+  const expiryRisks = computeExpiryRisks(items, movements, nowMillis);
+  const flowProjections = compute14DayFlow(items, vehicles);
+  const anomalies = detectAnomalies(movements);
+  const crossHubTransfers = computeCrossHubRebalances(items, warehouses);
+  const backupBySupplier = new Map(
+    (backups || []).map((b) => [String(b.mainSupplier || "").trim().toLowerCase(), b])
+  );
+
+  const simForecasts = (items || []).map((item) => {
+    const qty = Math.max(0, Number(item.quantity || 0));
+    const simRate = Math.max(0.1, Number(item.dailyUsageRate || 1) * demandMult);
+    const simLead = Math.max(1, Number(item.leadTimeDays || 3) + leadShiftDays);
+    const simDoc = Math.floor(qty / simRate);
+    const simReorderPt = Math.max(Number(item.reorderPoint || 10), Math.ceil(simRate * (simLead + 2)));
+    const simOrderQty = Math.max(Number(item.reorderQuantity || 20), Math.ceil(simRate * (simLead + 7)));
+    const risk = qty <= 0 || simDoc <= simLead ? "CRITICAL" : qty <= simReorderPt ? "WARNING" : "HEALTHY";
+    return {
+      item,
+      qty,
+      simRate,
+      simLead,
+      simDoc,
+      simReorderPt,
+      simOrderQty,
+      risk,
+      estPoCost: simOrderQty * Number(item.unitCost || 0),
+    };
+  });
+
+  const priorityActions = [];
+  const skuInsights = {};
+
+  simForecasts.forEach((f) => {
+    const i = f.item;
+    const hasOpenPo = openOrderItemIds.has(i.docId);
+    const rsv = Number(i.reserveQuantity || 0);
+    const exp = daysUntilExpiry(i.expiryDateMillis, nowMillis);
+
+    if (rsv > 0 && f.risk === "CRITICAL") {
+      priorityActions.push({
+        id: `act_rsv_${i.docId}`,
+        kind: "RELEASE_RESERVE",
+        urgency: "CRITICAL",
+        title: `Release ${rsv}u safety reserve for ${i.sku}`,
+        detail: `${i.name} has ${f.qty}u on hand (${f.simDoc}d cover under sim) with ${rsv}u locked in reserve vault.`,
+        impactInr: rsv * Number(i.sellingPrice || i.unitCost || 0),
+        metricsLabel: `+${Math.round(rsv / f.simRate)}d instant runway`,
+        payload: { itemDocId: i.docId },
+      });
+      skuInsights[i.docId] = {
+        pillText: `AI: ${f.simDoc}d runway · Release ${rsv}u reserve`,
+        tone: "crit",
+        actionKind: "RELEASE_RESERVE",
+        actionLabel: `Release ${rsv}u Reserve`,
+        payload: { itemDocId: i.docId },
+      };
+      return;
+    }
+
+    if (f.risk !== "HEALTHY" && !hasOpenPo) {
+      const eWay = f.estPoCost >= EWAY_BILL_THRESHOLD_INR;
+      priorityActions.push({
+        id: `act_po_${i.docId}`,
+        kind: "REORDER",
+        urgency: f.risk === "CRITICAL" ? "CRITICAL" : "HIGH",
+        title: `Auto-PO +${f.simOrderQty}u for ${i.sku}`,
+        detail: `Stock (${f.qty}u / ${f.simDoc}d cover) trails simulated ${f.simLead}d lead demand.${eWay ? " Triggers ₹50k+ e-Way Bill." : ""}`,
+        impactInr: f.estPoCost,
+        metricsLabel: `Reorder @ ${f.simReorderPt}u · ${formatInrCompact(f.estPoCost)}`,
+        payload: { itemDocId: i.docId, orderQty: f.simOrderQty, reorderPoint: f.simReorderPt },
+      });
+      skuInsights[i.docId] = {
+        pillText: `AI: ${f.simDoc}d cover · Queue +${f.simOrderQty}u PO`,
+        tone: f.risk === "CRITICAL" ? "crit" : "warn",
+        actionKind: "REORDER",
+        actionLabel: `AI Queue +${f.simOrderQty}u`,
+        payload: { itemDocId: i.docId, orderQty: f.simOrderQty, reorderPoint: f.simReorderPt },
+      };
+      return;
+    }
+
+    if (exp !== null && exp <= 12 && f.qty > 5) {
+      const newMrp = computeClearanceSellingPrice(i, 20);
+      priorityActions.push({
+        id: `act_clr_${i.docId}`,
+        kind: "CLEARANCE",
+        urgency: "HIGH",
+        title: `Apply -20% AI clearance on ${i.sku}`,
+        detail: `Expires in ${exp}d. Dropping MRP to ${formatInr(newMrp)} accelerates burn before spoilage loss.`,
+        impactInr: Math.round(f.qty * Number(i.unitCost || 0) * 0.7),
+        metricsLabel: `${exp}d expiry · Recovery ${formatInrCompact(f.qty * newMrp)}`,
+        payload: { itemDocId: i.docId, discountPercent: 20 },
+      });
+      skuInsights[i.docId] = {
+        pillText: `AI: ${exp}d expiry risk · Drop MRP -20%`,
+        tone: "warn",
+        actionKind: "CLEARANCE",
+        actionLabel: "Apply -20%",
+        payload: { itemDocId: i.docId, discountPercent: 20 },
+      };
+      return;
+    }
+
+    if (hasOpenPo && f.risk === "CRITICAL") {
+      const bak = backupBySupplier.get(String(i.supplier || "").trim().toLowerCase());
+      if (bak && bak.leadTimeDays < f.simLead) {
+        priorityActions.push({
+          id: `act_bak_${i.docId}`,
+          kind: "SWITCH_BACKUP",
+          urgency: "HIGH",
+          title: `Failover ${i.sku} PO to ${bak.backupName}`,
+          detail: `Cuts supplier lead from ${f.simLead}d to ${bak.leadTimeDays}d (${bak.priceDeltaLabel}) to prevent stockout.`,
+          impactInr: f.simRate * Math.max(1, f.simLead - bak.leadTimeDays) * Number(i.sellingPrice || 0),
+          metricsLabel: `Saves ${f.simLead - bak.leadTimeDays}d lead`,
+          payload: { backupDocId: bak.docId },
+        });
+      }
+      skuInsights[i.docId] = {
+        pillText: `AI: PO in flight (${f.simDoc}d runway left)`,
+        tone: "info",
+        actionKind: "NONE",
+        actionLabel: "",
+        payload: null,
+      };
+      return;
+    }
+
+    const marginPct = computeMarginPercent(i);
+    if (f.simDoc > 45 && f.qty > 20) {
+      skuInsights[i.docId] = {
+        pillText: `AI: Overstocked (${f.simDoc}d cover) · Consider hub shift`,
+        tone: "info",
+        actionKind: "NONE",
+        actionLabel: "",
+        payload: null,
+      };
+    } else if (marginPct < 15) {
+      skuInsights[i.docId] = {
+        pillText: `AI: Thin ${marginPct}% margin · Review MRP`,
+        tone: "warn",
+        actionKind: "NONE",
+        actionLabel: "",
+        payload: null,
+      };
+    } else {
+      skuInsights[i.docId] = {
+        pillText: `AI Optimal: ${f.simDoc}d runway · ${marginPct}% margin`,
+        tone: "ok",
+        actionKind: "NONE",
+        actionLabel: "",
+        payload: null,
+      };
+    }
+  });
+
+  crossHubTransfers.forEach((tr) => {
+    priorityActions.push({
+      id: `act_xfer_${tr.itemDocId}`,
+      kind: "REBALANCE",
+      urgency: "MEDIUM",
+      title: `Rebalance ${tr.qty}u ${tr.sku}: ${tr.fromHub.split(" ")[0]} → ${tr.toHub.split(" ")[0]}`,
+      detail: `${tr.fromHub} holds ${tr.fromQty}u surplus while ${tr.toHub} has ${tr.toQty}u. Zero new PO cost.`,
+      impactInr: tr.savingEstimate,
+      metricsLabel: `Saves ${formatInrCompact(tr.savingEstimate)} purchase`,
+      payload: tr,
+    });
+    if (skuInsights[tr.itemDocId]?.tone === "ok") {
+      skuInsights[tr.itemDocId] = {
+        pillText: `AI Rebalance: Move ${tr.qty}u to ${tr.toHub.split(" ")[0]}`,
+        tone: "info",
+        actionKind: "REBALANCE",
+        actionLabel: `Transfer ${tr.qty}u`,
+        payload: tr,
+      };
+    }
+  });
+
+  const urgencyRank = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
+  priorityActions.sort((a, b) => (urgencyRank[a.urgency] ?? 9) - (urgencyRank[b.urgency] ?? 9) || b.impactInr - a.impactInr);
+
+  const pricingAlerts = (items || [])
+    .map((i) => {
+      const m = computeMarginPercent(i);
+      const doc = daysOfCover(i);
+      const exp = daysUntilExpiry(i.expiryDateMillis, nowMillis);
+      if (exp !== null && exp <= 12) {
+        return { itemDocId: i.docId, sku: i.sku, itemName: i.name, type: "EXPIRY_MARKDOWN", detail: `${exp}d to expiry · suggest -20% clearance (${formatInr(computeClearanceSellingPrice(i, 20))})` };
+      }
+      if (m < 18) {
+        return { itemDocId: i.docId, sku: i.sku, itemName: i.name, type: "LOW_MARGIN", detail: `Margin ${m}% is below 18% target · suggest MRP ${formatInr(Math.round(Number(i.unitCost || 0) * 1.24))}` };
+      }
+      if (doc > 55 && Number(i.quantity || 0) >= 25) {
+        return { itemDocId: i.docId, sku: i.sku, itemName: i.name, type: "SLOW_STOCK", detail: `${doc}d excess cover holding ${formatInr(Number(i.quantity || 0) * Number(i.unitCost || 0))} capital` };
+      }
+      return null;
+    })
+    .filter(Boolean);
+
+  const totalCount = Math.max(1, items.length);
+  const simCritCount = simForecasts.filter((f) => f.risk === "CRITICAL").length;
+  const simWarnCount = simForecasts.filter((f) => f.risk === "WARNING").length;
+  const gapSkus = flowProjections.filter((f) => f.daysWithoutStock > 0).length;
+  const rawScore = 100 - simCritCount * 11 - simWarnCount * 4 - expiryRisks.length * 6 - anomalies.length * 5 - Math.min(18, gapSkus * 3);
+  const healthScore = items.length ? Math.max(18, Math.min(99, Math.round(rawScore))) : 100;
+  const statusLabel = healthScore >= 82 ? "Optimal" : healthScore >= 60 ? "Attention Needed" : "Action Critical";
+
+  const sim7DayDemand = Math.round(simForecasts.reduce((s, f) => s + f.simRate * 7, 0));
+  const simPoBudget = simForecasts
+    .filter((f) => f.risk !== "HEALTHY" && !openOrderItemIds.has(f.item.docId))
+    .reduce((s, f) => s + f.estPoCost, 0);
+  const totalRevenueAtRisk = flowProjections.reduce((s, f) => s + Number(f.salesAtRisk || 0), 0);
+
+  const executiveBrief = items.length
+    ? `AI Score ${healthScore}/100 (${statusLabel}): ${priorityActions.length} autonomous optimization(s) ready · ${simCritCount} critical SKU(s), ${crossHubTransfers.length} zero-cost hub rebalance(s), ${expiryRisks.length} expiry alert(s).`
+    : "Add or parse your first invoice/SKU to activate autonomous AI replenishment, hub balancing, and demand forecasting.";
+
+  return {
+    healthScore,
+    statusLabel,
+    executiveBrief,
+    priorityActions,
+    crossHubTransfers,
+    pricingAlerts,
+    anomalies,
+    expiryRisks,
+    skuInsights,
+    whatIfSummary: {
+      demandShiftPct,
+      leadShiftDays,
+      simCritCount,
+      simWarnCount,
+      sim7DayDemand,
+      simPoBudget,
+      totalRevenueAtRisk,
+      simSeries: Array.from({ length: 7 }, (_, idx) => {
+        const wave = [0.94, 1.0, 1.04, 0.97, 1.08, 1.15, 0.92][idx];
+        return Math.max(1, Math.round((sim7DayDemand / 7) * wave));
+      }),
+    },
+  };
+}
+
+export function parseInvoiceOrManifestText(rawText, items = []) {
+  const lines = String(rawText || "")
+    .split(/\r?\n|;/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const bySku = new Map((items || []).map((i) => [String(i.sku || "").toUpperCase(), i]));
+  const results = [];
+
+  lines.forEach((line) => {
+    const skuMatch = line.match(/\b([A-Z]{2,8}-[A-Z0-9-]{2,14})\b/i);
+    const qtyMatch =
+      line.match(/\b(\d{1,5})\s*(?:x|pcs|units?|u\b|bags?|tins?|cans?|packs?)/i) ||
+      line.match(/(?:qty|quantity)\s*[:=]?\s*(\d{1,5})/i) ||
+      line.match(/(?:^|\s)\+?(\d{1,5})(?:\s+|$)/);
+    const costMatch = line.match(/(?:@|rs\.?|inr|₹)\s*(\d+(?:\.\d{1,2})?)/i);
+    const batchMatch = line.match(/(?:lot|batch)\s*[:#-]?\s*([A-Z0-9-]{3,16})/i);
+
+    const qty = Math.max(1, Math.trunc(Number(qtyMatch ? qtyMatch[1] : 1)));
+    const sku = skuMatch ? skuMatch[1].toUpperCase() : "";
+    let matched = sku ? bySku.get(sku) : null;
+
+    if (!matched) {
+      const cleaned = line
+        .replace(/\b\d+\s*(?:x|pcs|units?|u|bags?|tins?|cans?|packs?)\b/gi, "")
+        .replace(/(?:@|rs\.?|inr|₹)\s*\d+(?:\.\d{1,2})?/gi, "")
+        .replace(/(?:lot|batch)\s*[:#-]?\s*[A-Z0-9-]+/gi, "")
+        .trim()
+        .toLowerCase();
+      const tokens = cleaned.split(/\s+/).filter((t) => t.length >= 3);
+      if (tokens.length) {
+        let best = null;
+        let bestHits = 0;
+        const needed = tokens.length >= 2 ? 2 : 1;
+        (items || []).forEach((i) => {
+          const nm = String(i.name || "").toLowerCase();
+          if (nm.includes(cleaned) && cleaned.length >= 4) {
+            best = i;
+            bestHits = 99;
+            return;
+          }
+          const hits = tokens.filter((t) => nm.includes(t)).length;
+          if (hits >= needed && hits > bestHits) {
+            best = i;
+            bestHits = hits;
+          }
+        });
+        matched = best;
+      }
+    }
+
+    const guessedName = matched
+      ? matched.name
+      : line
+          .replace(skuMatch?.[0] || "", "")
+          .replace(/(?:@|rs\.?|inr|₹)\s*\d+(?:\.\d{1,2})?/gi, "")
+          .replace(/(?:lot|batch)\s*[:#-]?\s*[A-Z0-9-]+/gi, "")
+          .replace(/\b\d+\s*(?:x|pcs|units?|u|bags?|tins?|cans?|packs?)\b/gi, "")
+          .replace(/^[\s,:-]+|[\s,:-]+$/g, "") || "Parsed Inventory Item";
+    const cls = classifyIndianSkuWithAi({ name: guessedName, unitCost: costMatch ? Number(costMatch[1]) : 250 });
+
+    results.push({
+      rawLine: line,
+      matched: Boolean(matched),
+      matchedItemDocId: matched ? matched.docId : null,
+      sku: matched ? matched.sku : (sku || `SKU-${Math.floor(100 + Math.random() * 899)}`),
+      name: guessedName.slice(0, 120),
+      qty,
+      unitCost: costMatch ? Number(costMatch[1]) : Number(matched?.unitCost || 250),
+      batchCode: batchMatch ? batchMatch[1].toUpperCase() : "",
+      category: matched?.category || cls.category,
+      hsnCode: matched?.hsnCode || cls.hsnCode,
+      gstRatePercent: matched?.gstRatePercent ?? cls.gstRatePercent,
+      sellingPrice: matched?.sellingPrice || cls.suggestedSellingPrice,
+      action: matched ? "RECEIVE_EXISTING" : "CREATE_SKU",
+    });
+  });
+
+  return results;
+}
+
+export function computeClientSmartBasket(items = [], vehicles = []) {
+  const inStock = (items || []).filter((i) => Number(i.quantity || 0) > 0);
+  if (!inStock.length) {
+    return { headline: "Catalog restocking soon — check back once inbound dock vehicles arrive.", totalMrp: 0, lines: [] };
+  }
+  const scored = inStock
+    .map((i) => {
+      const rate = Number(i.dailyUsageRate || 1);
+      const doc = daysOfCover(i);
+      const urgencyBoost = doc <= 7 ? 20 : 0;
+      const incoming = (vehicles || []).some((v) => parsedCargo(v.cargoPairs).some((c) => c.sku === i.sku)) ? 8 : 0;
+      const score = rate * 4 + urgencyBoost + incoming;
+      const suggestedQty = Math.max(1, Math.min(Number(i.quantity || 1), Math.min(5, Math.ceil(rate * 1.5))));
+      return { item: i, score, suggestedQty, reason: doc <= 7 ? `Fast-moving (${i.quantity}u left)` : "Popular wholesale staple" };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+
+  const lines = scored.map((s) => ({
+    itemDocId: s.item.docId,
+    sku: s.item.sku,
+    name: s.item.name,
+    qty: s.suggestedQty,
+    unitPrice: Number(s.item.sellingPrice || 0),
+    reason: s.reason,
+  }));
+  const totalMrp = lines.reduce((sum, l) => sum + l.qty * l.unitPrice, 0);
+  return {
+    headline: `AI curated a ${lines.length}-SKU fast-moving B2B restock bundle (${formatInr(totalMrp)} MRP) prioritized by stock availability.`,
+    totalMrp,
+    lines,
+  };
+}
+
+export function resolveAiCopilotIntent(question, ctx) {
+  const q = String(question || "").toLowerCase();
+  const baseAnswer = buildSimulatedDemoAiAnswer(question, ctx);
+  const cmd = computeAiCommandCenter(ctx);
+  const suggestedActions = [];
+
+  if (/(reorder|first|critical|\blow\b|order|buy)/.test(q)) {
+    const firstPo = cmd.priorityActions.find((a) => a.kind === "REORDER" || a.kind === "RELEASE_RESERVE");
+    if (firstPo) suggestedActions.push({ label: firstPo.title, kind: firstPo.kind, payload: firstPo.payload });
+    suggestedActions.push({ label: "Run Full Auto-PO Sweep", kind: "AUTO_REORDER_SWEEP", payload: {} });
+  } else if (/(hub|balance|warehouse|transfer)/.test(q)) {
+    const firstXfer = cmd.crossHubTransfers[0];
+    if (firstXfer) {
+      suggestedActions.push({
+        label: `Execute Transfer: ${firstXfer.qty}u ${firstXfer.sku} (${firstXfer.fromHub.split(" ")[0]} → ${firstXfer.toHub.split(" ")[0]})`,
+        kind: "REBALANCE",
+        payload: firstXfer,
+      });
+    }
+    suggestedActions.push({ label: "Open Hubs & Transfers", kind: "NAVIGATE", payload: { tab: "hubs" } });
+  } else if (/(expir|batch|waste|clearance)/.test(q)) {
+    const clr = cmd.priorityActions.find((a) => a.kind === "CLEARANCE");
+    if (clr) suggestedActions.push({ label: clr.title, kind: "CLEARANCE", payload: clr.payload });
+    suggestedActions.push({ label: "Open Batches & Clearance", kind: "NAVIGATE", payload: { tab: "hubs" } });
+  } else if (/(festive|surge|diwali|delay|simulat|what-if)/.test(q)) {
+    suggestedActions.push({ label: "Simulate +40% Festive Surge", kind: "SIMULATE_WHATIF", payload: { demandShiftPct: 40, leadShiftDays: 2 } });
+  } else if (/(gst|eway|e-way|tax|margin)/.test(q)) {
+    suggestedActions.push({ label: "Open In-App GST Calculator", kind: "NAVIGATE", payload: { tab: "gst" } });
+  } else if (cmd.priorityActions[0]) {
+    suggestedActions.push({
+      label: cmd.priorityActions[0].title,
+      kind: cmd.priorityActions[0].kind,
+      payload: cmd.priorityActions[0].payload,
+    });
+  }
+
+  return { answer: baseAnswer, suggestedActions };
+}
+
 export function csvCell(v) {
   return `"${String(v ?? "").replaceAll('"', '""')}"`;
 }

@@ -916,9 +916,74 @@
     }
     .feature-pillars {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 14px;
       margin-bottom: 24px;
+    }
+    .ai-spotlight-card {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.11), rgba(13, 148, 136, 0.13));
+      border: 1px solid var(--mint-soft-border);
+      border-radius: 26px;
+      padding: 18px 20px;
+      box-shadow: var(--clay-shadow-sm);
+      display: grid;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .ai-action-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--outline);
+      border-radius: 20px;
+      padding: 11px 14px;
+      box-shadow: var(--clay-shadow-sm);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ai-insight-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(13, 148, 136, 0.14));
+      color: var(--mint);
+      border: 1px solid var(--mint-soft-border);
+    }
+    .ai-score-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(13, 148, 136, 0.16));
+      color: var(--mint);
+      border: 1px solid var(--mint-soft-border);
+      box-shadow: var(--clay-btn-shadow);
+    }
+    .sim-slider-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: var(--well-bg);
+      box-shadow: var(--clay-well);
+    }
+    .sim-slider-row input[type="range"] {
+      width: 100%;
+      padding: 0;
+      box-shadow: none;
+      border: none;
+      background: transparent;
+      accent-color: var(--mint);
     }
     .pillar-card {
       background: var(--surface);
@@ -1657,6 +1722,9 @@
     .small { font-size: 0.78rem; }
     .hidden { display: none !important; }
 
+    @media (max-width: 1120px) {
+      .feature-pillars { grid-template-columns: repeat(2, 1fr); }
+    }
     @media (max-width: 960px) {
       .hero-top { grid-template-columns: 1fr; padding-top: 22px; }
       .hero-float-badge.top-left { left: 14px; }
@@ -1902,6 +1970,10 @@
         </div>
 
         <div class="topbar-actions">
+          <button id="topbar-ai-pill" class="ai-score-badge" type="button" onclick="window.switchTab('ai')" title="Open AI Command Center">
+            <span class="pulse-dot"></span>
+            <span id="topbar-ai-text">AI Score --</span>
+          </button>
           <button id="topbar-client-btn" class="btn btn-secondary btn-xs" type="button" onclick="window.toggleClientPreview()">See Client View</button>
           <button id="notif-bell-btn" class="icon-pill-btn" type="button" aria-label="Pending notifications" onclick="window.toggleNotifPopover()">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -1915,19 +1987,20 @@
 
     <section class="hero-top">
       <div class="hero-copy">
-        <div class="pill"><span class="pulse-dot"></span> Cloud Inventory Platform &middot; Built for Indian Businesses</div>
-        <h1>Smart <span class="accent-word">Warehouse, GST &amp; Stock</span> Control in One Place</h1>
+        <div class="pill"><span class="pulse-dot"></span> Autonomous AI Supply Brain &middot; Built for Indian Warehouses</div>
+        <h1>Autonomous <span class="accent-word">AI Inventory, Forecast &amp; GST</span> Intelligence</h1>
         <p>
-          Manage multi-city hubs, track HSN &amp; GST Input Tax Credit, catch &#8377;50,000+ e-Way Bill shipments early,
-          schedule inbound docks, and collaborate safely across Owners, Managers, and floor staff.
+          Every screen runs on an active AI operations engine: predict 14-day stockouts, run What-If demand surge
+          simulations, auto-rebalance stock across Mumbai–Delhi–Bengaluru–Hyderabad hubs, extract supplier invoices,
+          auto-classify Indian HSN &amp; GST slabs, and trigger 1-click Auto-POs.
         </p>
         <div class="hero-actions">
-          <button id="hero-demo-btn" class="btn btn-secondary" type="button" onclick="window.enterDemoMode()">Launch Interactive Demo</button>
-          <button id="hero-auth-btn" class="btn btn-primary" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
+          <button id="hero-demo-btn" class="btn btn-primary" type="button" onclick="window.enterDemoMode()">Launch AI Demo Console</button>
+          <button id="hero-auth-btn" class="btn btn-secondary" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
           <a class="btn btn-secondary" href="#gst-tool">GST Calculator</a>
         </div>
         <div class="hero-meta">
-          <span class="hero-meta-chip"><strong>Instant Setup</strong> &middot; No Credit Card</span>
+          <span class="hero-meta-chip"><strong>Autonomous AI Engine</strong> &middot; Optional Gemini Vision &amp; 0-Token Math</span>
           <span class="hero-meta-chip"><strong>MIT Open Source</strong> &middot; <a href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Teertha Koduri</a></span>
           <span class="hero-meta-chip"><a href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener" style="text-decoration: underline;">GitHub</a> &middot; <a href="privacy.html" style="text-decoration: underline;">Privacy</a></span>
         </div>
@@ -1939,36 +2012,41 @@
         </div>
         <div class="hero-badges-row">
           <div class="hero-float-badge top-left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--mint)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            <span>Owner &middot; Manager &middot; Employee Roles</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--mint)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/><circle cx="12" cy="12" r="4"/></svg>
+            <span>AI Autopilot &middot; What-If Simulator</span>
           </div>
           <div class="hero-float-badge bottom-right">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-            <span>INR &middot; GST &middot; &#8377;50k e-Way Alerts</span>
+            <span>AI Rebalance &middot; &#8377;50k e-Way Alerts</span>
           </div>
         </div>
         <div class="hero-visual-caption">
-          <span>Multi-Hub Operations Suite</span>
-          <span style="color: var(--mint);">Real-Time Cloud Sync</span>
+          <span>Autonomous AI Operations Suite</span>
+          <span style="color: var(--mint);">Live Forecast + Rebalance</span>
         </div>
       </div>
     </section>
 
-    <section class="feature-pillars" aria-label="Core platform capabilities">
+    <section class="feature-pillars" aria-label="Core AI platform capabilities">
+      <div class="pillar-card">
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/><circle cx="12" cy="12" r="4"/></svg></div>
+        <h3>AI Autopilot &amp; What-If</h3>
+        <p>Live 0–100 Supply Health Index, festive demand surge &amp; supplier delay simulation, anomaly guards, and 1-click Auto-PO execution.</p>
+      </div>
       <div class="pillar-card">
         <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
-        <h3>Multi-Hub Stock &amp; Batches</h3>
-        <p>Track rack bins, inter-warehouse transfers, safety reserves, and perishable FIFO expiry lots across every depot.</p>
+        <h3>Self-Healing Hub Rebalance</h3>
+        <p>AI detects warehouse surpluses and critical shortages across Mumbai, Delhi, Bengaluru &amp; Hyderabad and transfers stock at zero PO cost.</p>
       </div>
       <div class="pillar-card">
-        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg></div>
-        <h3>GST, ITC &amp; e-Way Readiness</h3>
-        <p>Built for Indian slabs (0%–28%), HSN lookup, Input Tax Credit totals, and automated &#8377;50,000+ PO threshold alerts.</p>
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/></svg></div>
+        <h3>AI Invoice &amp; HSN Classifier</h3>
+        <p>Parse packing slips or invoice photos into stock-in movements and auto-predict Indian HSN codes, 0–28% GST slabs &amp; safety buffers.</p>
       </div>
       <div class="pillar-card">
-        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-        <h3>Role-Based Team Control</h3>
-        <p>Invite Managers and warehouse staff with scoped permissions so floor teams count stock while Owners protect pricing and records.</p>
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h3>Client Preview &amp; RBAC</h3>
+        <p>Instant B2B Client Storefront with AI smart-basket restock bundles plus Owner, Manager &amp; Employee cloud access governance.</p>
       </div>
     </section>
 
@@ -2180,8 +2258,12 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3 id="sku-modal-title">Add Inventory SKU</h3>
-        <button class="btn btn-secondary btn-sm" type="button" onclick="window.closeModal('sku-modal')">Close</button>
+        <div class="row-actions">
+          <button class="btn btn-primary btn-xs" type="button" onclick="window.aiAutoFillSkuFields()">AI Auto-Fill HSN &amp; Policy</button>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="window.closeModal('sku-modal')">Close</button>
+        </div>
       </div>
+      <div id="sku-ai-note" class="small hidden" style="padding:7px 11px;border-radius:14px;background:var(--mint-soft-bg);border:1px solid var(--mint-soft-border);color:var(--mint);font-weight:700;"></div>
       <div class="form-grid">
         <div>
           <label class="field-label" for="sku-code">SKU / Barcode *</label>
@@ -2427,6 +2509,34 @@
         <button class="btn btn-secondary btn-sm" type="button" onclick="window.saveSessionGeminiKey(false)">Save Without Test</button>
         <button class="btn btn-primary btn-sm" type="button" onclick="window.saveSessionGeminiKey(true)">Test &amp; Save Key</button>
       </div>
+    </div>
+  </div>
+
+  <!-- AI Invoice & Packing Slip Parser Modal -->
+  <div id="ai-invoice-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ai-inv-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="ai-inv-modal-title">AI Invoice &amp; Manifest Extractor</h3>
+          <div class="small muted">Paste supplier dispatch notes or upload an invoice photo to stage GRN stock-in</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="window.closeModal('ai-invoice-modal')">Close</button>
+      </div>
+      <div class="filter-row" style="margin-bottom:0;">
+        <button type="button" class="chip" onclick="window.loadSampleInvoiceManifest()">Load Sample Indian GRN</button>
+        <label class="chip" style="cursor:pointer;">
+          <span>Upload Invoice Photo (Gemini Vision)</span>
+          <input id="ai-inv-photo-input" type="file" accept="image/*" class="hidden" onchange="window.handleInvoicePhotoUpload(this)" />
+        </label>
+      </div>
+      <div>
+        <label class="field-label" for="ai-inv-text-input">Supplier Invoice / WhatsApp Dispatch Lines</label>
+        <textarea id="ai-inv-text-input" rows="4" placeholder="30x OIL-SUN-15 @1890 lot B26-OIL9&#10;25 bags RICE-BAS-25 @2150&#10;12x Thermal POS Paper Roll 80mm @95"></textarea>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.runInvoiceManifestParse()">Extract Items with AI</button>
+      </div>
+      <div id="ai-inv-results" class="row-list"></div>
     </div>
   </div>
 
