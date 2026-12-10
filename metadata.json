@@ -1,6 +1,6 @@
 {
   "name": "StockChest",
-  "description": "StockChest — open-source India multi-warehouse inventory command center with GST/HSN/e-Way alerts, Cloud Firestore sync, Dark/Light themes, optional BYOK Gemini AI or 0-token Built-in Math, and an editable companion website.",
+  "description": "StockChest — open-source India multi-warehouse inventory web platform with Glass-Claymorphism UI, PWA support, GST/HSN/e-Way alerts, Cloud Firestore sync, Owner/Manager/Employee RBAC, interactive Demo Mode, and optional BYOK Gemini AI.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

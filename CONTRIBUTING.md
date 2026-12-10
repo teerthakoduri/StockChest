@@ -1,25 +1,27 @@
-# Contributing to StockChest
+# Contributing to StockChest (Web Platform)
 
-Thanks for checking out **StockChest**! Contributions, bug fixes, and localization improvements are welcome under the [MIT License](LICENSE). See the [README](README.md) for the RBAC permission matrix and project overview, and [Privacy Policy](PRIVACY.md) for data-safety standards.
+Thanks for checking out **StockChest**! Contributions, UI enhancements, and localization improvements are welcome under the [MIT License](LICENSE). See the [README](README.md) for the RBAC permission matrix and project overview, and [Privacy Policy](PRIVACY.md) for data-safety standards.
 
 ## Local Development Setup
-1. Open the project in Android Studio (JDK 17, Gradle 9.3.1, `compileSdk = 36`, `minSdk = 24`).
-2. Configure your own Firebase project if forking:
-   - Keep `namespace = "com.example"` unchanged and match `applicationId` in `app/build.gradle.kts` (`com.example.stockpulse` for upstream).
-   - Register your package name + debug/release SHA-1 & SHA-256 in Firebase Console.
-   - Replace `app/google-services.json` and update `app/src/main/res/values/firebase_applet_config.xml` (`firestore_database_id` and `recaptcha_site_key`).
-   - Add your web hosting domain (e.g., `<username>.github.io`) to **Firebase Console → Authentication → Settings → Authorized domains**.
+1. Serve the `docs/` folder over a local HTTP server (required for ES modules `stockchest-app.js`, `stockchest-core.js`, and PWA `sw.js`):
+   ```bash
+   npx serve docs
+   ```
+2. Configure your own Firebase project if deploying a separate fork:
+   - Create a project in Firebase Console with **Authentication (Google)** and **Cloud Firestore**.
+   - Update `firebaseConfig` and `FIRESTORE_DB_ID` in `docs/stockchest-app.js` plus `firebase.json`.
+   - Add your hosting domain (e.g., `<username>.github.io` and `localhost`) to **Firebase Console → Authentication → Settings → Authorized domains**.
    - Deploy `firestore.rules` targeting your Firestore database.
-3. Keep all Firestore schema writes across Kotlin (`InventoryRepository.kt`, `AuthViewModel.kt`), Web (`docs/index.html`), `firebase-blueprint.json`, and `firestore.rules` strictly synchronized (including normalized lowercase email keys for `members/{emailLower}` and `/directory/{emailLower}/workspaces/{ownerUid}`).
+3. Keep all Firestore schema writes across `docs/stockchest-app.js`, `firebase-blueprint.json`, and `firestore.rules` strictly synchronized (including normalized lowercase email keys for `members/{emailLower}` and `/directory/{emailLower}/workspaces/{ownerUid}`).
 4. Run verification checks before opening a PR:
    ```bash
-   gradle :app:compileDebugKotlin
-   gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"
-   gradle :app:assembleDebug
+   node --check docs/stockchest-core.js
+   node --check docs/stockchest-app.js
+   node --check docs/sw.js
    firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
    ```
 
 ## Pull Request Guidelines
 - Keep changes focused and modular.
-- Never commit API keys, `.env`, `.jks`, `.keystore`, `*-debug.log`, or `.apk` files.
-- Add or update unit tests in `app/src/test/java/com/example/ExampleUnitTest.kt` and emulator rules tests in `firestore.test.js` whenever permissions or business logic change.
+- Never commit API keys, `.env`, service-account credentials, or private config files.
+- Add or update emulator rules tests in `firestore.test.js` whenever permissions or schema rules change.

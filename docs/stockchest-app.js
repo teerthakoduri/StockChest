@@ -3414,7 +3414,7 @@ function renderCurrentTab() {
               <strong>&#8377;50k+</strong><small>GST &amp; e-Way Alerts</small>
             </div>
           </div>
-          <div class="small muted">Every add, edit, stock count, purchase order, vehicle schedule &amp; JSON backup works identically to the Android app.</div>
+          <div class="small muted">Every add, edit, stock count, purchase order, vehicle schedule &amp; JSON backup runs live inside your browser.</div>
         </div>
       </div>`;
     return;

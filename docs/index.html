@@ -7,11 +7,15 @@
   <meta name="application-name" content="StockChest" />
   <meta
     name="description"
-    content="Open-source Android &amp; Web multi-warehouse inventory platform for India (INR, GST, HSN, ₹50,000 e-Way Bill alerts, institutional Owner/Manager/Employee RBAC, interactive Demo Mode, barcode lookup, and optional BYOK Gemini AI) built by Teertha Koduri."
+    content="Open-source Cloud Web multi-warehouse inventory platform for India (INR, GST, HSN, ₹50,000 e-Way Bill alerts, institutional Owner/Manager/Employee RBAC, interactive Demo Mode, barcode lookup, and optional BYOK Gemini AI) built by Teertha Koduri."
   />
   <meta property="og:title" content="StockChest (India Edition)" />
-  <meta property="og:description" content="Institutional multi-warehouse inventory &amp; India GST platform for Android and Web." />
+  <meta property="og:description" content="Institutional multi-warehouse inventory &amp; India GST web platform." />
   <meta property="og:image" content="stockchest-logo.png" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="stockchest-logo.png" />
   <link rel="apple-touch-icon" href="stockchest-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1208,6 +1212,11 @@
       }
       .reveal-section { opacity: 1; transform: none; }
     }
+    @media print {
+      .bg-art-layer, header, .hero-actions, .tab-bar, .subtab-bar, .demo-control-strip, .modal-backdrop, .toast, footer { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .console-shell, .panel, .calc-card, .kpi { background: #ffffff !important; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
   </style>
 </head>
 <body>
@@ -1225,7 +1234,7 @@
         <img src="stockchest-logo.png" alt="StockChest Logo" class="brand-logo" />
         <div>
           <div>StockChest</div>
-          <div style="font-size: 0.7rem; font-weight: 600; color: var(--muted);">India Edition &middot; Web &amp; Android</div>
+          <div style="font-size: 0.7rem; font-weight: 600; color: var(--muted);">India Edition &middot; Cloud Web Console</div>
         </div>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
@@ -1236,6 +1245,7 @@
         <a href="terms.html">Terms</a>
       </nav>
       <div class="nav-actions">
+        <button id="install-pwa-btn" class="btn btn-secondary btn-sm hidden" type="button">Install Web App</button>
         <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.toggleTheme()">Dark Mode</button>
         <button id="nav-demo-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.enterDemoMode()">Try Demo</button>
         <button id="nav-auth-btn" class="btn btn-primary btn-sm" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
@@ -1246,18 +1256,18 @@
   <main id="top" class="container">
     <section class="hero-top">
       <div class="hero-copy">
-        <div class="pill"><span class="pulse-dot"></span> Full 1:1 Android Parity &middot; Live Cloud Sync &amp; Interactive Demo</div>
+        <div class="pill"><span class="pulse-dot"></span> Cloud Web Console &middot; Live Sync &amp; Interactive Demo</div>
         <h1>Institutional <span class="accent-word">India Inventory</span> for Warehouses, GST &amp; Teams</h1>
         <p>
-          Same business math, Owner / Manager / Employee RBAC permissions, multi-hub stock transfers,
-          FIFO batch expiry, dock scheduling, e-Way Bill alerts (&ge; &#8377;50,000), and editable Demo Mode across Android and Web.
+          Indian GST &amp; ITC math, Owner / Manager / Employee RBAC permissions, multi-hub stock transfers,
+          FIFO batch expiry, dock scheduling, e-Way Bill alerts (&ge; &#8377;50,000), and editable Demo Mode right in your browser.
         </p>
         <div class="hero-actions">
           <button id="hero-demo-btn" class="btn btn-secondary" type="button" onclick="window.enterDemoMode()">Continue with Demo Mode</button>
           <button id="hero-auth-btn" class="btn btn-primary" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
-          <a class="btn btn-secondary" href="https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml" target="_blank" rel="noopener">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Android APK CI
+          <a class="btn btn-secondary" href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+            GitHub Repository
           </a>
         </div>
         <div class="hero-meta">
@@ -1281,7 +1291,7 @@
         </div>
         <div class="hero-visual-caption">
           <span>Multi-Hub Operations Console</span>
-          <span style="color: var(--mint);">Android + Web Real-Time Sync</span>
+          <span style="color: var(--mint);">Cloud Firestore Real-Time Sync</span>
         </div>
       </div>
     </section>
@@ -1346,7 +1356,7 @@
       <div id="auth-error-box" class="auth-error"></div>
       <div id="role-notice-box" class="role-notice hidden"></div>
 
-      <!-- 5 Primary Navigation Tabs Matching Android -->
+      <!-- 5 Primary Navigation Tabs -->
       <div id="console-tabs" class="tab-bar hidden" role="tablist" aria-label="Main application sections">
         <button class="tab-btn active" data-tab="home" type="button" onclick="window.switchTab('home')">Home</button>
         <button class="tab-btn" data-tab="hubs" type="button" onclick="window.switchTab('hubs')">Hubs</button>
@@ -1395,7 +1405,7 @@
               </select>
             </div>
           </div>
-          <p class="small muted">Note: e-Way Bill indicator applies at &#8377;50,000+ PO value per Android threshold logic. Verify filings on the NIC GST portal.</p>
+          <p class="small muted">Note: e-Way Bill indicator applies at &#8377;50,000+ PO value per GST e-Way Bill threshold logic. Verify filings on the NIC GST portal.</p>
         </div>
         <div id="gst-calc-output" class="panel"></div>
       </div>
@@ -1407,7 +1417,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Zero-Trust Access Governance
       </div>
-      <h2 class="section-title">Institutional Role Matrix (Android + Web + Firestore Rules)</h2>
+      <h2 class="section-title">Institutional Role Matrix (Web Console + Firestore Rules)</h2>
       <p class="section-sub">Permissions are enforced in both client workflows and server-side Cloud Firestore rules using normalized lowercase Google emails.</p>
       <div class="panel" style="overflow-x: auto;">
         <table class="rbac-table">
@@ -1439,7 +1449,6 @@
       <a href="terms.html">Terms of Service</a>
       <a href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer">LinkedIn</a>
       <a href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">GitHub Repository</a>
-      <a href="https://github.com/teerthakoduri/StockChest/actions/workflows/android-ci.yml" target="_blank" rel="noopener">Download APK</a>
     </div>
   </footer>
 
@@ -1797,6 +1806,32 @@
         { threshold: 0.08 }
       );
       els.forEach((el) => io.observe(el));
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+      let deferredInstallPrompt = null;
+      const installBtn = document.getElementById("install-pwa-btn");
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn) installBtn.classList.remove("hidden");
+      });
+      if (installBtn) {
+        installBtn.addEventListener("click", async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice.catch(() => {});
+          deferredInstallPrompt = null;
+          installBtn.classList.add("hidden");
+        });
+      }
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.classList.add("hidden");
+      });
     })();
   </script>
   <script type="module" src="./stockchest-app.js"></script>

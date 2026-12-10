@@ -46,7 +46,7 @@ export const TERMS_SECTIONS = [
   },
   {
     title: "3. Your Own Gemini AI Tokens (Chat Box & Forecasts)",
-    body: "All Gemini AI features—including the AI chat box and neural demand forecasts—are completely optional. Users can choose Built-in Math Only (0 tokens), Own Gemini Key, or Both inside the AI tab. On Android, keys are encrypted locally via AndroidKeyStore; on Web, keys are kept strictly in browser sessionStorage and never sent to the developer or Firestore.",
+    body: "All Gemini AI features—including the AI chat box and neural demand forecasts—are completely optional. Users can choose Built-in Math Only (0 tokens), Own Gemini Key, or Both inside the AI tab. Keys are kept strictly in browser sessionStorage (tab-scoped) and never sent to the developer or Firestore.",
   },
   {
     title: "4. Cloud Storage & Permissions",
