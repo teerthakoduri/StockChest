@@ -149,7 +149,7 @@
       transition: background 0.3s ease, color 0.2s ease;
     }
 
-    /* Ambient Background Art Layer (Image + Animated Orbs + Micro Grid) */
+    /* Ambient Background Art Layer (Crisp Static Backdrop + Gentle Orbs) */
     .bg-art-layer {
       position: fixed;
       inset: 0;
@@ -159,105 +159,88 @@
     }
     .bg-art-img {
       position: absolute;
-      inset: -4%;
-      width: 108%;
-      height: 108%;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       object-fit: cover;
-      opacity: 0.44;
-      filter: saturate(1.08) contrast(0.96);
-      transform-origin: center center;
-      animation: ambientDrift 28s ease-in-out infinite alternate;
+      opacity: 0.36;
+      filter: saturate(1.04) contrast(0.97);
       transition: opacity 0.35s ease, filter 0.35s ease;
     }
     html[data-theme="dark"] .bg-art-img {
-      opacity: 0.16;
-      filter: saturate(1.15) brightness(0.62) contrast(1.08);
+      opacity: 0.14;
+      filter: saturate(1.12) brightness(0.58) contrast(1.06);
     }
     .bg-grid-mesh {
       position: absolute;
       inset: 0;
-      background-image: radial-gradient(rgba(37, 99, 235, 0.10) 1px, transparent 1px);
-      background-size: 26px 26px;
+      background-image: radial-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
       mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
       -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
-      opacity: 0.55;
+      opacity: 0.45;
     }
     html[data-theme="dark"] .bg-grid-mesh {
-      background-image: radial-gradient(rgba(147, 197, 253, 0.11) 1px, transparent 1px);
-      opacity: 0.45;
+      background-image: radial-gradient(rgba(147, 197, 253, 0.09) 1px, transparent 1px);
+      opacity: 0.35;
     }
     .bg-orb {
       position: absolute;
       border-radius: 50%;
-      filter: blur(54px);
-      opacity: 0.65;
-      will-change: transform;
+      filter: blur(64px);
+      opacity: 0.55;
+      pointer-events: none;
     }
     .bg-orb-1 {
-      width: 390px;
-      height: 390px;
-      top: -70px;
-      left: -60px;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.42), rgba(167, 243, 208, 0.22) 70%, transparent);
-      animation: floatOrb 18s ease-in-out infinite alternate;
+      width: 400px;
+      height: 400px;
+      top: -90px;
+      left: -80px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.34), rgba(167, 243, 208, 0.18) 70%, transparent);
     }
     .bg-orb-2 {
       width: 440px;
       height: 440px;
-      right: -90px;
+      right: -100px;
       top: 18%;
-      background: radial-gradient(circle, rgba(251, 191, 36, 0.32), rgba(244, 114, 182, 0.18) 70%, transparent);
-      animation: floatOrb 22s ease-in-out infinite alternate-reverse;
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.26), rgba(244, 114, 182, 0.14) 70%, transparent);
     }
     .bg-orb-3 {
       width: 360px;
       height: 360px;
       left: 36%;
-      bottom: -110px;
-      background: radial-gradient(circle, rgba(45, 212, 191, 0.30), rgba(96, 165, 250, 0.18) 70%, transparent);
-      animation: floatOrb 25s ease-in-out infinite alternate;
+      bottom: -120px;
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.24), rgba(96, 165, 250, 0.14) 70%, transparent);
     }
     html[data-theme="dark"] .bg-orb-1 {
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.28), rgba(45, 212, 191, 0.12) 70%, transparent);
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.24), rgba(45, 212, 191, 0.10) 70%, transparent);
     }
     html[data-theme="dark"] .bg-orb-2 {
-      background: radial-gradient(circle, rgba(139, 92, 246, 0.26), rgba(236, 72, 153, 0.12) 70%, transparent);
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.22), rgba(236, 72, 153, 0.10) 70%, transparent);
     }
     html[data-theme="dark"] .bg-orb-3 {
-      background: radial-gradient(circle, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.12) 70%, transparent);
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.10) 70%, transparent);
     }
 
-    @keyframes ambientDrift {
-      0% { transform: scale(1) translate3d(0, 0, 0); }
-      100% { transform: scale(1.06) translate3d(-1.5%, 1.2%, 0); }
-    }
-    @keyframes floatOrb {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      100% { transform: translate3d(28px, -22px, 0) scale(1.08); }
-    }
-    @keyframes floatBob {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
-    }
     @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(14px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
     @keyframes modalPop {
-      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
-    @keyframes pulseRing {
-      0% { transform: scale(0.9); opacity: 0.75; }
-      70% { transform: scale(2.2); opacity: 0; }
-      100% { transform: scale(2.2); opacity: 0; }
+    @keyframes sheetSlideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    @keyframes shimmerSweep {
-      0% { transform: translateX(-120%); }
-      100% { transform: translateX(220%); }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.65; }
+      75% { transform: scale(2.0); opacity: 0; }
+      100% { transform: scale(2.0); opacity: 0; }
     }
     @keyframes barRise {
-      from { transform: scaleY(0); opacity: 0.35; }
+      from { transform: scaleY(0.15); opacity: 0.4; }
       to { transform: scaleY(1); opacity: 1; }
     }
     @keyframes lineDraw {
@@ -331,11 +314,49 @@
       background: var(--mint-soft-bg);
     }
     .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mobile-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: var(--clay-btn-shadow);
+    }
+    .mobile-drawer {
+      display: none;
+      padding: 12px 0 16px;
+      border-top: 1px solid var(--outline);
+      gap: 8px;
+    }
+    .mobile-drawer.open { display: grid; animation: fadeSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .mobile-drawer-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .mobile-drawer-links a {
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .mobile-drawer-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
-    /* Pill & Puffy Clay Buttons */
+    /* Pill & Tactile Clay Buttons */
     .btn {
       position: relative;
-      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -347,39 +368,24 @@
       font-size: 0.86rem;
       border: 1px solid var(--outline);
       cursor: pointer;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
       box-shadow: var(--clay-btn-shadow);
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.16s ease;
       font-family: inherit;
       white-space: nowrap;
       user-select: none;
-    }
-    .btn::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 48%;
-      height: 100%;
-      background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.32) 50%, transparent 80%);
-      transform: translateX(-140%);
-      pointer-events: none;
-    }
-    .btn:hover:not(:disabled)::after {
-      animation: shimmerSweep 0.72s ease;
+      -webkit-tap-highlight-color: transparent;
     }
     .btn:hover:not(:disabled) {
-      transform: translateY(-2px);
+      transform: translateY(-1px);
     }
     .btn:active:not(:disabled) {
-      transform: translateY(2px) scale(0.96);
+      transform: translateY(1px) scale(0.98);
       box-shadow:
         0 3px 8px rgba(15, 23, 42, 0.10),
-        inset 2px 3px 6px rgba(15, 23, 42, 0.18);
+        inset 2px 3px 6px rgba(15, 23, 42, 0.14);
     }
-    .btn-sm { padding: 7px 14px; min-height: 36px; border-radius: 999px; font-size: 0.78rem; }
-    .btn-xs { padding: 5px 11px; min-height: 30px; border-radius: 999px; font-size: 0.72rem; }
+    .btn-sm { padding: 7px 14px; min-height: 38px; border-radius: 999px; font-size: 0.79rem; }
+    .btn-xs { padding: 6px 11px; min-height: 32px; border-radius: 999px; font-size: 0.74rem; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary {
       background: linear-gradient(145deg, rgba(59, 130, 246, 0.94), rgba(37, 99, 235, 0.96));
@@ -463,27 +469,499 @@
 
     /* Hero + Console Shell */
     .hero-top {
-      padding: 32px 0 24px;
+      padding: 34px 0 22px;
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       align-items: center;
       gap: 28px;
-      animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
+    body.session-active #site-header,
+    body.session-active .hero-top,
+    body.session-active .feature-pillars,
+    body.session-active #gst-tool,
+    body.session-active #rbac-matrix,
+    body.session-active footer.site-footer {
+      display: none !important;
+    }
+
+    /* Full Multi-Column App Shell (Active Session / Demo) */
+    #app-sidebar,
+    #app-topbar,
+    #app-fab-group,
+    #ai-mini-dock,
+    #app-drawer-backdrop {
+      display: none;
+    }
+    body.session-active main.container {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 262px minmax(0, 1fr);
+      align-items: stretch;
+      transition: grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.session-active.sidebar-collapsed main.container {
+      grid-template-columns: 82px minmax(0, 1fr);
+    }
+    body.session-active #app-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 16px 14px;
+      background: var(--header-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-right: 1px solid var(--outline);
+      box-shadow: 6px 0 28px rgba(15, 23, 42, 0.06);
+      z-index: 42;
+    }
+    body.session-active #app-main-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 22px 44px;
+      gap: 14px;
+    }
+    body.session-active #app-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 12px;
+      z-index: 38;
+      padding: 10px 16px;
+      border-radius: 24px;
+      background: var(--header-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--outline-strong);
+      box-shadow: var(--clay-shadow-sm);
+    }
+    body.session-active .console-shell {
+      margin-top: 0;
+      margin-bottom: 18px;
+      padding: 18px 20px;
+    }
+    body.session-active .preview-header,
+    body.session-active .auth-banner {
+      display: none;
+    }
+    body.session-active #console-tabs {
+      display: none;
+    }
+    .sidebar-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 4px 8px;
+      border-bottom: 1px solid var(--outline);
+    }
+    .sidebar-brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .sidebar-collapse-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: var(--clay-btn-shadow);
+    }
+    .sidebar-org-card {
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      box-shadow: var(--clay-shadow-sm);
+      display: grid;
+      gap: 6px;
+    }
+    .sidebar-nav-list {
+      display: grid;
+      gap: 4px;
+      flex: 1;
+      align-content: start;
+    }
+    .sidebar-section-label {
+      font-size: 0.67rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 8px 10px 2px;
+    }
+    .sidebar-nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      min-height: 44px;
+      border-radius: 16px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .sidebar-nav-item:hover {
+      background: var(--surface-elevated);
+      border-color: var(--outline);
+      transform: translateX(2px);
+    }
+    .sidebar-nav-item.active {
+      background: var(--surface);
+      color: var(--mint);
+      border-color: var(--mint-soft-border);
+      box-shadow: var(--clay-btn-shadow);
+    }
+    .sidebar-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .sidebar-icon-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: var(--mint-soft-bg);
+      color: var(--mint);
+      flex-shrink: 0;
+    }
+    .sidebar-nav-item.active .sidebar-icon-badge {
+      background: linear-gradient(145deg, rgba(59, 130, 246, 0.94), rgba(37, 99, 235, 0.96));
+      color: #ffffff;
+    }
+    .sidebar-count-pill {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--well-bg);
+      color: var(--muted);
+      border: 1px solid var(--outline);
+    }
+    .sidebar-count-pill.warn {
+      background: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+    }
+    .sidebar-count-pill.crit {
+      background: var(--status-crit-bg);
+      color: var(--status-crit-fg);
+    }
+    .sidebar-footer {
+      display: grid;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--outline);
+    }
+    body.session-active.sidebar-collapsed .sidebar-hide-collapsed {
+      display: none !important;
+    }
+    body.session-active.sidebar-collapsed .sidebar-nav-item {
+      justify-content: center;
+      padding: 9px 6px;
+    }
+    body.session-active.sidebar-collapsed .sidebar-org-card {
+      padding: 8px;
+      justify-items: center;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .topbar-search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 340px;
+      min-width: 170px;
+    }
+    .topbar-search-wrap input {
+      padding: 8px 14px 8px 34px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+    .topbar-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      position: relative;
+    }
+    .icon-pill-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--outline);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: var(--clay-btn-shadow);
+    }
+    .bell-badge {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+      font-size: 0.66rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--bg);
+    }
+    .notif-popover {
+      position: absolute;
+      top: 48px;
+      right: 0;
+      width: min(360px, 90vw);
+      max-height: 70vh;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--outline-strong);
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: var(--clay-shadow);
+      z-index: 60;
+      display: none;
+      gap: 8px;
+    }
+    html[data-theme="dark"] .notif-popover {
+      background: rgba(19, 28, 54, 0.92);
+    }
+    .notif-popover.open {
+      display: grid;
+      animation: fadeSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Bulletin Marquee Ticker */
+    @keyframes bulletinScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .bulletin-marquee-wrap {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+    }
+    .bulletin-marquee-track {
+      display: inline-flex;
+      gap: 24px;
+      white-space: nowrap;
+      width: max-content;
+      animation: bulletinScroll 28s linear infinite;
+    }
+    .bulletin-marquee-wrap:hover .bulletin-marquee-track {
+      animation-play-state: paused;
+    }
+
+    /* Floating Ask-AI Mini Dock & FABs */
+    body.session-active #app-fab-group {
+      position: fixed;
+      right: 20px;
+      bottom: 22px;
+      z-index: 46;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    body.session-active #ai-mini-dock {
+      position: fixed;
+      right: 20px;
+      bottom: 76px;
+      width: min(390px, calc(100vw - 24px));
+      max-height: 70vh;
+      overflow-y: auto;
+      z-index: 55;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--outline-strong);
+      border-radius: 26px;
+      padding: 16px;
+      box-shadow: var(--clay-shadow);
+      display: none;
+      gap: 10px;
+    }
+    html[data-theme="dark"] body.session-active #ai-mini-dock {
+      background: rgba(20, 29, 56, 0.94);
+    }
+    body.session-active #ai-mini-dock.open {
+      display: grid;
+      animation: modalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Client Preview & Order Tracker */
+    .client-hero-banner {
+      border-radius: 24px;
+      padding: 18px 20px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(13, 148, 136, 0.16));
+      border: 1px solid var(--mint-soft-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .client-product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    .order-steps-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .order-step-pill {
+      padding: 6px 8px;
+      border-radius: 12px;
+      text-align: center;
+      font-size: 0.7rem;
+      font-weight: 800;
+      border: 1px solid var(--outline);
+      background: var(--well-bg);
+      color: var(--muted);
+    }
+    .order-step-pill.done {
+      background: var(--status-ok-bg);
+      color: var(--status-ok-fg);
+      border-color: rgba(34, 197, 94, 0.42);
+    }
+    .order-step-pill.current {
+      background: var(--mint-soft-bg);
+      color: var(--mint);
+      border-color: var(--mint-soft-border);
+    }
+
+    /* Hourly Bar Chart */
+    .hourly-chart-grid {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(14px, 1fr));
+      gap: 6px;
+      align-items: end;
+      height: 112px;
+      padding: 10px 8px 4px;
+      border-radius: 18px;
+      background: var(--well-bg);
+      box-shadow: var(--clay-well);
+    }
+    .hourly-bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      height: 100%;
+    }
+    .hourly-bar-fill {
+      width: 100%;
+      max-width: 22px;
+      border-radius: 7px 7px 3px 3px;
+      background: linear-gradient(180deg, #60a5fa, #2563eb);
+      transition: height 0.3s ease;
+    }
+    .hourly-bar-fill.peak {
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+    }
+    .feature-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .pillar-card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--outline);
+      border-radius: 24px;
+      padding: 16px 18px;
+      box-shadow: var(--clay-shadow-sm);
+      display: grid;
+      gap: 6px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+    .pillar-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--outline-strong);
+    }
+    .pillar-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: var(--mint-soft-bg);
+      color: var(--mint);
+      display: grid;
+      place-items: center;
+      margin-bottom: 2px;
+    }
+    .pillar-card h3 { font-size: 0.94rem; font-weight: 800; }
+    .pillar-card p { font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
     .hero-copy { max-width: 720px; }
     .hero-visual-card {
       position: relative;
       background: var(--surface);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--outline-strong);
       border-radius: 30px;
       padding: 12px;
       box-shadow: var(--clay-shadow);
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .hero-visual-card:hover {
-      transform: translateY(-4px);
+      transform: translateY(-3px);
     }
     .hero-visual-frame {
       position: relative;
@@ -499,10 +977,9 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      transition: transform 0.6s ease;
     }
-    .hero-visual-card:hover .hero-visual-frame img {
-      transform: scale(1.03);
+    .hero-badges-row {
+      display: contents;
     }
     .hero-float-badge {
       position: absolute;
@@ -511,21 +988,20 @@
       gap: 7px;
       padding: 8px 13px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.78);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--outline-strong);
       box-shadow: var(--clay-shadow-sm);
       font-size: 0.74rem;
       font-weight: 800;
       color: var(--text);
-      animation: floatBob 4.5s ease-in-out infinite;
     }
     html[data-theme="dark"] .hero-float-badge {
-      background: rgba(15, 23, 46, 0.78);
+      background: rgba(15, 23, 46, 0.86);
     }
-    .hero-float-badge.top-left { top: 22px; left: -10px; animation-delay: 0s; }
-    .hero-float-badge.bottom-right { bottom: 22px; right: -10px; animation-delay: 1.6s; }
+    .hero-float-badge.top-left { top: 22px; left: -10px; }
+    .hero-float-badge.bottom-right { bottom: 22px; right: -10px; }
     .hero-visual-caption {
       display: flex;
       justify-content: space-between;
@@ -736,18 +1212,25 @@
       margin-bottom: 16px;
     }
     .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
       background: transparent;
       color: var(--muted);
       border: 1px solid transparent;
-      padding: 10px 6px;
+      padding: 10px 8px;
+      min-height: 44px;
       border-radius: 18px;
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
       font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
       transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
     }
-    .tab-btn:active { transform: scale(0.96); }
+    .tab-btn svg { flex-shrink: 0; }
+    .tab-btn:active { transform: scale(0.97); }
     .tab-btn.active {
       background: var(--surface);
       color: var(--mint);
@@ -1011,31 +1494,23 @@
       height: 100%;
       border-radius: 999px;
       background: linear-gradient(90deg, #3b82f6, #60a5fa);
-      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .progress-fill::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      width: 45%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-      animation: shimmerSweep 2.6s ease-in-out infinite;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .progress-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
     .progress-fill.crit { background: linear-gradient(90deg, #dc2626, #f87171); }
 
-    /* SVG Chart Animations */
-    .svg-bar-anim {
+    /* SVG Chart Animations (only played on first tab load) */
+    .tab-stage-anim .svg-bar-anim {
       transform-box: fill-box;
       transform-origin: bottom center;
-      animation: barRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: barRise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .svg-line-anim {
+    .tab-stage-anim .svg-line-anim {
       stroke-dasharray: 900;
-      animation: lineDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: lineDraw 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .tab-stage-anim {
-      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: fadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
@@ -1043,8 +1518,8 @@
 
     .ai-chat-panel {
       background: var(--surface);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--outline);
       border-radius: 26px;
       padding: 16px;
@@ -1060,7 +1535,7 @@
       box-shadow: var(--clay-shadow-sm);
       font-size: 0.83rem;
       white-space: pre-wrap;
-      animation: fadeSlideUp 0.28s ease both;
+      animation: fadeSlideUp 0.2s ease both;
     }
     .ai-msg-head {
       display: flex;
@@ -1072,15 +1547,10 @@
     }
 
     /* Standalone Sections Below Console */
-    .section-pad { padding: 30px 0; }
+    .section-pad { padding: 28px 0; }
     .reveal-section {
-      opacity: 0;
-      transform: translateY(18px);
-      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .reveal-section.in-view {
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
     .section-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.02em; }
     .section-sub { color: var(--muted); font-size: 0.92rem; margin-bottom: 18px; }
@@ -1188,21 +1658,117 @@
     .hidden { display: none !important; }
 
     @media (max-width: 960px) {
-      .hero-top { grid-template-columns: 1fr; }
+      .hero-top { grid-template-columns: 1fr; padding-top: 22px; }
       .hero-float-badge.top-left { left: 14px; }
       .hero-float-badge.bottom-right { right: 14px; }
+      .feature-pillars { grid-template-columns: 1fr; }
     }
     @media (max-width: 900px) {
       .kpi-grid-4 { grid-template-columns: 1fr 1fr; }
       .grid-2, .grid-3, .welcome-gate, .calc-card { grid-template-columns: 1fr; }
       .nav-links { display: none; }
+      .nav-actions .desktop-only-btn { display: none; }
+      .mobile-menu-btn { display: inline-flex; }
+      body.session-active main.container,
+      body.session-active.sidebar-collapsed main.container {
+        grid-template-columns: 1fr;
+      }
+      body.session-active #app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(296px, 84vw);
+        transform: translateX(-105%);
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 70;
+      }
+      body.session-active.drawer-open #app-sidebar {
+        transform: translateX(0);
+      }
+      body.session-active.drawer-open #app-drawer-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.44);
+        backdrop-filter: blur(4px);
+        z-index: 65;
+      }
+      body.session-active #app-main-col {
+        padding: 12px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+      }
+      body.session-active #console-tabs {
+        display: grid;
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        z-index: 45;
+        margin-bottom: 0;
+        padding: 6px;
+        border-radius: 22px;
+        background: var(--header-bg);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+      }
+      body.session-active #console-tabs .tab-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 6px 2px;
+        min-height: 50px;
+        font-size: 0.67rem;
+        border-radius: 16px;
+      }
+      body.session-active #app-fab-group {
+        right: 12px;
+        bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+      }
+      body.session-active #ai-mini-dock {
+        right: 12px;
+        bottom: calc(130px + env(safe-area-inset-bottom, 0px));
+      }
+      body.session-active .toast {
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      }
     }
-    @media (max-width: 560px) {
+    @media (max-width: 680px) {
+      body { background-attachment: scroll; }
+      input, select, textarea { font-size: 16px; }
       .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
-      .tab-btn { font-size: 0.72rem; padding: 8px 2px; }
-      .kpi-grid-4 { grid-template-columns: 1fr 1fr; }
-      .console-shell { padding: 14px; border-radius: 24px; }
-      .hero-float-badge { display: none; }
+      .panel, .row-card, .kpi, .auth-banner, .workspace-bar, .demo-control-strip {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .console-shell { padding: 14px; border-radius: 22px; }
+      .btn-xs { min-height: 36px; padding: 6px 12px; font-size: 0.78rem; }
+      .chip { min-height: 36px; padding: 6px 13px; }
+      .topbar-search-wrap { order: 3; max-width: none; min-width: 100%; }
+      .order-steps-bar { grid-template-columns: 1fr 1fr; }
+      .hero-badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .hero-float-badge {
+        position: static;
+        padding: 6px 11px;
+        font-size: 0.72rem;
+      }
+      .modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .modal-backdrop.open .modal-card {
+        animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        border-radius: 26px 26px 0 0;
+        max-height: 88vh;
+        width: 100%;
+        padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+      }
+    }
+    @media (max-width: 420px) {
+      .kpi-grid-4 { grid-template-columns: 1fr; }
+      .nav-actions .btn { padding: 7px 12px; font-size: 0.76rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -1210,11 +1776,12 @@
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
-      .reveal-section { opacity: 1; transform: none; }
+      .bulletin-marquee-track { animation: none !important; }
     }
     @media print {
-      .bg-art-layer, header, .hero-actions, .tab-bar, .subtab-bar, .demo-control-strip, .modal-backdrop, .toast, footer { display: none !important; }
-      body { background: #ffffff !important; color: #0f172a !important; }
+      .bg-art-layer, #site-header, #app-sidebar, #app-topbar, #app-fab-group, #ai-mini-dock, #app-drawer-backdrop,
+      .hero-actions, .tab-bar, .subtab-bar, .demo-control-strip, .workspace-bar, .modal-backdrop, .toast, footer { display: none !important; }
+      body, body.session-active main.container { display: block !important; background: #ffffff !important; color: #0f172a !important; padding: 0 !important; }
       .console-shell, .panel, .calc-card, .kpi { background: #ffffff !important; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
     }
   </style>
@@ -1228,52 +1795,141 @@
     <div class="bg-orb bg-orb-3"></div>
   </div>
 
-  <header>
+  <header id="site-header">
     <div class="container nav">
       <a href="#top" class="brand">
         <img src="stockchest-logo.png" alt="StockChest Logo" class="brand-logo" />
         <div>
           <div>StockChest</div>
-          <div style="font-size: 0.7rem; font-weight: 600; color: var(--muted);">India Edition &middot; Cloud Web Console</div>
+          <div style="font-size: 0.7rem; font-weight: 600; color: var(--muted);">India Edition &middot; Inventory &amp; GST Suite</div>
         </div>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#console">Console</a>
+        <a href="#console">Workspace</a>
         <a href="#gst-tool">GST Calculator</a>
-        <a href="#rbac-matrix">Roles &amp; Security</a>
+        <a href="#rbac-matrix">Team Roles</a>
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
       </nav>
       <div class="nav-actions">
-        <button id="install-pwa-btn" class="btn btn-secondary btn-sm hidden" type="button">Install Web App</button>
-        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.toggleTheme()">Dark Mode</button>
+        <button id="install-pwa-btn" class="btn btn-secondary btn-sm desktop-only-btn hidden" type="button">Install App</button>
+        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm desktop-only-btn" type="button" onclick="window.toggleTheme()">Dark Mode</button>
         <button id="nav-demo-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.enterDemoMode()">Try Demo</button>
         <button id="nav-auth-btn" class="btn btn-primary btn-sm" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
+        <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" onclick="window.toggleMobileMenu()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="mobile-drawer" class="container mobile-drawer" aria-label="Mobile navigation">
+      <div class="mobile-drawer-links">
+        <a href="#console" onclick="window.closeMobileMenu()">Workspace</a>
+        <a href="#gst-tool" onclick="window.closeMobileMenu()">GST Calculator</a>
+        <a href="#rbac-matrix" onclick="window.closeMobileMenu()">Team Roles</a>
+        <a href="privacy.html" onclick="window.closeMobileMenu()">Privacy</a>
+        <a href="terms.html" onclick="window.closeMobileMenu()">Terms</a>
+        <a href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener" onclick="window.closeMobileMenu()">GitHub</a>
+      </div>
+      <div class="mobile-drawer-actions">
+        <button id="mobile-theme-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.toggleTheme();window.closeMobileMenu()">Switch Theme</button>
+        <button id="mobile-install-btn" class="btn btn-secondary btn-sm hidden" type="button" onclick="window.triggerPwaInstall()">Install Web App</button>
       </div>
     </div>
   </header>
 
+  <div id="app-drawer-backdrop" onclick="window.closeAppDrawer()"></div>
+
   <main id="top" class="container">
+    <!-- Persistent Collapsible Left Sidebar (Visible when session-active) -->
+    <aside id="app-sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-brand-row">
+        <div class="sidebar-brand-title">
+          <img src="stockchest-logo.png" alt="StockChest Logo" class="brand-logo" />
+          <div class="sidebar-hide-collapsed" style="min-width:0;">
+            <div style="font-weight:800;font-size:0.96rem;line-height:1.1;">StockChest</div>
+            <div class="small muted" style="font-size:0.68rem;">India SaaS Console</div>
+          </div>
+        </div>
+        <button id="sidebar-collapse-btn" class="sidebar-collapse-btn" type="button" title="Collapse sidebar" aria-label="Toggle sidebar width" onclick="window.toggleSidebarCollapse()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+
+      <div id="sidebar-org-card" class="sidebar-org-card">
+        <div class="sidebar-hide-collapsed" style="min-width:0;">
+          <div id="sidebar-org-name" style="font-weight:800;font-size:0.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Workspace</div>
+          <div id="sidebar-role-line" class="small muted" style="font-size:0.71rem;">Owner</div>
+        </div>
+        <button id="sidebar-client-btn" class="btn btn-secondary btn-xs" type="button" onclick="window.toggleClientPreview()" style="width:100%;justify-content:center;">
+          <span class="sidebar-hide-collapsed">See Client View</span>
+          <span class="hidden">Client</span>
+        </button>
+      </div>
+
+      <div id="sidebar-nav-list" class="sidebar-nav-list"></div>
+
+      <div class="sidebar-footer">
+        <button id="sidebar-theme-btn" class="btn btn-secondary btn-xs" type="button" onclick="window.toggleTheme()">
+          <span class="sidebar-hide-collapsed">Switch Theme</span>
+        </button>
+        <button class="btn btn-secondary btn-xs" type="button" onclick="window.openSettingsModal()">
+          <span class="sidebar-hide-collapsed">Account &amp; Settings</span>
+        </button>
+        <button id="sidebar-exit-btn" class="btn btn-danger btn-xs" type="button" onclick="window.handleSessionExitAction()">
+          <span class="sidebar-hide-collapsed">Exit Session</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="app-main-col">
+      <!-- Sticky Top Utility Bar (Visible when session-active) -->
+      <div id="app-topbar" aria-label="Workspace top controls">
+        <div class="topbar-left">
+          <button id="app-drawer-btn" class="mobile-menu-btn" type="button" aria-label="Open navigation menu" onclick="window.toggleAppDrawer()">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div style="min-width:0;">
+            <div id="topbar-title" style="font-weight:800;font-size:0.96rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Workspace Overview</div>
+            <div id="topbar-subtitle" class="small muted" style="font-size:0.72rem;">Live Operations</div>
+          </div>
+          <span id="topbar-session-pill" class="demo-tag">DEMO</span>
+          <span id="topbar-role-pill" class="role-tag">Owner</span>
+        </div>
+
+        <div class="topbar-search-wrap">
+          <svg class="topbar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="global-search-input" type="search" placeholder="Quick search SKU, item, HSN, bin..." oninput="window.handleGlobalSearch(this.value)" />
+        </div>
+
+        <div class="topbar-actions">
+          <button id="topbar-client-btn" class="btn btn-secondary btn-xs" type="button" onclick="window.toggleClientPreview()">See Client View</button>
+          <button id="notif-bell-btn" class="icon-pill-btn" type="button" aria-label="Pending notifications" onclick="window.toggleNotifPopover()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notif-bell-badge" class="bell-badge hidden">0</span>
+          </button>
+          <button id="topbar-team-btn" class="btn btn-secondary btn-xs hidden" type="button" onclick="window.openTeamModal()">Team</button>
+          <button id="topbar-auth-btn" class="btn btn-primary btn-xs" type="button" onclick="window.handleAuthAction()">Sign in</button>
+          <div id="notif-popover" class="notif-popover" aria-label="Notifications"></div>
+        </div>
+      </div>
+
     <section class="hero-top">
       <div class="hero-copy">
-        <div class="pill"><span class="pulse-dot"></span> Cloud Web Console &middot; Live Sync &amp; Interactive Demo</div>
-        <h1>Institutional <span class="accent-word">India Inventory</span> for Warehouses, GST &amp; Teams</h1>
+        <div class="pill"><span class="pulse-dot"></span> Cloud Inventory Platform &middot; Built for Indian Businesses</div>
+        <h1>Smart <span class="accent-word">Warehouse, GST &amp; Stock</span> Control in One Place</h1>
         <p>
-          Indian GST &amp; ITC math, Owner / Manager / Employee RBAC permissions, multi-hub stock transfers,
-          FIFO batch expiry, dock scheduling, e-Way Bill alerts (&ge; &#8377;50,000), and editable Demo Mode right in your browser.
+          Manage multi-city hubs, track HSN &amp; GST Input Tax Credit, catch &#8377;50,000+ e-Way Bill shipments early,
+          schedule inbound docks, and collaborate safely across Owners, Managers, and floor staff.
         </p>
         <div class="hero-actions">
-          <button id="hero-demo-btn" class="btn btn-secondary" type="button" onclick="window.enterDemoMode()">Continue with Demo Mode</button>
+          <button id="hero-demo-btn" class="btn btn-secondary" type="button" onclick="window.enterDemoMode()">Launch Interactive Demo</button>
           <button id="hero-auth-btn" class="btn btn-primary" type="button" onclick="window.handleAuthAction()">Continue with Google</button>
-          <a class="btn btn-secondary" href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-            GitHub Repository
-          </a>
+          <a class="btn btn-secondary" href="#gst-tool">GST Calculator</a>
         </div>
         <div class="hero-meta">
-          <span class="hero-meta-chip"><strong>Zero Ads</strong> &middot; MIT Open Source</span>
-          <span class="hero-meta-chip"><strong>Creator:</strong> <a href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Teertha Koduri</a></span>
-          <span class="hero-meta-chip"><a href="privacy.html" style="text-decoration: underline;">Privacy Policy</a> &middot; <a href="terms.html" style="text-decoration: underline;">Terms</a></span>
+          <span class="hero-meta-chip"><strong>Instant Setup</strong> &middot; No Credit Card</span>
+          <span class="hero-meta-chip"><strong>MIT Open Source</strong> &middot; <a href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Teertha Koduri</a></span>
+          <span class="hero-meta-chip"><a href="https://github.com/teerthakoduri/StockChest" target="_blank" rel="noopener" style="text-decoration: underline;">GitHub</a> &middot; <a href="privacy.html" style="text-decoration: underline;">Privacy</a></span>
         </div>
       </div>
 
@@ -1281,32 +1937,52 @@
         <div class="hero-visual-frame">
           <img src="assets/hero-warehouse-3d.jpg" alt="Isometric 3D illustration of StockChest Indian smart warehouse, storage racks, delivery van, and live analytics cards" />
         </div>
-        <div class="hero-float-badge top-left">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--mint)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>Owner &middot; Manager &middot; Employee RBAC</span>
-        </div>
-        <div class="hero-float-badge bottom-right">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-          <span>INR &middot; GST &middot; &#8377;50k e-Way Alerts</span>
+        <div class="hero-badges-row">
+          <div class="hero-float-badge top-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--mint)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Owner &middot; Manager &middot; Employee Roles</span>
+          </div>
+          <div class="hero-float-badge bottom-right">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            <span>INR &middot; GST &middot; &#8377;50k e-Way Alerts</span>
+          </div>
         </div>
         <div class="hero-visual-caption">
-          <span>Multi-Hub Operations Console</span>
-          <span style="color: var(--mint);">Cloud Firestore Real-Time Sync</span>
+          <span>Multi-Hub Operations Suite</span>
+          <span style="color: var(--mint);">Real-Time Cloud Sync</span>
         </div>
       </div>
     </section>
 
+    <section class="feature-pillars" aria-label="Core platform capabilities">
+      <div class="pillar-card">
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+        <h3>Multi-Hub Stock &amp; Batches</h3>
+        <p>Track rack bins, inter-warehouse transfers, safety reserves, and perishable FIFO expiry lots across every depot.</p>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3a4 4 0 0 0 0-8"/></svg></div>
+        <h3>GST, ITC &amp; e-Way Readiness</h3>
+        <p>Built for Indian slabs (0%–28%), HSN lookup, Input Tax Credit totals, and automated &#8377;50,000+ PO threshold alerts.</p>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <h3>Role-Based Team Control</h3>
+        <p>Invite Managers and warehouse staff with scoped permissions so floor teams count stock while Owners protect pricing and records.</p>
+      </div>
+    </section>
+
     <!-- Primary StockChest Interactive Console -->
-    <section id="console" class="console-shell" aria-label="StockChest Command Console">
+    <section id="console" class="console-shell" aria-label="StockChest Workspace">
       <div class="preview-header">
         <div>
-          <h2 id="console-title" style="font-size: 1.08rem; font-weight: 800;">StockChest — Welcome</h2>
-          <div id="console-subtitle" class="small muted">Choose interactive Demo Mode or sign in with Google</div>
+          <h2 id="console-title" style="font-size: 1.08rem; font-weight: 800;">StockChest — Workspace</h2>
+          <div id="console-subtitle" class="small muted">Launch interactive demo or sign in with Google</div>
         </div>
         <div class="badge-group">
-          <span id="session-badge" class="demo-tag">Pre-Login</span>
+          <span id="session-badge" class="demo-tag">Interactive Preview</span>
           <span id="role-badge" class="role-tag hidden">Owner</span>
-          <span id="preview-badge" class="info-tag hidden">Preview UI</span>
+          <span id="preview-badge" class="info-tag hidden">Role Preview</span>
         </div>
       </div>
 
@@ -1328,10 +2004,11 @@
       <!-- Demo Role & Reset Strip -->
       <div id="demo-control-strip" class="demo-control-strip">
         <div class="role-switch-group">
-          <span class="small" style="font-weight: 800; color: var(--status-warn-fg);">DEMO MODE Role:</span>
+          <span class="small" style="font-weight: 800; color: var(--status-warn-fg);">Demo Perspective:</span>
           <button id="demo-role-OWNER" class="chip" type="button" onclick="window.setDemoRole('OWNER')">Owner</button>
           <button id="demo-role-MANAGER" class="chip" type="button" onclick="window.setDemoRole('MANAGER')">Manager</button>
           <button id="demo-role-EMPLOYEE" class="chip" type="button" onclick="window.setDemoRole('EMPLOYEE')">Employee</button>
+          <button id="demo-role-CLIENT" class="chip" type="button" onclick="window.setDemoRole('CLIENT')">Client Preview</button>
         </div>
         <div class="row-actions">
           <button class="btn btn-secondary btn-xs" type="button" onclick="window.openModal('demo-reset-modal')">Reset Demo</button>
@@ -1339,17 +2016,18 @@
         </div>
       </div>
 
-      <!-- Signed-in Organization Switcher & Owner UI Preview -->
+      <!-- Signed-in Organization Switcher & Owner Role Preview -->
       <div id="workspace-bar" class="workspace-bar">
         <div class="workspace-select-wrap">
           <label for="workspace-select" class="small" style="font-weight: 700;">Workspace:</label>
           <select id="workspace-select" onchange="window.switchWorkspace(this.value)"></select>
         </div>
         <div id="owner-preview-wrap" class="role-switch-group hidden">
-          <span class="small muted" style="font-weight: 700;">Owner Preview UI:</span>
+          <span class="small muted" style="font-weight: 700;">Preview Mode:</span>
           <button id="prev-role-OWNER" class="chip" type="button" onclick="window.setOwnerPreviewRole(null)">Owner</button>
           <button id="prev-role-MANAGER" class="chip" type="button" onclick="window.setOwnerPreviewRole('MANAGER')">Manager</button>
           <button id="prev-role-EMPLOYEE" class="chip" type="button" onclick="window.setOwnerPreviewRole('EMPLOYEE')">Employee</button>
+          <button id="prev-role-CLIENT" class="chip" type="button" onclick="window.setOwnerPreviewRole('CLIENT')">Client Preview</button>
         </div>
       </div>
 
@@ -1358,11 +2036,26 @@
 
       <!-- 5 Primary Navigation Tabs -->
       <div id="console-tabs" class="tab-bar hidden" role="tablist" aria-label="Main application sections">
-        <button class="tab-btn active" data-tab="home" type="button" onclick="window.switchTab('home')">Home</button>
-        <button class="tab-btn" data-tab="hubs" type="button" onclick="window.switchTab('hubs')">Hubs</button>
-        <button class="tab-btn" data-tab="stock" type="button" onclick="window.switchTab('stock')">Stock</button>
-        <button class="tab-btn" data-tab="ai" type="button" onclick="window.switchTab('ai')">AI</button>
-        <button class="tab-btn" data-tab="orders" type="button" onclick="window.switchTab('orders')">Orders &amp; Ops</button>
+        <button class="tab-btn active" data-tab="home" type="button" onclick="window.switchTab('home')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="tab-btn" data-tab="hubs" type="button" onclick="window.switchTab('hubs')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+          <span>Hubs</span>
+        </button>
+        <button class="tab-btn" data-tab="stock" type="button" onclick="window.switchTab('stock')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Stock</span>
+        </button>
+        <button class="tab-btn" data-tab="ai" type="button" onclick="window.switchTab('ai')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><circle cx="12" cy="12" r="4"/></svg>
+          <span>AI</span>
+        </button>
+        <button class="tab-btn" data-tab="orders" type="button" onclick="window.switchTab('orders')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Orders</span>
+        </button>
       </div>
 
       <!-- Active Screen Content -->
@@ -1415,30 +2108,59 @@
     <section id="rbac-matrix" class="section-pad reveal-section">
       <div class="pill" style="margin-bottom:8px;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Zero-Trust Access Governance
+        Access Governance
       </div>
-      <h2 class="section-title">Institutional Role Matrix (Web Console + Firestore Rules)</h2>
-      <p class="section-sub">Permissions are enforced in both client workflows and server-side Cloud Firestore rules using normalized lowercase Google emails.</p>
+      <h2 class="section-title">Team Permissions &amp; Role Overview</h2>
+      <p class="section-sub">Keep sensitive pricing, team access, and record deletions protected with clear role boundaries enforced in both the web workspace and cloud security rules.</p>
       <div class="panel" style="overflow-x: auto;">
         <table class="rbac-table">
           <thead>
-            <tr><th>Capability</th><th>Owner</th><th>Manager</th><th>Employee</th></tr>
+            <tr><th>Workflow</th><th>Owner</th><th>Manager</th><th>Employee</th></tr>
           </thead>
           <tbody>
-            <tr><td>Edit Organization Name &amp; Manage Team Roles</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-info">View Roster</span></td><td><span class="status-pill status-crit">Denied</span></td></tr>
-            <tr><td>Owner UI Preview Mode (simulate Manager/Employee)</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-crit">Denied</span></td><td><span class="status-pill status-crit">Denied</span></td></tr>
-            <tr><td>Create / Edit SKUs, Pricing, Clearance, Hubs, Batches, Vehicles</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-crit">Denied</span></td></tr>
-            <tr><td>Adjust Stock (+1 / -1 / Sale / Receive / Return / Damaged / Stocktake)</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td></tr>
-            <tr><td>Request PENDING Purchase Orders</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td></tr>
-            <tr><td>Approve, Mark Sent, Receive, Cancel &amp; Backup-Switch POs</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-crit">Denied</span></td></tr>
-            <tr><td>Delete SKUs / Records &amp; Restore JSON Backups</td><td><span class="status-pill status-ok">Allowed</span></td><td><span class="status-pill status-crit">Denied</span></td><td><span class="status-pill status-crit">Denied</span></td></tr>
+            <tr><td>Edit Organization Name &amp; Manage Team Access</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-info">View Team</span></td><td><span class="status-pill status-crit">Restricted</span></td></tr>
+            <tr><td>Preview Workspace as Manager or Employee</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-crit">Restricted</span></td><td><span class="status-pill status-crit">Restricted</span></td></tr>
+            <tr><td>Manage Catalog, Pricing, Hubs, Batches &amp; Fleet</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-crit">Restricted</span></td></tr>
+            <tr><td>Scan SKUs, Adjust Counts &amp; Run Stocktakes</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td></tr>
+            <tr><td>Request Purchase Orders (Pending Approval)</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td></tr>
+            <tr><td>Approve, Dispatch, Receive &amp; Cancel Orders</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-crit">Restricted</span></td></tr>
+            <tr><td>Delete SKUs &amp; Restore Workspace Backups</td><td><span class="status-pill status-ok">Full Access</span></td><td><span class="status-pill status-crit">Restricted</span></td><td><span class="status-pill status-crit">Restricted</span></td></tr>
           </tbody>
         </table>
       </div>
     </section>
+    </div><!-- /#app-main-col -->
   </main>
 
-  <footer class="container">
+  <!-- Floating Quick Actions & Ask-AI Mini Dock (Active Session) -->
+  <div id="app-fab-group" aria-label="Quick workspace actions">
+    <button id="fab-scan-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.openScannerModal('lookup')">Scan SKU</button>
+    <button id="fab-ai-btn" class="btn btn-primary btn-sm" type="button" onclick="window.toggleAiMiniDock()">Ask AI</button>
+  </div>
+  <div id="ai-mini-dock" role="dialog" aria-label="Quick StockChest AI Assistant">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--outline);padding-bottom:8px;">
+      <div>
+        <strong style="font-size:0.9rem;">StockChest Quick AI</strong>
+        <div class="small muted">Instant warehouse, PO &amp; GST Q&amp;A</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-secondary btn-xs" type="button" onclick="window.toggleAiMiniDock(false);window.switchTab('ai')">Full AI</button>
+        <button class="btn btn-secondary btn-xs" type="button" onclick="window.toggleAiMiniDock(false)">Close</button>
+      </div>
+    </div>
+    <div class="filter-row" style="margin-bottom:0;">
+      <button type="button" class="chip" onclick="window.askAiMiniDock('What should I reorder first?')">Reorder first?</button>
+      <button type="button" class="chip" onclick="window.askAiMiniDock('Check 14d delivery flow gaps')">14d gaps?</button>
+      <button type="button" class="chip" onclick="window.askAiMiniDock('How many e-Way Bill GST orders are open?')">e-Way POs?</button>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <input id="ai-mini-input" placeholder="Ask about reorders, hubs, GST..." onkeydown="if(event.key==='Enter')window.askAiMiniDock()" />
+      <button type="button" class="btn btn-primary btn-sm" onclick="window.askAiMiniDock()">Ask</button>
+    </div>
+    <div id="ai-mini-output" class="small" style="display:grid;gap:8px;"></div>
+  </div>
+
+  <footer class="container site-footer">
     <div style="display:flex;align-items:center;gap:10px;">
       <img src="stockchest-logo.png" alt="StockChest Logo" class="brand-logo" style="width:28px;height:28px;border-radius:10px;" />
       <span><strong>StockChest (India Edition)</strong> &middot; Created by <a href="https://www.linkedin.com/in/teertha-koduri-922333425" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">Teertha Koduri</a> &middot; MIT License</span>
@@ -1554,7 +2276,10 @@
         </div>
         <div>
           <label class="field-label" for="sku-exp-days">Expires in Days (opt.)</label>
-          <input id="sku-exp-days" type="number" min="0" placeholder="Blank = non-perishable" />
+          <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:6px;">
+            <input id="sku-exp-days" type="number" min="0" placeholder="Days" oninput="window.syncSkuExpiryFromDays()" />
+            <input id="sku-exp-date" type="date" aria-label="Expiry calendar date" oninput="window.syncSkuExpiryFromDate()" />
+          </div>
         </div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;cursor:pointer;">
@@ -1724,15 +2449,20 @@
     </div>
   </div>
 
-  <!-- Simulated Email Preview Modal (Demo Mode) -->
+  <!-- Simulated / Invite Email Preview Modal -->
   <div id="sim-email-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sim-email-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="sim-email-title">Simulated Email Preview (Demo Mode)</h3>
+        <h3 id="sim-email-title">Email Preview</h3>
         <button class="btn btn-secondary btn-sm" type="button" onclick="window.closeModal('sim-email-modal')">Done</button>
       </div>
-      <div class="role-notice">DEMO SIMULATION: No real email was sent. Purchase order marked SENT inside Demo Mode.</div>
+      <div id="sim-email-notice" class="role-notice">DEMO SIMULATION: No real email was sent. Purchase order marked SENT inside Demo Mode.</div>
       <pre id="sim-email-body" class="panel mono small" style="white-space:pre-wrap;overflow-x:auto;"></pre>
+      <div class="modal-actions">
+        <button id="sim-email-copy-link-btn" class="btn btn-secondary btn-sm hidden" type="button" onclick="window.copyActiveInviteLink()">Copy Join Link</button>
+        <button id="sim-email-copy-btn" class="btn btn-secondary btn-sm" type="button" onclick="window.copySimEmailBody()">Copy Email Text</button>
+        <a id="sim-email-mailto-btn" class="btn btn-primary btn-sm hidden" href="#">Open Mail App</a>
+      </div>
     </div>
   </div>
 
@@ -1789,48 +2519,51 @@
 
   <script>
     (function () {
-      const els = document.querySelectorAll(".reveal-section");
-      if (!("IntersectionObserver" in window)) {
-        els.forEach((el) => el.classList.add("in-view"));
-        return;
-      }
-      const io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((e) => {
-            if (e.isIntersecting) {
-              e.target.classList.add("in-view");
-              io.unobserve(e.target);
-            }
-          });
-        },
-        { threshold: 0.08 }
-      );
-      els.forEach((el) => io.observe(el));
+      window.toggleMobileMenu = function () {
+        var drawer = document.getElementById("mobile-drawer");
+        var btn = document.getElementById("mobile-menu-btn");
+        if (!drawer) return;
+        var open = drawer.classList.toggle("open");
+        if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+      };
+      window.closeMobileMenu = function () {
+        var drawer = document.getElementById("mobile-drawer");
+        var btn = document.getElementById("mobile-menu-btn");
+        if (drawer) drawer.classList.remove("open");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      };
 
       if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
         });
       }
-      let deferredInstallPrompt = null;
-      const installBtn = document.getElementById("install-pwa-btn");
-      window.addEventListener("beforeinstallprompt", (e) => {
+      var deferredInstallPrompt = null;
+      var installBtn = document.getElementById("install-pwa-btn");
+      var mobileInstallBtn = document.getElementById("mobile-install-btn");
+      function toggleInstallButtons(show) {
+        if (installBtn) installBtn.classList.toggle("hidden", !show);
+        if (mobileInstallBtn) mobileInstallBtn.classList.toggle("hidden", !show);
+      }
+      window.triggerPwaInstall = async function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(function () {});
+        deferredInstallPrompt = null;
+        toggleInstallButtons(false);
+        window.closeMobileMenu();
+      };
+      window.addEventListener("beforeinstallprompt", function (e) {
         e.preventDefault();
         deferredInstallPrompt = e;
-        if (installBtn) installBtn.classList.remove("hidden");
+        toggleInstallButtons(true);
       });
       if (installBtn) {
-        installBtn.addEventListener("click", async () => {
-          if (!deferredInstallPrompt) return;
-          deferredInstallPrompt.prompt();
-          await deferredInstallPrompt.userChoice.catch(() => {});
-          deferredInstallPrompt = null;
-          installBtn.classList.add("hidden");
-        });
+        installBtn.addEventListener("click", window.triggerPwaInstall);
       }
-      window.addEventListener("appinstalled", () => {
+      window.addEventListener("appinstalled", function () {
         deferredInstallPrompt = null;
-        if (installBtn) installBtn.classList.add("hidden");
+        toggleInstallButtons(false);
       });
     })();
   </script>

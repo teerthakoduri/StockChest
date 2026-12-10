@@ -96,10 +96,26 @@ export const ROLE_META = {
   },
 };
 
-export function normalizeRole(raw) {
+export const CLIENT_ROLE_META = {
+  key: "CLIENT",
+  label: "Client Preview",
+  subtitle: "External buyer storefront: browse MRP catalog & track order delivery",
+  canManageTeam: false,
+  canDeleteRecords: false,
+  canRestoreBackup: false,
+  canManageCatalog: false,
+  canManageWarehousesAndOps: false,
+  canApproveOrders: false,
+  canAdjustStock: false,
+  canRequestPendingOrder: false,
+  isClientPreview: true,
+};
+
+export function normalizeRole(raw, allowClient = false) {
   const upper = String(raw || "").trim().toUpperCase();
   if (upper === "OWNER") return "OWNER";
   if (upper === "MANAGER") return "MANAGER";
+  if (allowClient && upper === "CLIENT") return "CLIENT";
   return "EMPLOYEE";
 }
 
@@ -107,8 +123,10 @@ export function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
 }
 
-export function rolePermissions(role) {
-  return ROLE_META[normalizeRole(role)];
+export function rolePermissions(role, allowClient = false) {
+  const norm = normalizeRole(role, allowClient);
+  if (norm === "CLIENT") return CLIENT_ROLE_META;
+  return ROLE_META[norm];
 }
 
 export function escapeHtml(str) {
@@ -202,6 +220,26 @@ export function daysOfCover(item) {
 export function daysUntilExpiry(expiryDateMillis, nowMillis = Date.now()) {
   if (expiryDateMillis == null || !Number.isFinite(Number(expiryDateMillis))) return null;
   return Math.trunc((Number(expiryDateMillis) - nowMillis) / DAY_MS);
+}
+
+export function expiryDaysToDateInput(days, nowMillis = Date.now()) {
+  const num = Number(days);
+  if (!Number.isFinite(num) || days === "" || days == null) return "";
+  const d = new Date(nowMillis + num * DAY_MS);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function dateInputToExpiryDays(dateStr, nowMillis = Date.now()) {
+  const clean = String(dateStr || "").trim();
+  if (!clean) return "";
+  const parsed = new Date(`${clean}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const ref = new Date(nowMillis);
+  ref.setHours(12, 0, 0, 0);
+  return Math.round((parsed.getTime() - ref.getTime()) / DAY_MS);
 }
 
 export function computeUnitGst(item) {
@@ -757,6 +795,96 @@ export function buildExecutiveSummaryReport({ items, orders, movements, warehous
   ].join("\n");
 }
 
+export function buildTeamInviteEmailPayload({
+  recipientEmail,
+  recipientName = "",
+  role = "EMPLOYEE",
+  orgName = "",
+  inviterName = "",
+  ownerUid = "",
+  baseUrl = "https://teerthakoduri.github.io/StockChest/",
+}) {
+  const cleanEmail = normalizeEmail(recipientEmail);
+  const cleanRole = normalizeRole(role) === "OWNER" ? "MANAGER" : normalizeRole(role);
+  const roleLabel = ROLE_META[cleanRole]?.label || "Employee";
+  const org = String(orgName || "StockChest Workspace").trim() || "StockChest Workspace";
+  const inviter = String(inviterName || "Workspace Owner").trim() || "Workspace Owner";
+  let inviteUrl = String(baseUrl || "https://teerthakoduri.github.io/StockChest/").split("#")[0].split("?")[0];
+  if (ownerUid) {
+    const params = new URLSearchParams({
+      join_org: String(ownerUid),
+      org,
+    });
+    inviteUrl = `${inviteUrl}?${params.toString()}`;
+  }
+  const greeting = recipientName ? `Hi ${String(recipientName).trim()},` : "Hello,";
+  const subject = `[StockChest] Invitation to join ${org} as ${roleLabel}`;
+  const body = [
+    greeting,
+    "",
+    `${inviter} has granted you ${roleLabel} access to the "${org}" inventory workspace on StockChest (India Edition).`,
+    "",
+    "How to accept & open your workspace:",
+    `1. Open StockChest: ${inviteUrl}`,
+    `2. Click "Sign in with Google" using this exact email address: ${cleanEmail || "(your invited Google email)"}`,
+    `3. Select "${org}" in the Workspace switcher at the top bar.`,
+    "",
+    `Assigned Role: ${roleLabel} (${ROLE_META[cleanRole]?.subtitle || ""})`,
+    "",
+    "— Sent via StockChest Cloud Web Console",
+  ].join("\n");
+  const mailtoHref = `mailto:${encodeURIComponent(cleanEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return {
+    recipientEmail: cleanEmail,
+    role: cleanRole,
+    roleLabel,
+    orgName: org,
+    inviteUrl,
+    subject,
+    body,
+    mailtoHref,
+  };
+}
+
+export function computeCategoryZoneHealth(items) {
+  const groups = new Map();
+  (items || []).forEach((item) => {
+    const cat = String(item?.category || "General").trim() || "General";
+    if (!groups.has(cat)) {
+      groups.set(cat, { category: cat, totalSkus: 0, healthyCount: 0, lowCount: 0, unitsOnHand: 0 });
+    }
+    const g = groups.get(cat);
+    g.totalSkus += 1;
+    g.unitsOnHand += Math.max(0, Number(item?.quantity || 0));
+    if (itemHealth(item) === "HEALTHY") g.healthyCount += 1;
+    else g.lowCount += 1;
+  });
+  return Array.from(groups.values())
+    .map((g) => {
+      const healthPercent = g.totalSkus > 0 ? Math.round((g.healthyCount / g.totalSkus) * 100) : 100;
+      const status = healthPercent >= 80 ? "HEALTHY" : healthPercent >= 60 ? "CAUTION" : "CRITICAL";
+      return { ...g, healthPercent, status };
+    })
+    .sort((a, b) => a.healthPercent - b.healthPercent || b.totalSkus - a.totalSkus);
+}
+
+export function computeHourlyArrivals(vehicles, startHour = 6, endHour = 19) {
+  const buckets = [];
+  for (let h = startHour; h <= endHour; h++) {
+    const matching = (vehicles || []).filter((v) => Math.trunc(Number(v?.hour || 0)) === h);
+    buckets.push({
+      hour: h,
+      label: `${String(h).padStart(2, "0")}:00`,
+      count: matching.length,
+      todayCount: matching.filter((v) => Number(v?.dayOffset || 0) === 0).length,
+      vehicles: matching,
+    });
+  }
+  const peak = buckets.reduce((best, b) => (b.count > best.count ? b : best), { hour: 10, label: "10:00", count: 0 });
+  const maxCount = Math.max(1, ...buckets.map((b) => b.count));
+  return { buckets, peak, maxCount };
+}
+
 export function buildDemoSeed(nowMillis = Date.now()) {
   const warehouses = [
     { docId: "wh-mum", name: "Mumbai Central Warehouse", code: "MUM-01", binsCsv: "A1, A2, B1, C1", primaryLocation: true },
@@ -1078,6 +1206,32 @@ export function buildDemoSeed(nowMillis = Date.now()) {
     { email: "kiran.patel@stockchest-demo.in", displayName: "Kiran Patel (Demo)", role: "EMPLOYEE", status: "REVOKED", ownerUid: DEMO_USER_ID, ownerName: DEMO_USER_NAME, organizationName: DEMO_ORG_NAME, updatedAtMillis: nowMillis - 3 * DAY_MS },
   ];
 
+  const clientOrders = [
+    {
+      docId: "cord-4402",
+      customerName: "FreshBasket Mart (B2B Buyer)",
+      placedAtMillis: nowMillis - 5 * HOUR_MS,
+      statusStep: 2, // 0 Placed, 1 Packed, 2 Out for delivery, 3 Delivered
+      items: [
+        { itemDocId: "item-rice", sku: "RICE-BAS-25", name: "India Gate Basmati Rice 25kg", qty: 4, unitPrice: 2790 },
+        { itemDocId: "item-sugar", sku: "SUG-CAN-05", name: "Madhur Refined Cane Sugar 5kg", qty: 6, unitPrice: 275 },
+      ],
+      totalAmount: 4 * 2790 + 6 * 275,
+      note: "Dispatch bay 2 · Morning slot",
+    },
+    {
+      docId: "cord-4398",
+      customerName: "MetroKirana Stores",
+      placedAtMillis: nowMillis - 28 * HOUR_MS,
+      statusStep: 3,
+      items: [
+        { itemDocId: "item-flask", sku: "HOME-FLK-01", name: "Milton Thermosteel 1L Flask", qty: 5, unitPrice: 1049 },
+      ],
+      totalAmount: 5 * 1049,
+      note: "Delivered & POD signed",
+    },
+  ];
+
   return {
     organizationName: DEMO_ORG_NAME,
     ownerDisplayName: DEMO_USER_NAME,
@@ -1089,5 +1243,6 @@ export function buildDemoSeed(nowMillis = Date.now()) {
     backupSuppliers,
     vehicles,
     members,
+    clientOrders,
   };
 }
